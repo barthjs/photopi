@@ -13,27 +13,42 @@ import {
 import { roundMm } from '@/lib/layout/layoutGeometry';
 import { countLabel } from '@/lib/form/validation';
 
-// Common paper sizes of photo printers, to set the paper directly
+// Common paper sizes of photo printers in landscape, rounded to whole millimeters like the fields, then office sizes
 const PAPER_PRESETS = [
   {
-    label: '10 × 15 cm',
-    widthMM: 100,
-    heightMM: 150,
+    label: '4 × 6″',
+    widthMM: 152,
+    heightMM: 102,
   },
   {
-    label: '5 × 15 cm',
-    widthMM: 50,
-    heightMM: 150,
+    label: '4 × 4″',
+    widthMM: 102,
+    heightMM: 102,
   },
   {
-    label: '13 × 18 cm',
-    widthMM: 130,
-    heightMM: 180,
+    label: '4½ × 8″',
+    widthMM: 203,
+    heightMM: 114,
   },
   {
-    label: '15 × 15 cm',
-    widthMM: 150,
-    heightMM: 150,
+    label: '4½ × 4½″',
+    widthMM: 114,
+    heightMM: 114,
+  },
+  {
+    label: '5 × 7″',
+    widthMM: 178,
+    heightMM: 127,
+  },
+  {
+    label: '6 × 8″',
+    widthMM: 203,
+    heightMM: 152,
+  },
+  {
+    label: 'A6',
+    widthMM: 105,
+    heightMM: 148,
   },
   {
     label: 'A5',

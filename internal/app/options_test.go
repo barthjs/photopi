@@ -15,6 +15,7 @@ import (
 	"github.com/barthjs/photopi/internal/i18n"
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
+	"github.com/barthjs/photopi/internal/printer"
 	"github.com/barthjs/photopi/internal/service"
 	"github.com/barthjs/photopi/internal/share"
 )
@@ -299,33 +300,61 @@ func TestOverlayOptions(t *testing.T) {
 	})
 }
 
+func TestPrinterOptions(t *testing.T) {
+	t.Parallel()
+
+	t.Run("maps the driver of the print system", func(t *testing.T) {
+		t.Parallel()
+
+		got := printerOptions(config.PrintConfig{
+			Driver: printer.DriverLog,
+		})
+
+		assert.Equal(t, printer.Options{
+			Driver: printer.DriverLog,
+		}, got)
+	})
+}
+
 func TestPrintOptions(t *testing.T) {
 	t.Parallel()
 
-	t.Run("maps the print settings with the event name and file prefix of the captures", func(t *testing.T) {
+	t.Run("maps the print settings with the event, file prefix, and admin address of the captures", func(t *testing.T) {
 		t.Parallel()
 
 		f := apitest.Faker(t)
-		printCfg := config.PrintConfig{
-			Enabled:        true,
-			PrinterName:    f.LetterN(8),
-			Layout:         f.LetterN(8),
-			SubmissionMode: string(service.PrintSubmissionRaw),
-		}
-		capture := config.CaptureConfig{
-			FilePrefix: f.LetterN(8),
-			EventName:  f.LetterN(8),
+		cfg := config.Config{
+			App: config.AppConfig{
+				Name:     f.AppName(),
+				Language: "de",
+			},
+			Print: config.PrintConfig{
+				Enabled:       true,
+				PrinterName:   f.LetterN(8),
+				Layout:        f.LetterN(8),
+				PaperSize:     f.LetterN(8),
+				MediaCapacity: f.IntRange(1, 500),
+			},
+			Capture: config.CaptureConfig{
+				FilePrefix: f.LetterN(8),
+				EventName:  f.LetterN(8),
+				AdminEmail: f.Email(),
+			},
 		}
 
-		got := printOptions(printCfg, capture)
+		got := printOptions(cfg)
 
 		assert.Equal(t, service.PrintOptions{
-			Enabled:        printCfg.Enabled,
-			PrinterName:    printCfg.PrinterName,
-			Layout:         printCfg.Layout,
-			SubmissionMode: service.PrintSubmissionRaw,
-			EventName:      capture.EventName,
-			FilePrefix:     capture.FilePrefix,
+			Enabled:       cfg.Print.Enabled,
+			PrinterName:   cfg.Print.PrinterName,
+			Layout:        cfg.Print.Layout,
+			PaperSize:     cfg.Print.PaperSize,
+			MediaCapacity: cfg.Print.MediaCapacity,
+			EventName:     cfg.Capture.EventName,
+			FilePrefix:    cfg.Capture.FilePrefix,
+			AdminEmail:    cfg.Capture.AdminEmail,
+			AppName:       cfg.App.Name,
+			Language:      "de",
 		}, got)
 	})
 }

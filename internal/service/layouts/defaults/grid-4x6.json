@@ -1,0 +1,21 @@
+{
+  "name": "Four images (4 × 6 in)",
+  "paper": { "widthMM": 152, "heightMM": 102 },
+  "pages": [
+    {
+      "slots": [
+        { "x": 0.07, "y": 0.04, "w": 0.42, "h": 0.42, "locked": false },
+        { "x": 0.51, "y": 0.04, "w": 0.42, "h": 0.42, "locked": false },
+        { "x": 0.07, "y": 0.48, "w": 0.42, "h": 0.42, "locked": false },
+        { "x": 0.51, "y": 0.48, "w": 0.42, "h": 0.42, "locked": false }
+      ]
+    }
+  ],
+  "branding": {
+    "enabled": false,
+    "template": "{{eventName}} · {{date}}",
+    "x": 0.5,
+    "y": 0.95,
+    "rotationDeg": 0
+  }
+}

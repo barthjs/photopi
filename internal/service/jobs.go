@@ -9,9 +9,18 @@ type JobStatus string
 
 const (
 	JobPending JobStatus = "pending"
+	// JobPrinting is a print the printer queue holds and is printing or about to print.
+	JobPrinting JobStatus = "printing"
+	// JobWaiting is a print the printer queue keeps while it is stopped, for example without paper.
+	JobWaiting JobStatus = "waiting"
 	JobDone    JobStatus = "done"
 	JobFailed  JobStatus = "failed"
 )
+
+// Active reports whether a job in this state is still in flight, so it must not be started again.
+func (s JobStatus) Active() bool {
+	return s == JobPending || s == JobPrinting || s == JobWaiting
+}
 
 // JobReason names why a background job failed, so the guest gets a message that fits.
 type JobReason string
@@ -50,12 +59,12 @@ func newRunJobs() *runJobs {
 }
 
 // begin marks the job of run as pending and reports whether the caller should start it,
-// which is false while a job of the run is already pending.
+// which is false while a job of the run is still in flight.
 func (j *runJobs) begin(run int) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 
-	if existing, ok := j.jobs[run]; ok && existing.Status == JobPending {
+	if existing, ok := j.jobs[run]; ok && existing.Status.Active() {
 		return false
 	}
 
@@ -65,8 +74,8 @@ func (j *runJobs) begin(run int) bool {
 	return true
 }
 
-// finish records the outcome of the job of run.
-func (j *runJobs) finish(run int, state JobState) {
+// set records the state of the job of run.
+func (j *runJobs) set(run int, state JobState) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 

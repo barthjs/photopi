@@ -91,6 +91,8 @@ nfpms:
       - rpicam-apps
       - chromium
       - curl
+      - cups
+      - printer-driver-gutenprint
 
 dockers_v2:
   - images:

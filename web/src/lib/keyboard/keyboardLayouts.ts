@@ -6,8 +6,7 @@ export type KeyboardKey =
   | { kind: 'backspace'; span: number }
   | { kind: 'shift'; span: number }
   | { kind: 'symbols'; span: number }
-  | { kind: 'space'; span: number }
-  | { kind: 'spacer'; span: number };
+  | { kind: 'space'; span: number };
 
 export type KeyboardLayout = KeyboardKey[][];
 
@@ -22,27 +21,30 @@ function chars(letters: string): KeyboardKey[] {
   }));
 }
 
+// The rows of both languages line up: the key left of backspace, the underscore at the end of the second row
+// with the hyphen below it, and a wide @ key in the last row.
 export const keyboardLayouts: Record<KeyboardLanguage, KeyboardLayout> = {
   en: [
     [
-      ...chars('1234567890-'),
+      ...chars('1234567890+'),
       {
         kind: 'backspace',
         span: 1,
       },
     ],
     [
-      ...chars('qwertyuiop_'),
+      ...chars('qwertyuiop'),
       {
-        kind: 'spacer',
-        span: 1,
+        kind: 'char',
+        label: '_',
+        span: 2,
       },
     ],
     [
       ...chars('asdfghjkl'),
       {
         kind: 'char',
-        label: '@',
+        label: '-',
         span: 3,
       },
     ],
@@ -50,33 +52,32 @@ export const keyboardLayouts: Record<KeyboardLanguage, KeyboardLayout> = {
       ...chars('zxcvbnm'),
       {
         kind: 'char',
+        label: '@',
+        span: 3,
+      },
+      {
+        kind: 'char',
         label: '.',
-        span: 5,
+        span: 2,
       },
     ],
   ],
   de: [
     [
-      ...chars('1234567890-'),
+      ...chars('1234567890ß'),
       {
         kind: 'backspace',
         span: 1,
       },
     ],
     [...chars('qwertzuiopü_')],
+    [...chars('asdfghjklöä-')],
     [
-      ...chars('asdfghjklöä'),
-      {
-        kind: 'spacer',
-        span: 1,
-      },
-    ],
-    [
-      ...chars('yxcvbnmß'),
+      ...chars('yxcvbnm'),
       {
         kind: 'char',
         label: '@',
-        span: 2,
+        span: 3,
       },
       {
         kind: 'char',
@@ -110,13 +111,7 @@ export const textLayouts: Record<KeyboardLanguage, KeyboardLayout> = {
   en: [
     [...chars('1234567890-=')],
     [...chars('qwertyuiop[]')],
-    [
-      ...chars("asdfghjkl;'"),
-      {
-        kind: 'spacer',
-        span: 1,
-      },
-    ],
+    [...chars("asdfghjkl;'\\")],
     [
       {
         kind: 'shift',
@@ -146,12 +141,6 @@ export const symbolLayout: KeyboardLayout = [
   [...chars('!@#$%^&*()_+')],
   [...chars('~`{}[]|\\<>/?')],
   [...chars('"\':;=,.€§°²³')],
-  [
-    {
-      kind: 'spacer',
-      span: 2,
-    },
-    ...chars('1234567890'),
-  ],
+  [...chars('£¥1234567890')],
   bottomRow(),
 ];

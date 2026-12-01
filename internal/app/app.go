@@ -24,6 +24,7 @@ import (
 	"github.com/barthjs/photopi/internal/health"
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
+	"github.com/barthjs/photopi/internal/printer"
 	"github.com/barthjs/photopi/internal/ratelimiter"
 	"github.com/barthjs/photopi/internal/service"
 	"github.com/barthjs/photopi/internal/share"
@@ -53,6 +54,8 @@ type Deps struct {
 	CloudProvider share.Provider
 	// Commands replaces the runner of external programs.
 	Commands service.CommandRunner
+	// PrintRunner replaces the runner of the programs of the CUPS print system.
+	PrintRunner printer.Runner
 	// MailTransport replaces the transport selected by the mail driver.
 	MailTransport mailer.Transport
 	// Storage replaces the storage selected by the configuration.
@@ -69,6 +72,7 @@ type App struct {
 	hub            *ws.Hub
 	captureService *service.CaptureService
 	shareService   *service.ShareService
+	printService   *service.PrintService
 
 	// background tracks the work Start runs and the work requests start, so Close can wait for it to finish.
 	background sync.WaitGroup
@@ -113,13 +117,16 @@ func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Dep
 
 	printService := service.NewPrintService(
 		logger,
-		printOptions(cfg.Print, cfg.Capture),
-		in.Commands,
+		printOptions(cfg),
+		in.Printer,
+		in.Mailer,
 		stores.Run,
 		stores.Capture,
 		stores.Collage,
 		stores.Layout,
+		stores.PrintMedia,
 	)
+	a.printService = printService
 	shareService := service.NewShareService(
 		logger,
 		shareOptions(cfg, shareSigningKey),
@@ -177,6 +184,7 @@ func (a *App) Handler() http.Handler {
 func (a *App) Start(ctx context.Context) {
 	a.background.Go(func() { a.hub.Run(ctx) })
 	a.background.Go(func() { a.shareService.RunCloudCheck(ctx) })
+	a.background.Go(func() { a.printService.RunMonitor(ctx) })
 	a.background.Go(func() { a.captureService.PrepareOverlay(ctx) })
 	a.background.Go(func() { ratelimiter.RunCleanup(ctx, a.rateLimiter, rateLimitCleanupInterval) })
 }

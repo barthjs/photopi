@@ -38,7 +38,7 @@ function focusDefault(event: Event): void {
     :content="{
       onOpenAutoFocus: focusDefault,
     }"
-    :ui="{ overlay: 'z-confirm', content: 'z-confirm' }"
+    :ui="{ overlay: 'z-confirm', content: 'z-confirm max-w-xl' }"
   >
     <template #body>
       <p v-if="state.description" class="text-muted text-sm">

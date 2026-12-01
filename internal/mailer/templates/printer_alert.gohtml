@@ -1,0 +1,36 @@
+{{- define "subject" -}}
+{{- if .Stopped -}}
+{{ t .Locale "printer_email.stopped_subject" . }}
+{{- else -}}
+{{ t .Locale "printer_email.media_low_subject" . }}
+{{- end -}}
+{{- end -}}
+
+{{ define "preview" }}{{ template "subject" . }}{{ end }}
+
+{{ define "content_html" }}
+{{- if .Stopped }}
+<p style="margin:0 0 16px 0;">{{ t .Locale "printer_email.stopped_intro" . }}</p>
+{{- if .Reasons }}
+<p style="margin:0 0 16px 0;">{{ t .Locale "printer_email.reasons" . }}</p>
+{{- end }}
+<p style="margin:0;">{{ t .Locale "printer_email.stopped_outro" . }}</p>
+{{- else }}
+<p style="margin:0 0 16px 0;">{{ t .Locale "printer_email.media_low_intro" . }}</p>
+<p style="margin:0;">{{ t .Locale "printer_email.media_low_outro" . }}</p>
+{{- end }}
+{{ end }}
+
+{{ define "content_plain" }}
+{{- if .Stopped }}
+{{ t .Locale "printer_email.stopped_intro" . }}
+{{ if .Reasons }}
+{{ t .Locale "printer_email.reasons" . }}
+{{ end }}
+{{ t .Locale "printer_email.stopped_outro" . }}
+{{- else }}
+{{ t .Locale "printer_email.media_low_intro" . }}
+
+{{ t .Locale "printer_email.media_low_outro" . }}
+{{- end }}
+{{ end }}

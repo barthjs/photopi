@@ -47,7 +47,7 @@ func (a *API) shareCloudUploadGetHandler(w http.ResponseWriter, r *http.Request)
 }
 
 type ShareJobResponse struct {
-	Status string `json:"status" enums:"pending,done,failed"`
+	Status string `json:"status" enums:"pending,printing,waiting,done,failed"`
 	Reason string `json:"reason,omitempty" enums:"unreachable,queue_unavailable,failed"`
 	URL    string `json:"url,omitempty"`
 }
@@ -193,10 +193,79 @@ func toShareJobResponse(state service.JobState) ShareJobResponse {
 	}
 }
 
+// sharePrintPreviewGetHandler reports how many pages the print of a run has, so the guest can page through them.
+//
+//	@Summary		Get print preview
+//	@Description	Reports the number of pages of the collage the configured print layout composes from the captures of a run. Only available when printing is enabled.
+//	@Tags			share
+//	@Produce		json
+//	@Param			run	path		int	true	"Run number"
+//	@Success		200	{object}	SharePrintPreviewResponse
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		404	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
+//	@Router			/share/{run}/print/preview [get]
+func (a *API) sharePrintPreviewGetHandler(w http.ResponseWriter, r *http.Request) {
+	if !a.printService.Enabled() {
+		a.badRequestResponse(w, r, errors.New("printing is disabled"))
+		return
+	}
+
+	pages, err := a.printService.CountPreviewPages(r.Context(), sessionRun(r))
+	if err != nil {
+		a.respondError(w, r, err)
+		return
+	}
+
+	a.writeJSON(w, r, http.StatusOK, SharePrintPreviewResponse{
+		Pages: pages,
+	}, nil)
+}
+
+type SharePrintPreviewResponse struct {
+	Pages int `json:"pages"`
+}
+
+// sharePrintPreviewPageGetHandler returns one page of the print of a run, so the guest sees what prints.
+//
+//	@Summary		Get print preview page
+//	@Description	Returns one page of the collage the configured print layout composes from the captures of a run, counted from 1. Only available when printing is enabled.
+//	@Tags			share
+//	@Produce		image/jpeg
+//	@Param			run		path	int	true	"Run number"
+//	@Param			page	path	int	true	"Page number, counted from 1"
+//	@Success		200
+//	@Failure		400	{object}	ErrorResponse
+//	@Failure		404	{object}	ErrorResponse
+//	@Failure		500	{object}	ErrorResponse
+//	@Router			/share/{run}/print/preview/{page} [get]
+func (a *API) sharePrintPreviewPageGetHandler(w http.ResponseWriter, r *http.Request) {
+	if !a.printService.Enabled() {
+		a.badRequestResponse(w, r, errors.New("printing is disabled"))
+		return
+	}
+
+	page, err := pathInt(r, "page")
+	if err != nil {
+		a.badRequestResponse(w, r, err)
+		return
+	}
+
+	data, err := a.printService.GetPreview(r.Context(), sessionRun(r), page)
+	if err != nil {
+		a.respondError(w, r, err)
+		return
+	}
+
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "image/jpeg")
+	_, _ = w.Write(data)
+}
+
 // sharePrintHandler starts printing the composed print layout of a run in the background and returns immediately.
 //
 //	@Summary		Print run
-//	@Description	Starts composing the captures of a run onto the configured print layout and submitting it to the configured CUPS printer queue in the background. Poll GET on the same path for the result. Only available when printing is enabled.
+//	@Description	Starts composing the captures of a run onto the configured print layout and submitting it to the configured printer queue in the background. Poll GET on the same path for the result. Only available when printing is enabled.
 //	@Tags			share
 //	@Param			run	path	int	true	"Run number"
 //	@Success		202

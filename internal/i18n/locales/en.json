@@ -3,8 +3,18 @@
     "automated": "This is an automated message, please do not reply."
   },
   "layout": {
-    "single-4x6": "Single image (10 x 15 cm)",
-    "strip-3": "Photo strip (3 images)"
+    "grid-4x6": "Four images (4 × 6 in)",
+    "single-4x6": "Single image (4 × 6 in)",
+    "square-4x4": "Square image (4 × 4 in)"
+  },
+  "printer_email": {
+    "stopped_subject": "The printer of {{.EventName}} has stopped",
+    "stopped_intro": "The printer queue {{.Printer}} has stopped and keeps the prints of the guests until it is resumed.",
+    "reasons": "The printer reports: {{.Reasons}}.",
+    "stopped_outro": "Fix the printer, for example by inserting a new media roll, and resume the queue on the dashboard.",
+    "media_low_subject": "The media roll of {{.EventName}} is running low",
+    "media_low_intro": "The media roll of the printer {{.Printer}} has about {{.Remaining}} prints left.",
+    "media_low_outro": "Keep a new roll ready and record the change on the dashboard."
   },
   "share_email": {
     "subject": "Your photos from {{.EventName}}",

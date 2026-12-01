@@ -66,7 +66,7 @@ func TestLayoutListHandler(t *testing.T) {
 
 	t.Run("returns the layouts sorted by name and marks the one in use", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withPrinting("managed"))
+		h := newHarness(t, withPrinting())
 
 		layouts := h.asAdmin().GET("/api/print/layouts").AssertOK().Decode[[]api.LayoutResponse]()
 
@@ -369,7 +369,7 @@ func TestLayoutDeleteHandler(t *testing.T) {
 
 	t.Run("keeps the configured layout", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withPrinting("managed"))
+		h := newHarness(t, withPrinting())
 		client := h.asAdmin()
 
 		response := client.DELETE(layoutPath(h.Config.Print.Layout))

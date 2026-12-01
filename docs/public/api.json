@@ -1524,7 +1524,7 @@
                         "SessionAuth": []
                     }
                 ],
-                "description": "Cancels every job of a CUPS printer queue (Admin only).",
+                "description": "Cancels every job of a printer queue (Admin only).",
                 "consumes": [
                     "application/json"
                 ],
@@ -1784,6 +1784,98 @@
                 }
             }
         },
+        "/print/media/reset": {
+            "post": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Records that a new media roll is in the printer and starts the count of its prints again (Admin only).",
+                "tags": [
+                    "print"
+                ],
+                "summary": "Reset print media",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/print/paper-sizes": {
+            "get": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Lists the page sizes the driver of a printer queue offers, with their dimensions where the name reveals them (Admin only).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "print"
+                ],
+                "summary": "List paper sizes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Printer queue",
+                        "name": "filter[printer]",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/PaperSizeResponse"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/print/printers": {
             "get": {
                 "security": [
@@ -1791,7 +1883,7 @@
                         "SessionAuth": []
                     }
                 ],
-                "description": "Lists every CUPS printer queue known to the system (Admin only).",
+                "description": "Lists every queue of the print system (Admin only).",
                 "produces": [
                     "application/json"
                 ],
@@ -1831,7 +1923,7 @@
                         "SessionAuth": []
                     }
                 ],
-                "description": "Enables a CUPS printer queue again and releases its held jobs, for example after the printer stopped it because of an error (Admin only).",
+                "description": "Enables a printer queue again and releases its held jobs, for example after the printer stopped it because of an error (Admin only).",
                 "consumes": [
                     "application/json"
                 ],
@@ -1881,6 +1973,49 @@
                 }
             }
         },
+        "/print/status": {
+            "get": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Reports the state of the configured printer queue with the reasons and supply levels its driver reports, and the prints left on the media roll. Fails with 404 while printing is off (Admin only).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "print"
+                ],
+                "summary": "Get print status",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/PrintStatusResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/print/test": {
             "post": {
                 "security": [
@@ -1888,7 +2023,7 @@
                         "SessionAuth": []
                     }
                 ],
-                "description": "Verifies that the submitted CUPS printer queue exists and is not disabled, without printing anything (Admin only).",
+                "description": "Verifies that the submitted printer queue exists and prints new jobs, without printing anything (Admin only).",
                 "consumes": [
                     "application/json"
                 ],
@@ -2248,7 +2383,7 @@
                 }
             },
             "post": {
-                "description": "Starts composing the captures of a run onto the configured print layout and submitting it to the configured CUPS printer queue in the background. Poll GET on the same path for the result. Only available when printing is enabled.",
+                "description": "Starts composing the captures of a run onto the configured print layout and submitting it to the configured printer queue in the background. Poll GET on the same path for the result. Only available when printing is enabled.",
                 "tags": [
                     "share"
                 ],
@@ -2286,6 +2421,104 @@
                     },
                     "429": {
                         "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/share/{run}/print/preview": {
+            "get": {
+                "description": "Reports the number of pages of the collage the configured print layout composes from the captures of a run. Only available when printing is enabled.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "share"
+                ],
+                "summary": "Get print preview",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Run number",
+                        "name": "run",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/SharePrintPreviewResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/share/{run}/print/preview/{page}": {
+            "get": {
+                "description": "Returns one page of the collage the configured print layout composes from the captures of a run, counted from 1. Only available when printing is enabled.",
+                "produces": [
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "share"
+                ],
+                "summary": "Get print preview page",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Run number",
+                        "name": "run",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page number, counted from 1",
+                        "name": "page",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
                         }
@@ -3781,6 +4014,26 @@
                 }
             }
         },
+        "PaperSizeResponse": {
+            "type": "object",
+            "properties": {
+                "default": {
+                    "description": "Default marks the size the queue prints on without a paper size.",
+                    "type": "boolean"
+                },
+                "heightMM": {
+                    "type": "number"
+                },
+                "name": {
+                    "description": "Name is the PageSize the driver expects.",
+                    "type": "string"
+                },
+                "widthMM": {
+                    "description": "WidthMM and HeightMM are 0 if the name does not reveal the size.",
+                    "type": "number"
+                }
+            }
+        },
         "PrintCancelRequest": {
             "type": "object",
             "required": [
@@ -3806,6 +4059,13 @@
         "PrintSettings": {
             "type": "object",
             "properties": {
+                "driver": {
+                    "type": "string",
+                    "enum": [
+                        "cups",
+                        "log"
+                    ]
+                },
                 "enabled": {
                     "type": "boolean"
                 },
@@ -3813,14 +4073,67 @@
                     "type": "string",
                     "maxLength": 60
                 },
+                "mediaCapacity": {
+                    "type": "integer",
+                    "maximum": 10000,
+                    "minimum": 0
+                },
+                "paperSize": {
+                    "description": "PaperSize is a PageSize of the printer driver, empty for the default of the queue.",
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "printerName": {
+                    "type": "string"
+                }
+            }
+        },
+        "PrintStatusResponse": {
+            "type": "object",
+            "properties": {
+                "accepting": {
+                    "description": "Accepting is false while the queue rejects new jobs.",
+                    "type": "boolean"
+                },
+                "markers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/PrinterMarkerResponse"
+                    }
+                },
+                "mediaCapacity": {
+                    "description": "MediaCapacity is the number of prints per media roll, 0 while the count is off.",
+                    "type": "integer"
+                },
+                "mediaLeft": {
+                    "type": "integer"
+                },
+                "mediaLow": {
+                    "description": "MediaLow marks a roll with few prints left.",
+                    "type": "boolean"
+                },
+                "mediaPrinted": {
+                    "type": "integer"
+                },
                 "printerName": {
                     "type": "string"
                 },
-                "submissionMode": {
+                "reasons": {
+                    "description": "Reasons are the IPP printer-state-reasons, such as media-empty-error.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "status": {
+                    "description": "Status is unavailable while the print system does not know the queue.",
                     "type": "string",
                     "enum": [
-                        "raw",
-                        "managed"
+                        "idle",
+                        "printing",
+                        "stopped",
+                        "holding",
+                        "unavailable"
                     ]
                 }
             }
@@ -3836,6 +4149,18 @@
                 }
             }
         },
+        "PrinterMarkerResponse": {
+            "type": "object",
+            "properties": {
+                "level": {
+                    "description": "Level is the share left in percent, null if the printer does not report it.",
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "PrinterResponse": {
             "type": "object",
             "properties": {
@@ -3847,7 +4172,7 @@
                     "enum": [
                         "idle",
                         "printing",
-                        "disabled",
+                        "stopped",
                         "holding"
                     ]
                 }
@@ -3992,6 +4317,8 @@
                     "type": "string",
                     "enum": [
                         "pending",
+                        "printing",
+                        "waiting",
                         "done",
                         "failed"
                     ]
@@ -4015,6 +4342,14 @@
                 },
                 "printEnabled": {
                     "type": "boolean"
+                }
+            }
+        },
+        "SharePrintPreviewResponse": {
+            "type": "object",
+            "properties": {
+                "pages": {
+                    "type": "integer"
                 }
             }
         },

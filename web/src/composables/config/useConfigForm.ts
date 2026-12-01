@@ -72,10 +72,12 @@ function emptyConfig(): ConfigSettings {
       saveOriginals: false,
     },
     print: {
+      driver: 'cups',
       enabled: false,
       printerName: '',
       layout: '',
-      submissionMode: 'raw',
+      paperSize: '',
+      mediaCapacity: 0,
     },
     mail: {
       driver: 'log',

@@ -4,6 +4,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/barthjs/photopi/internal/printer"
 )
 
 func TestValidatePrint(t *testing.T) {
@@ -31,22 +34,41 @@ func TestValidatePrint(t *testing.T) {
 				wantErr: "print.layout",
 			},
 			{
-				name: "unknown submission mode",
+				name: "paper size with a space",
 				change: func(c *Config) {
-					c.Print.Enabled = true
-					c.Print.PrinterName = "p"
-					c.Print.SubmissionMode = "fax"
+					c.Print.PaperSize = "w288 h432"
 				},
-				wantErr: "print.submission_mode",
+				wantErr: "print.paper_size",
+			},
+			{
+				name: "negative media capacity",
+				change: func(c *Config) {
+					c.Print.MediaCapacity = -1
+				},
+				wantErr: "print.media_capacity",
 			},
 		})
+	})
+
+	t.Run("prints on the single queue of the log driver", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := testConfig(t)
+		cfg.Print.Driver = printer.DriverLog
+		cfg.Print.PrinterName = "office"
+
+		err := Validate(&cfg)
+
+		require.NoError(t, err)
+		assert.Equal(t, printer.LogQueue, cfg.Print.PrinterName)
 	})
 
 	t.Run("ignores disabled printing", func(t *testing.T) {
 		t.Parallel()
 
 		cfg := testConfig(t)
-		cfg.Print.SubmissionMode = "fax"
+		cfg.Print.PrinterName = ""
+		cfg.Print.Layout = ""
 
 		err := Validate(&cfg)
 

@@ -36,7 +36,7 @@ func TestLayoutService_EnsureDefaults(t *testing.T) {
 	ctx := t.Context()
 	bundle, err := i18n.NewFS(fstest.MapFS{
 		"locales/en.json": {
-			Data: []byte(`{"layout": {"strip-3": "Strip of three"}}`),
+			Data: []byte(`{"layout": {"square-4x4": "Square one"}}`),
 		},
 	})
 	require.NoError(t, err)
@@ -55,7 +55,7 @@ func TestLayoutService_EnsureDefaults(t *testing.T) {
 		for _, layout := range layouts {
 			names = append(names, layout.Name)
 		}
-		assert.Equal(t, []string{"Single image (10x15 cm)", "Strip of three"}, names, "without a translation, the embedded name stays")
+		assert.Equal(t, []string{"Four images (4 × 6 in)", "Single image (4 × 6 in)", "Square one"}, names, "without a translation, the embedded name stays")
 	})
 
 	t.Run("leaves existing layouts alone", func(t *testing.T) {

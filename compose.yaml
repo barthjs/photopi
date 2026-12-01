@@ -8,5 +8,9 @@ services:
       - 8080:8080
     volumes:
       - /dev/bus/usb:/dev/bus/usb
+      - /run/cups:/run/cups
       - ./data:/data
     env_file: .env
+    environment:
+      CUPS_SERVER: /run/cups/cups.sock
+

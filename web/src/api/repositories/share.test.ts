@@ -103,4 +103,28 @@ describe('shareRepository', () => {
       expect(lastRequest().init?.method).toBe('GET');
     });
   });
+
+  describe('getPrintPreview', () => {
+    it('returns the number of pages of the print', async () => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, {
+          pages: 2,
+        }),
+      );
+
+      const result = await shareRepository.getPrintPreview(3);
+
+      expect(result).toEqual({
+        pages: 2,
+      });
+      expect(lastRequest().url).toBe('/api/share/3/print/preview');
+      expect(lastRequest().init?.method).toBe('GET');
+    });
+  });
+
+  describe('printPreviewUrl', () => {
+    it('returns the address of a page of the print', () => {
+      expect(shareRepository.printPreviewUrl(3, 2)).toBe('/api/share/3/print/preview/2');
+    });
+  });
 });

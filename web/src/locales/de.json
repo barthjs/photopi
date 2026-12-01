@@ -221,10 +221,12 @@
     },
     "password": "Passwort",
     "print": {
+      "driver": "Drucksystem",
       "enabled": "Drucken aktivieren",
       "layout": "Druck-Layout",
-      "printerName": "Drucker",
-      "submissionMode": "Druckübermittlung"
+      "mediaCapacity": "Drucke pro Rolle",
+      "paperSize": "Papierformat",
+      "printerName": "Drucker"
     },
     "server": {
       "corsAllowCredentials": "CORS mit Cookies erlauben",
@@ -417,21 +419,24 @@
         "cancelConfirmTitle": "Alle Druckaufträge abbrechen?",
         "cancelJobs": "Alle Aufträge abbrechen",
         "cancelSuccess": "Alle Druckaufträge wurden abgebrochen",
-        "hint": "Drucken setzt eine CUPS-Warteschlange voraus, die samt Treiber außerhalb dieser Anwendung eingerichtet wird.",
+        "driverLog": "Nur protokollieren",
+        "hint": "Drucken über CUPS setzt eine Warteschlange voraus, die samt Treiber außerhalb dieser Anwendung eingerichtet wird.",
         "layoutDescription": "{width}×{height} mm, {slots} Bilder",
         "layoutHint": "Ordnet die Fotos eines Durchgangs für den Druck an. Solange Drucken aktiv ist, enthalten E-Mails und Cloud-Freigaben auch diese Collage.",
         "layoutNone": "Kein Layout ausgewählt",
         "manageLayouts": "Layouts verwalten",
+        "mediaCapacityHint": "Das Dashboard zählt die verbleibenden Drucke der Rolle herunter. 0 schaltet die Zählung ab.",
+        "paperMismatch": "Das Layout hat eine andere Form als das Papier {paper}. Der Druck füllt das Papier und schneidet die Ränder des Layouts ab.",
+        "paperSizeDefault": "Standard",
+        "paperSizeHint": "Das Format des Treibers, das jeder Druck anfordert. Ohne Auswahl druckt die Warteschlange auf ihrem Standardformat.",
+        "paperSizeNone": "Standard der Warteschlange",
         "printerNone": "Kein Drucker ausgewählt",
         "printerStatus": "Status: {status}",
         "reloadLayouts": "Layouts neu laden",
         "reloadPrinters": "Drucker neu laden",
         "resume": "Drucker fortsetzen",
         "resumeSuccess": "Die Druckerwarteschlange wurde fortgesetzt",
-        "slotMismatch": "Das Layout hat {slots} Felder, ein Durchgang nimmt aber {images} Fotos auf. Felder ohne Foto bleiben leer, Fotos ohne Feld werden nicht gedruckt.",
-        "submissionModeHint": "„Verwaltet“ lässt den Druckertreiber den Druck auf das Papier skalieren und passt für fast jeden Drucker. „Raw“ sendet das PDF unverändert und ist nur für Drucker gedacht, die PDF-Dateien selbst verarbeiten.",
-        "submissionModeManaged": "Verwaltet (der Treiber skaliert den Druck auf das Papier)",
-        "submissionModeRaw": "Raw (PDF unverändert senden)"
+        "slotMismatch": "Das Layout hat {slots} Felder, ein Durchgang nimmt aber {images} Fotos auf. Felder ohne Foto bleiben leer, Fotos ohne Feld werden nicht gedruckt."
       },
       "restartDescription": "Die Konfiguration wurde gespeichert. Sie wirkt nach einem Neustart der Anwendung.",
       "restartTitle": "Neustart erforderlich",
@@ -519,6 +524,18 @@
       "memory": "Arbeitsspeicher",
       "minutesShort": "Min",
       "noIps": "Keine Netzwerkschnittstellen gefunden",
+      "printer": {
+        "loadError": "Der Zustand des Druckers konnte nicht geladen werden.",
+        "markerUnknown": "nicht gemeldet",
+        "media": "Rolle",
+        "mediaLeft": "{left} von {capacity} Drucken übrig",
+        "mediaReset": "Rolle gewechselt",
+        "mediaResetConfirmText": "Die Zählung beginnt wieder bei {capacity} Drucken.",
+        "mediaResetConfirmTitle": "Neue Rolle eintragen?",
+        "mediaResetSuccess": "Die Zählung der neuen Rolle hat begonnen",
+        "rejecting": "Lehnt neue Aufträge ab",
+        "title": "Drucker"
+      },
       "title": "Dashboard",
       "uptime": "Laufzeit der Anwendung"
     },
@@ -653,11 +670,13 @@
     "share": {
       "cloudFailed": "Die Online-Galerie konnte nicht vorbereitet werden.",
       "cloudPreparing": "Deine Fotos werden vorbereitet…",
+      "cloudPrompt": "Scanne den Code, um deine Fotos aufs Handy zu holen",
       "cloudQrLabel": "Scanne mich für die Fotos!",
       "cloudUnreachable": "Die Online-Galerie ist gerade ohne Internetverbindung nicht erreichbar.",
       "disabledMessage": "Danke! Wir wünschen dir einen schönen Tag.",
       "emailFailed": "Da ist bei uns etwas schiefgelaufen. Bitte wende dich an das Team.",
       "emailFailedContact": "Da ist bei uns etwas schiefgelaufen. Bitte kontaktiere {adminEmail} und nenne die Nummer {run}.",
+      "emailPlaceholder": "name{'@'}beispiel.de",
       "emailPrompt": "Wohin sollen wir deine Fotos schicken?",
       "emailSend": "Fotos senden",
       "emailSuccess": "Deine Fotos wurden an {email} gesendet.",
@@ -670,10 +689,18 @@
         "title": "Neue Aufnahme starten?"
       },
       "printFailed": "Der Druck hat nicht geklappt. Bitte wende dich an das Team.",
+      "printPages": "Es werden {count} Seiten gedruckt.",
       "printPending": "Dein Druck wird vorbereitet…",
+      "printPreviewAlt": "Seite {page} deines Drucks",
+      "printPreviewFailed": "Die Vorschau konnte nicht geladen werden.",
+      "printPreviewNext": "Nächste Seite",
+      "printPreviewPrev": "Vorherige Seite",
+      "printPrinting": "Dein Foto wird gedruckt und liegt gleich am Drucker.",
+      "printPrompt": "Möchtest du deine Fotos ausdrucken?",
       "printQueueUnavailable": "Der Drucker ist gerade nicht bereit. Bitte versuche es gleich noch einmal oder wende dich an das Team.",
-      "printSend": "Drucken",
-      "printSuccess": "Der Druckauftrag wurde gesendet.",
+      "printSend": "Foto drucken",
+      "printSuccess": "Dein Foto liegt am Drucker bereit.",
+      "printWaiting": "Der Drucker braucht kurz das Team, etwa für neues Papier. Dein Foto wird danach gedruckt.",
       "title": "Teilen"
     },
     "system": {
@@ -747,6 +774,29 @@
       "cameraUnavailable": "Die Kamera ist momentan nicht erreichbar. Bitte wende dich an das Team.",
       "start": "Start",
       "title": "Willkommen an der Photobox"
+    }
+  },
+  "printer": {
+    "reason": {
+      "coverOpen": "Abdeckung offen",
+      "doorOpen": "Klappe offen",
+      "holdNewJobs": "Hält neue Aufträge zurück",
+      "markerSupplyEmpty": "Farbband leer",
+      "markerSupplyLow": "Farbband fast leer",
+      "mediaEmpty": "Papier leer",
+      "mediaJam": "Papierstau",
+      "mediaLow": "Papier fast leer",
+      "mediaNeeded": "Papier fehlt",
+      "offline": "Nicht erreichbar",
+      "other": "Anderes Problem",
+      "paused": "Pausiert"
+    },
+    "status": {
+      "holding": "Hält Aufträge zurück",
+      "idle": "Bereit",
+      "printing": "Druckt",
+      "stopped": "Angehalten",
+      "unavailable": "Nicht verfügbar"
     }
   },
   "pwa": {

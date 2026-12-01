@@ -310,6 +310,18 @@ func TestConfigSaveHandler(t *testing.T) {
 				tag:    "required_if",
 			},
 			{
+				name:   "paper size with a space",
+				change: func(r *api.ConfigSaveRequest, f *gofakeit.Faker) { r.Print.PaperSize = f.Word() + " " + f.Word() },
+				field:  "print.paperSize",
+				tag:    "excludesall",
+			},
+			{
+				name:   "negative prints per roll",
+				change: func(r *api.ConfigSaveRequest, _ *gofakeit.Faker) { r.Print.MediaCapacity = -1 },
+				field:  "print.mediaCapacity",
+				tag:    "min",
+			},
+			{
 				name:   "invalid trusted proxy",
 				change: func(r *api.ConfigSaveRequest, f *gofakeit.Faker) { r.Server.TrustedProxies = f.Word() },
 				field:  "server.trustedProxies",

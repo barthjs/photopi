@@ -45,6 +45,19 @@ describe('useShareJob', () => {
       expect(result.phase.value).toBe('pending');
     });
 
+    it('keeps polling and reports the state while the printer queue holds the job', async () => {
+      const read = vi.fn<() => Promise<ShareJobResponse>>().mockResolvedValue({
+        status: 'waiting',
+      });
+      const { result } = withSetup(() => useShareJob(read));
+      result.track();
+
+      await vi.advanceTimersByTimeAsync(4_000);
+
+      expect(result.phase.value).toBe('waiting');
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
     it('keeps the link of a finished job', async () => {
       const { result } = withSetup(() => useShareJob(pendingThenDone()));
       result.track();

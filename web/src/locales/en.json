@@ -221,10 +221,12 @@
     },
     "password": "Password",
     "print": {
+      "driver": "Print system",
       "enabled": "Enable printing",
       "layout": "Print layout",
-      "printerName": "Printer",
-      "submissionMode": "Print submission mode"
+      "mediaCapacity": "Prints per roll",
+      "paperSize": "Paper size",
+      "printerName": "Printer"
     },
     "server": {
       "corsAllowCredentials": "Allow CORS with cookies",
@@ -417,21 +419,24 @@
         "cancelConfirmTitle": "Cancel all print jobs?",
         "cancelJobs": "Cancel all jobs",
         "cancelSuccess": "All print jobs have been canceled",
-        "hint": "Printing requires a CUPS queue that is set up, driver included, outside this application.",
+        "driverLog": "Log only",
+        "hint": "Printing through CUPS requires a queue that is set up, driver included, outside this application.",
         "layoutDescription": "{width}×{height} mm, {slots} images",
         "layoutHint": "Arranges the photos of a run for the print. While printing is enabled, emails and cloud shares also carry this collage.",
         "layoutNone": "No layout selected",
         "manageLayouts": "Manage layouts",
+        "mediaCapacityHint": "The dashboard counts down the prints left on the roll. 0 turns the count off.",
+        "paperMismatch": "The layout has a different shape than the paper {paper}. The print fills the paper and cuts off the edges of the layout.",
+        "paperSizeDefault": "default",
+        "paperSizeHint": "The page size of the driver every print asks for. Without a selection, the queue prints on its default.",
+        "paperSizeNone": "Default of the queue",
         "printerNone": "No printer selected",
         "printerStatus": "Status: {status}",
         "reloadLayouts": "Reload layouts",
         "reloadPrinters": "Reload printers",
         "resume": "Resume printer",
         "resumeSuccess": "The printer queue has been resumed",
-        "slotMismatch": "The layout has {slots} slots, but a run takes {images} photos. Slots without a photo stay blank, photos without a slot are not printed.",
-        "submissionModeHint": "“Managed” lets the printer driver scale the print to the paper and fits almost every printer. “Raw” sends the PDF untouched and is only meant for printers that process PDF files themselves.",
-        "submissionModeManaged": "Managed (the driver scales the print to the paper)",
-        "submissionModeRaw": "Raw (send the PDF untouched)"
+        "slotMismatch": "The layout has {slots} slots, but a run takes {images} photos. Slots without a photo stay blank, photos without a slot are not printed."
       },
       "restartDescription": "The configuration was saved. It takes effect once the application restarts.",
       "restartTitle": "Restart required",
@@ -519,6 +524,18 @@
       "memory": "Memory",
       "minutesShort": "m",
       "noIps": "No network interfaces found",
+      "printer": {
+        "loadError": "The state of the printer could not be loaded.",
+        "markerUnknown": "not reported",
+        "media": "Media roll",
+        "mediaLeft": "{left} of {capacity} prints left",
+        "mediaReset": "Roll replaced",
+        "mediaResetConfirmText": "The count starts again at {capacity} prints.",
+        "mediaResetConfirmTitle": "Record a new roll?",
+        "mediaResetSuccess": "The count of the new roll has started",
+        "rejecting": "Rejects new jobs",
+        "title": "Printer"
+      },
       "title": "Dashboard",
       "uptime": "Application uptime"
     },
@@ -653,11 +670,13 @@
     "share": {
       "cloudFailed": "Couldn't prepare the online gallery.",
       "cloudPreparing": "Preparing your photos…",
+      "cloudPrompt": "Scan the code to get your photos on your phone",
       "cloudQrLabel": "Scan me for the photos!",
       "cloudUnreachable": "The online gallery cannot be reached without an internet connection right now.",
       "disabledMessage": "Thank you! Have a great day.",
       "emailFailed": "Something went wrong on our end. Please ask the team for help.",
       "emailFailedContact": "Something went wrong on our end. Please contact {adminEmail} and mention number {run}.",
+      "emailPlaceholder": "name{'@'}example.com",
       "emailPrompt": "Where should we send your photos?",
       "emailSend": "Send photos",
       "emailSuccess": "Your photos have been sent to {email}.",
@@ -670,10 +689,18 @@
         "title": "Start a new capture?"
       },
       "printFailed": "The print didn't work. Please ask the team for help.",
+      "printPages": "{count} pages are printed.",
       "printPending": "Your print is being prepared…",
+      "printPreviewAlt": "Page {page} of your print",
+      "printPreviewFailed": "The preview could not be loaded.",
+      "printPreviewNext": "Next page",
+      "printPreviewPrev": "Previous page",
+      "printPrinting": "Your photo is printing and will be at the printer in a moment.",
+      "printPrompt": "Would you like a print of your photos?",
       "printQueueUnavailable": "The printer isn't ready right now. Please try again in a moment or ask the team.",
-      "printSend": "Print",
-      "printSuccess": "The print job has been sent.",
+      "printSend": "Print photo",
+      "printSuccess": "Your photo is ready at the printer.",
+      "printWaiting": "The printer needs the team, for example for new paper. Your photo prints right after.",
       "title": "Share"
     },
     "system": {
@@ -747,6 +774,29 @@
       "cameraUnavailable": "The camera is currently unavailable. Please ask the team for help.",
       "start": "Start",
       "title": "Welcome to the photo booth"
+    }
+  },
+  "printer": {
+    "reason": {
+      "coverOpen": "Cover open",
+      "doorOpen": "Door open",
+      "holdNewJobs": "Holding new jobs",
+      "markerSupplyEmpty": "Ribbon empty",
+      "markerSupplyLow": "Ribbon low",
+      "mediaEmpty": "Out of paper",
+      "mediaJam": "Paper jam",
+      "mediaLow": "Paper low",
+      "mediaNeeded": "Needs paper",
+      "offline": "Offline",
+      "other": "Other problem",
+      "paused": "Paused"
+    },
+    "status": {
+      "holding": "Holding jobs",
+      "idle": "Ready",
+      "printing": "Printing",
+      "stopped": "Stopped",
+      "unavailable": "Unavailable"
     }
   },
   "pwa": {

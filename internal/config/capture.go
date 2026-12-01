@@ -12,7 +12,7 @@ type CaptureConfig struct {
 	FilePrefix     string `mapstructure:"file_prefix" json:"filePrefix" default:"PhotoPi" usage:"Filename prefix of stored captures"`
 	EventName      string `mapstructure:"event_name" json:"eventName" default:"PhotoPi" usage:"Event name in share emails, also the storage folder of the captures"`
 	WelcomeMessage string `mapstructure:"welcome_message" json:"welcomeMessage" usage:"Message of the welcome screen, empty for none"`
-	AdminEmail     string `mapstructure:"admin_email" json:"adminEmail" usage:"Contact address shown to a guest when emailing their captures fails"`
+	AdminEmail     string `mapstructure:"admin_email" json:"adminEmail" usage:"Contact address shown to a guest when emailing their captures fails, also receives the alerts about the printer"`
 	SaveOriginals  bool   `mapstructure:"save_originals" json:"saveOriginals" default:"true" usage:"Store an unmodified copy of each capture under originals/, requires camera.overlay_path"`
 }
 

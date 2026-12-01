@@ -1,16 +1,20 @@
 import { onUnmounted, ref } from 'vue';
 
-import type { ShareJobReason, ShareJobResponse } from '@/api/types/share';
+import type { ShareJobReason, ShareJobResponse, ShareJobStatus } from '@/api/types/share';
 
 /** How often the state of a running job is read. */
 const POLL_INTERVAL_MS = 2_000;
 /** The failed reads in a row that end the job for the guest, so a restart of the backend does not. */
 const MAX_POLL_FAILURES = 3;
 
-export type ShareJobPhase = 'idle' | 'pending' | 'done' | 'failed';
+export type ShareJobPhase = 'idle' | ShareJobStatus;
+
+/** The states of a job that is still in flight, so its state is read again. */
+const RUNNING = new Set<ShareJobStatus>(['pending', 'printing', 'waiting']);
 
 /**
- * Follows a background share job of the backend until it is done or failed.
+ * Follows a background share job of the backend until it is done or failed,
+ * with the state of a print that the printer queue holds in between.
  * The polling stops on unmount, also while a read is still in flight.
  */
 export function useShareJob(read: () => Promise<ShareJobResponse>) {
@@ -57,7 +61,7 @@ export function useShareJob(read: () => Promise<ShareJobResponse>) {
     timer = setTimeout(() => void poll(current), POLL_INTERVAL_MS);
   }
 
-  /** Reads the state once and schedules the next read while the job is pending. */
+  /** Reads the state once and schedules the next read while the job is in flight. */
   async function poll(current: number): Promise<void> {
     let state: ShareJobResponse;
     try {
@@ -75,14 +79,14 @@ export function useShareJob(read: () => Promise<ShareJobResponse>) {
 
     if (current !== generation) return;
     failures = 0;
+    phase.value = state.status;
 
-    if (state.status === 'pending') {
+    if (RUNNING.has(state.status)) {
       schedule(current);
       return;
     }
 
     timer = null;
-    phase.value = state.status;
     reason.value = state.reason ?? null;
     url.value = state.url ?? '';
   }

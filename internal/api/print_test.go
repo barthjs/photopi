@@ -27,6 +27,28 @@ func TestPrintAccess(t *testing.T) {
 			},
 		},
 		{
+			method: http.MethodGet,
+			path:   "/api/print/paper-sizes",
+			arrange: func(h *harness) (string, any) {
+				return "/api/print/paper-sizes?filter[printer]=" + idlePrinter(h), nil
+			},
+			statuses: map[*clientKind]int{
+				clientGuest: http.StatusUnauthorized,
+				clientAdmin: http.StatusOK,
+			},
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/print/status",
+			arrange: func(h *harness) (string, any) {
+				return "/api/print/status", nil
+			},
+			statuses: map[*clientKind]int{
+				clientGuest: http.StatusUnauthorized,
+				clientAdmin: http.StatusOK,
+			},
+		},
+		{
 			method: http.MethodPost,
 			path:   "/api/print/test",
 			arrange: func(h *harness) (string, any) {
@@ -68,9 +90,20 @@ func TestPrintAccess(t *testing.T) {
 				clientAdmin: http.StatusNoContent,
 			},
 		},
+		{
+			method: http.MethodPost,
+			path:   "/api/print/media/reset",
+			arrange: func(h *harness) (string, any) {
+				return "/api/print/media/reset", nil
+			},
+			statuses: map[*clientKind]int{
+				clientGuest: http.StatusUnauthorized,
+				clientAdmin: http.StatusNoContent,
+			},
+		},
 	}
 
-	testAccess(t, routes)
+	testAccess(t, routes, withPrinting())
 
 	t.Run("runs nothing for a guest", func(t *testing.T) {
 		t.Parallel()
@@ -83,13 +116,6 @@ func TestPrintAccess(t *testing.T) {
 
 		assert.Zero(t, h.Commands.count())
 	})
-}
-
-// idlePrinter lets lpstat report a random, idle printer and returns its name.
-func idlePrinter(h *harness) string {
-	printer := h.Faker.LetterN(8)
-	h.Commands.answer("lpstat", lpstatLine(printer, "idle"), nil)
-	return printer
 }
 
 func TestPrinterListHandler(t *testing.T) {
@@ -110,7 +136,7 @@ func TestPrinterListHandler(t *testing.T) {
 			},
 			{
 				Name:   disabled,
-				Status: "disabled",
+				Status: "stopped",
 			},
 		})
 		calls := h.Commands.callsOf("lpstat")
@@ -128,6 +154,107 @@ func TestPrinterListHandler(t *testing.T) {
 	})
 }
 
+func TestPaperSizeListHandler(t *testing.T) {
+	t.Parallel()
+
+	t.Run("returns the page sizes of the driver", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		printer := idlePrinter(h)
+		h.Commands.answer("lpoptions", "PageSize/Media Size: *w288h432 Env10\n", nil)
+
+		response := h.asAdmin().GET("/api/print/paper-sizes?filter[printer]=" + printer)
+
+		response.AssertOK().AssertJSON([]api.PaperSizeResponse{
+			{
+				Name:     "w288h432",
+				WidthMM:  101.6,
+				HeightMM: 152.4,
+				Default:  true,
+			},
+			{
+				Name: "Env10",
+			},
+		})
+		calls := h.Commands.callsOf("lpoptions")
+		require.Len(t, calls, 1)
+		assert.Equal(t, []string{"-p", printer, "-l"}, calls[0].Args)
+	})
+
+	t.Run("rejects a request without printer", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+
+		response := h.asAdmin().GET("/api/print/paper-sizes")
+
+		response.AssertBadRequest()
+	})
+
+	t.Run("returns not found for an unknown queue", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		idlePrinter(h)
+
+		response := h.asAdmin().GET("/api/print/paper-sizes?filter[printer]=" + h.Faker.LetterN(9))
+
+		response.AssertNotFound()
+		assert.Empty(t, h.Commands.callsOf("lpoptions"))
+	})
+}
+
+// idlePrinter lets lpstat report a random, idle printer and returns its name.
+func idlePrinter(h *harness) string {
+	printer := h.Faker.LetterN(8)
+	h.Commands.answer("lpstat", lpstatLine(printer, "idle"), nil)
+	return printer
+}
+
+func TestPrintStatusGetHandler(t *testing.T) {
+	t.Parallel()
+
+	t.Run("returns the state of the queue and the media roll", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t, withPrinting())
+		h.Commands.answer("lpoptions", lpoptionsQueue("5", "media-empty-error"), nil)
+
+		response := h.asAdmin().GET("/api/print/status")
+
+		response.AssertOK().AssertJSON(api.PrintStatusResponse{
+			PrinterName: h.Config.Print.PrinterName,
+			Status:      "stopped",
+			Accepting:   true,
+			Reasons:     []string{"media-empty-error"},
+			Markers: []api.PrinterMarkerResponse{
+				{
+					Name:  "Ribbon Remaining",
+					Level: new(50),
+				},
+			},
+			MediaCapacity: h.Config.Print.MediaCapacity,
+			MediaLeft:     h.Config.Print.MediaCapacity,
+		})
+	})
+
+	t.Run("reports a queue CUPS does not know as unavailable", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t, withPrinting())
+		h.Commands.answer("lpoptions", "", nil)
+
+		response := h.asAdmin().GET("/api/print/status")
+
+		response.AssertOK().AssertJSONPath("status", "unavailable").AssertJSONPath("accepting", false)
+	})
+
+	t.Run("returns not found while printing is off", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+
+		response := h.asAdmin().GET("/api/print/status")
+
+		response.AssertNotFound()
+	})
+}
+
 func TestPrintTestHandler(t *testing.T) {
 	t.Parallel()
 
@@ -135,35 +262,35 @@ func TestPrintTestHandler(t *testing.T) {
 		t.Parallel()
 
 		tests := []struct {
-			name   string
-			status string
-			err    error
-			ok     bool
+			name    string
+			options string
+			err     error
+			ok      bool
 		}{
 			{
-				name:   "idle",
-				status: "idle",
-				ok:     true,
+				name:    "idle",
+				options: lpoptionsQueue("3", "none"),
+				ok:      true,
 			},
 			{
-				name:   "printing",
-				status: "printing",
-				ok:     true,
+				name:    "printing",
+				options: lpoptionsQueue("4", "none"),
+				ok:      true,
 			},
 			{
-				name:   "disabled",
-				status: "disabled",
-				ok:     false,
+				name:    "stopped",
+				options: lpoptionsQueue("5", "none"),
 			},
 			{
-				name:   "holding new jobs",
-				status: "holding",
-				ok:     false,
+				name:    "holding new jobs",
+				options: lpoptionsQueue("3", "hold-new-jobs"),
 			},
 			{
-				name: "unknown",
+				name: "not known to CUPS",
+			},
+			{
+				name: "unreachable",
 				err:  errFake,
-				ok:   false,
 			},
 		}
 
@@ -172,18 +299,14 @@ func TestPrintTestHandler(t *testing.T) {
 				t.Parallel()
 				h := newHarness(t)
 				printer := h.Faker.LetterN(8)
-				output := ""
-				if tt.status != "" {
-					output = lpstatLine(printer, tt.status)
-				}
-				h.Commands.answer("lpstat", output, tt.err)
+				h.Commands.answer("lpoptions", tt.options, tt.err)
 
 				result := h.asAdmin().POST("/api/print/test", api.PrintTestRequest{
 					PrinterName: printer,
 				}).AssertOK().Decode[api.ConfigTestResponse]()
 
 				assert.Equal(t, tt.ok, result.OK)
-				calls := h.Commands.callsOf("lpstat")
+				calls := h.Commands.callsOf("lpoptions")
 				require.Len(t, calls, 1)
 				assert.Equal(t, []string{"-p", printer}, calls[0].Args)
 				assert.Empty(t, h.Commands.callsOf("lp"), "testing a printer must not print")
@@ -291,5 +414,23 @@ func testPrintQueueAction(t *testing.T, action printQueueAction) {
 		response := h.asAdmin().POST(action.path, action.request(printer))
 
 		response.AssertStatus(http.StatusInternalServerError)
+	})
+}
+
+func TestPrintMediaResetHandler(t *testing.T) {
+	t.Parallel()
+
+	t.Run("starts the count of a new roll", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t, withPrinting())
+		run := h.completeRun()
+		h.Client.POST(sharePath(run)+"/print", nil).AssertStatus(http.StatusAccepted)
+		h.awaitJob(sharePath(run) + "/print")
+		h.asAdmin().GET("/api/print/status").AssertJSONPath("mediaPrinted", float64(1))
+
+		response := h.asAdmin().POST("/api/print/media/reset", nil)
+
+		response.AssertNoContent()
+		h.asAdmin().GET("/api/print/status").AssertJSONPath("mediaPrinted", float64(0))
 	})
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/barthjs/photopi/internal/i18n"
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
+	"github.com/barthjs/photopi/internal/printer"
 	"github.com/barthjs/photopi/internal/ratelimiter"
 	"github.com/barthjs/photopi/internal/service"
 	"github.com/barthjs/photopi/internal/session"
@@ -36,6 +37,7 @@ type infra struct {
 	Health        *health.Checker
 	CloudProvider share.Provider
 	Commands      service.CommandRunner
+	Printer       printer.Printer
 	Updater       service.Updater
 }
 
@@ -106,6 +108,12 @@ func (a *App) newInfra(logger zerolog.Logger, cfg config.Config, deps Deps) (inf
 
 	if in.Commands == nil {
 		in.Commands = service.NewExecRunner(logger)
+	}
+
+	printerOptions := printerOptions(cfg.Print)
+	printerOptions.Runner = deps.PrintRunner
+	if in.Printer, err = printer.New(logger, printerOptions); err != nil {
+		return infra{}, fmt.Errorf("initializing printer: %w", err)
 	}
 
 	if in.Updater == nil {

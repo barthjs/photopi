@@ -10,10 +10,16 @@ import {
   textLayouts,
 } from '@/lib/keyboard/keyboardLayouts';
 
-const { modelValue, variant = 'email' } = defineProps<{
+const {
+  modelValue,
+  variant = 'email',
+  fill,
+} = defineProps<{
   modelValue: string;
   // email types an address, text types any text
   variant?: 'email' | 'text';
+  // Stretches the keys over the height the parent gives instead of keeping the shape of a keyboard
+  fill?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -82,8 +88,6 @@ function keyVariant(key: KeyboardKey): 'solid' | 'outline' {
 /** Types a key into the bound text, or runs the action of a key that types nothing. */
 function press(key: KeyboardKey): void {
   switch (key.kind) {
-    case 'spacer':
-      return;
     case 'backspace':
       emit('update:modelValue', modelValue.slice(0, -1));
       return;
@@ -107,23 +111,22 @@ function press(key: KeyboardKey): void {
 
 <template>
   <div
-    class="mx-auto grid aspect-3/1 w-full gap-1"
+    class="mx-auto grid w-full gap-1"
+    :class="fill ? 'h-full' : 'aspect-3/1'"
     :style="{ gridTemplateRows: `repeat(${layout.length}, minmax(0, 1fr))` }"
   >
     <div v-for="(row, rowIndex) in layout" :key="rowIndex" class="grid grid-cols-12 gap-1">
-      <template v-for="(key, keyIndex) in row" :key="keyIndex">
-        <div v-if="key.kind === 'spacer'" :style="spanStyle(key.span)"></div>
-        <UButton
-          v-else
-          :label="keyLabel(key)"
-          :icon="keyIcon(key)"
-          color="neutral"
-          :variant="keyVariant(key)"
-          :style="spanStyle(key.span)"
-          class="h-full w-full min-w-0 justify-center text-base"
-          @click="press(key)"
-        />
-      </template>
+      <UButton
+        v-for="(key, keyIndex) in row"
+        :key="keyIndex"
+        :label="keyLabel(key)"
+        :icon="keyIcon(key)"
+        color="neutral"
+        :variant="keyVariant(key)"
+        :style="spanStyle(key.span)"
+        class="h-full w-full min-w-0 justify-center text-base"
+        @click="press(key)"
+      />
     </div>
   </div>
 </template>

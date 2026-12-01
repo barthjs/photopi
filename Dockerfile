@@ -52,6 +52,7 @@ RUN set -eux \
     && addgroup -g ${PGID} ${APP_USER} \
     && adduser -D -u ${PUID} -G ${APP_USER} -h /home/${APP_USER} -s /bin/sh ${APP_USER} \
     && apk add --no-cache \
+    cups-client \
     gphoto2 \
     shadow \
     su-exec

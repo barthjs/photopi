@@ -172,7 +172,7 @@ func (s *ShareService) BeginEmail(run int) bool {
 // It is meant to run in the background, with ctx bounding how long it may take.
 func (s *ShareService) RunEmail(ctx context.Context, run int, recipient string) error {
 	err := s.sendEmail(ctx, run, recipient)
-	s.emails.finish(run, jobStateOf(err, ""))
+	s.emails.set(run, jobStateOf(err, ""))
 	return err
 }
 
@@ -213,7 +213,7 @@ func (s *ShareService) BeginCloudUpload(run int) bool {
 // It is meant to run in the background, with ctx bounding how long it may take.
 func (s *ShareService) RunCloudUpload(ctx context.Context, run int) error {
 	url, err := s.cloudShare(ctx, run)
-	s.uploads.finish(run, jobStateOf(err, url))
+	s.uploads.set(run, jobStateOf(err, url))
 	return err
 }
 

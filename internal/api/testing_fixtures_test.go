@@ -63,7 +63,9 @@ func newConfigRequest(f *gofakeit.Faker, cfg config.Config) api.ConfigSaveReques
 			AdminEmail:     f.Email(),
 		},
 		Print: api.PrintSettings{
-			SubmissionMode: cfg.Print.SubmissionMode,
+			Driver:        string(cfg.Print.Driver),
+			PaperSize:     f.LetterN(8),
+			MediaCapacity: f.IntRange(0, 500),
 		},
 		Mail: api.MailSettings{
 			Driver: string(cfg.Mail.Driver),
@@ -133,7 +135,7 @@ func newLayoutSaveRequest(f *gofakeit.Faker, opts ...func(*api.LayoutSaveRequest
 }
 
 // defaultLayoutNames are the print layouts every installation starts with, named in English.
-var defaultLayoutNames = []string{"Photo strip (3 images)", "Single image (10 x 15 cm)"}
+var defaultLayoutNames = []string{"Four images (4 × 6 in)", "Single image (4 × 6 in)", "Square image (4 × 4 in)"}
 
 // completeRun opens a run, fills it with captures, and returns its number.
 func (h *harness) completeRun() int {
@@ -341,6 +343,13 @@ func lpstatLine(name, status string) string {
 	default:
 		return fmt.Sprintf("printer %s is idle.  enabled since %s\n", name, since)
 	}
+}
+
+// lpoptionsQueue is how lpoptions -p lists the attributes of an accepting queue in an IPP printer-state
+// with its printer-state-reasons and a ribbon at half its level.
+func lpoptionsQueue(state, reasons string) string {
+	return "copies=1 marker-levels=50 marker-names='Ribbon\\ Remaining' printer-is-accepting-jobs=true " +
+		"printer-state=" + state + " printer-state-reasons=" + reasons + "\n"
 }
 
 // runPath returns the API path of a run.

@@ -201,13 +201,16 @@ func (a *API) printRoutes(r chi.Router) {
 		r.Use(gorillaHandlers.CompressHandler, a.sm.LoadAndSave, a.requireAuthentication)
 
 		r.Get("/printers", a.printerListHandler)
+		r.Get("/paper-sizes", a.paperSizeListHandler)
 		r.Get("/layouts", a.layoutListHandler)
 		r.Get("/layouts/{name}", a.layoutGetHandler)
 		r.Put("/layouts/{name}", a.layoutSaveHandler)
 		r.Delete("/layouts/{name}", a.layoutDeleteHandler)
+		r.Get("/status", a.printStatusGetHandler)
 		r.Post("/test", a.printTestHandler)
 		r.Post("/resume", a.printResumeHandler)
 		r.Post("/cancel", a.printCancelHandler)
+		r.Post("/media/reset", a.printMediaResetHandler)
 	})
 }
 
@@ -227,6 +230,8 @@ func (a *API) shareRoutes(r chi.Router) {
 			r.With(a.rateLimitPerRun("share:email", shareRateLimit, shareRateLimitWindow)).Post("/email", a.shareEmailHandler)
 
 			r.Get("/print", a.sharePrintGetHandler)
+			r.Get("/print/preview", a.sharePrintPreviewGetHandler)
+			r.Get("/print/preview/{page}", a.sharePrintPreviewPageGetHandler)
 			r.With(a.rateLimitPerRun("share:print", shareRateLimit, shareRateLimitWindow)).Post("/print", a.sharePrintHandler)
 		})
 

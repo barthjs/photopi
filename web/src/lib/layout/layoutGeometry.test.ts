@@ -4,6 +4,7 @@ import {
   paperSize,
   parseRatio,
   roundMm,
+  samePaperShape,
   slotBounds,
   snapSlotToWholeMm,
 } from '@/lib/layout/layoutGeometry';
@@ -131,5 +132,50 @@ describe('parseRatio', () => {
     const ratio = parseRatio(input);
 
     expect(ratio).toBeNull();
+  });
+});
+
+describe('samePaperShape', () => {
+  it.each([
+    {
+      name: 'matches a paper rounded to whole millimeters',
+      a: {
+        widthMM: 152,
+        heightMM: 102,
+      },
+      b: {
+        widthMM: 152.4,
+        heightMM: 101.6,
+      },
+      expected: true,
+    },
+    {
+      name: 'matches a paper in the other orientation',
+      a: {
+        widthMM: 152,
+        heightMM: 102,
+      },
+      b: {
+        widthMM: 101.6,
+        heightMM: 152.4,
+      },
+      expected: true,
+    },
+    {
+      name: 'tells a square from a rectangle',
+      a: {
+        widthMM: 102,
+        heightMM: 102,
+      },
+      b: {
+        widthMM: 101.6,
+        heightMM: 152.4,
+      },
+      expected: false,
+    },
+  ])('$name', ({ a, b, expected }) => {
+    const same = samePaperShape(a, b);
+
+    expect(same).toBe(expected);
   });
 });

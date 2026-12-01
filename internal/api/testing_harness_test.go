@@ -191,6 +191,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		Camera:         h.Camera,
 		MailTransport:  h.Mail,
 		Commands:       h.Commands,
+		PrintRunner:    h.Commands,
 	}
 
 	for _, opt := range opts {

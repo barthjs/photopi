@@ -77,13 +77,15 @@ export type CaptureSettings = {
   saveOriginals: boolean;
 };
 
-export type PrintSubmissionMode = 'raw' | 'managed';
-
 export type PrintSettings = {
+  driver: 'cups' | 'log';
   enabled: boolean;
   printerName: string;
   layout: string;
-  submissionMode: PrintSubmissionMode;
+  /** PageSize of the printer driver, empty for the default of the queue. */
+  paperSize: string;
+  /** Prints per media roll, 0 turns the count off. */
+  mediaCapacity: number;
 };
 
 export type MailSettings = {

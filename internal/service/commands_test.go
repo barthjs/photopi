@@ -4,8 +4,6 @@ package service
 
 import (
 	"bytes"
-	"errors"
-	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -52,61 +50,6 @@ func TestExecRunner_Start(t *testing.T) {
 		err := runner.Start("photopi-command-that-does-not-exist")
 
 		assert.Error(t, err)
-	})
-}
-
-func TestExecRunner_Output(t *testing.T) {
-	t.Parallel()
-
-	t.Run("returns the output with extra environment", func(t *testing.T) {
-		t.Parallel()
-
-		var runner CommandRunner = NewExecRunner(zerolog.Nop())
-		value := apitest.Faker(t).LetterN(12)
-
-		out, err := runner.Output(t.Context(), []string{"PHOTOPI_TEST=" + value},
-			"sh", "-c", `printf "%s" "$PHOTOPI_TEST"`)
-
-		require.NoError(t, err)
-		assert.Equal(t, value, string(out))
-	})
-
-	t.Run("keeps the process environment", func(t *testing.T) {
-		t.Parallel()
-
-		var runner CommandRunner = NewExecRunner(zerolog.Nop())
-
-		out, err := runner.Output(t.Context(), nil, "sh", "-c", `printf "%s" "$PATH"`)
-
-		require.NoError(t, err)
-		assert.NotEmpty(t, strings.TrimSpace(string(out)))
-	})
-
-	t.Run("returns the output and an exit error for a non-zero exit", func(t *testing.T) {
-		t.Parallel()
-
-		var runner CommandRunner = NewExecRunner(zerolog.Nop())
-
-		out, err := runner.Output(t.Context(), nil, "sh", "-c", "echo partial; exit 3")
-
-		_, isExit := errors.AsType[*exec.ExitError](err)
-		assert.True(t, isExit, "%v", err)
-		assert.Equal(t, "partial\n", string(out))
-	})
-}
-
-func TestExecRunner_CombinedOutput(t *testing.T) {
-	t.Parallel()
-
-	t.Run("includes standard error", func(t *testing.T) {
-		t.Parallel()
-
-		var runner CommandRunner = NewExecRunner(zerolog.Nop())
-
-		out, err := runner.CombinedOutput(t.Context(), nil, "sh", "-c", "echo out; echo err >&2")
-
-		require.NoError(t, err)
-		assert.Equal(t, "out\nerr\n", string(out))
 	})
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/barthjs/photopi/internal/config"
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
+	"github.com/barthjs/photopi/internal/printer"
 	"github.com/barthjs/photopi/internal/service"
 	"github.com/barthjs/photopi/internal/share"
 )
@@ -117,10 +118,13 @@ type CaptureSettings struct {
 }
 
 type PrintSettings struct {
-	Enabled        bool   `json:"enabled"`
-	PrinterName    string `json:"printerName" validate:"required_if=Enabled true"`
-	Layout         string `json:"layout" validate:"required_if=Enabled true,max=60"`
-	SubmissionMode string `json:"submissionMode" validate:"oneof=raw managed"`
+	Driver      string `json:"driver" validate:"oneof=cups log"`
+	Enabled     bool   `json:"enabled"`
+	PrinterName string `json:"printerName" validate:"required_if=Enabled true"`
+	Layout      string `json:"layout" validate:"required_if=Enabled true,max=60"`
+	// PaperSize is a PageSize of the printer driver, empty for the default of the queue.
+	PaperSize     string `json:"paperSize" validate:"max=100,printascii,excludesall= "`
+	MediaCapacity int    `json:"mediaCapacity" validate:"min=0,max=10000"`
 }
 
 type MailSettings struct {
@@ -441,10 +445,12 @@ func toConfigSettings(cfg config.Config) ConfigSettings {
 			MessageIDDomain: cfg.Mail.MessageIDDomain,
 		},
 		Print: PrintSettings{
-			Enabled:        cfg.Print.Enabled,
-			PrinterName:    cfg.Print.PrinterName,
-			Layout:         cfg.Print.Layout,
-			SubmissionMode: cfg.Print.SubmissionMode,
+			Driver:        string(cfg.Print.Driver),
+			Enabled:       cfg.Print.Enabled,
+			PrinterName:   cfg.Print.PrinterName,
+			Layout:        cfg.Print.Layout,
+			PaperSize:     cfg.Print.PaperSize,
+			MediaCapacity: cfg.Print.MediaCapacity,
 		},
 		Server: ServerSettings{
 			Host:                 cfg.Server.Host,
@@ -559,10 +565,12 @@ func (r ConfigSaveRequest) toConfig() config.Config {
 			SaveOriginals:  r.Capture.SaveOriginals,
 		},
 		Print: config.PrintConfig{
-			Enabled:        r.Print.Enabled,
-			PrinterName:    r.Print.PrinterName,
-			Layout:         r.Print.Layout,
-			SubmissionMode: r.Print.SubmissionMode,
+			Driver:        printer.Driver(r.Print.Driver),
+			Enabled:       r.Print.Enabled,
+			PrinterName:   r.Print.PrinterName,
+			Layout:        r.Print.Layout,
+			PaperSize:     r.Print.PaperSize,
+			MediaCapacity: r.Print.MediaCapacity,
 		},
 		Mail: config.MailConfig{
 			Driver:          mailer.Driver(r.Mail.Driver),

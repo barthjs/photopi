@@ -21,8 +21,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/barthjs/photopi/internal/apitest"
 	"github.com/barthjs/photopi/internal/apperr"
 	"github.com/barthjs/photopi/internal/domain"
+	"github.com/barthjs/photopi/internal/i18n"
+	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
 	"github.com/barthjs/photopi/internal/store"
 )
@@ -232,4 +235,18 @@ func sessionContext(t *testing.T, sm *scs.SessionManager) context.Context {
 	ctx, err := sm.Load(t.Context(), "")
 	require.NoError(t, err)
 	return ctx
+}
+
+// newTestMailer returns a mailer that hands every email to transport.
+func newTestMailer(t *testing.T, transport *fakeTransport) *mailer.Mailer {
+	t.Helper()
+
+	bundle, err := i18n.New()
+	require.NoError(t, err)
+	mail, err := mailer.New(zerolog.Nop(), mailer.Options{
+		FromAddress: apitest.Faker(t).Email(),
+		Transport:   transport,
+	}, bundle)
+	require.NoError(t, err)
+	return mail
 }

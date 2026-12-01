@@ -9,6 +9,7 @@ import (
 	"github.com/barthjs/photopi/internal/i18n"
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
+	"github.com/barthjs/photopi/internal/printer"
 	"github.com/barthjs/photopi/internal/service"
 	"github.com/barthjs/photopi/internal/share"
 )
@@ -140,15 +141,27 @@ func overlayOptions(cfg config.CameraConfig) service.OverlayOptions {
 	}
 }
 
-// printOptions maps the print settings and the event name and file prefix of the captures onto the print service options.
-func printOptions(cfg config.PrintConfig, capture config.CaptureConfig) service.PrintOptions {
+// printerOptions maps the print settings onto the options of the print system.
+func printerOptions(cfg config.PrintConfig) printer.Options {
+	return printer.Options{
+		Driver: cfg.Driver,
+	}
+}
+
+// printOptions maps the print settings, the event name, file prefix, and admin address of the captures,
+// and the language of the application onto the print service options.
+func printOptions(cfg config.Config) service.PrintOptions {
 	return service.PrintOptions{
-		Enabled:        cfg.Enabled,
-		PrinterName:    cfg.PrinterName,
-		Layout:         cfg.Layout,
-		SubmissionMode: service.PrintSubmissionMode(cfg.SubmissionMode),
-		EventName:      capture.EventName,
-		FilePrefix:     capture.FilePrefix,
+		Enabled:       cfg.Print.Enabled,
+		PrinterName:   cfg.Print.PrinterName,
+		Layout:        cfg.Print.Layout,
+		PaperSize:     cfg.Print.PaperSize,
+		MediaCapacity: cfg.Print.MediaCapacity,
+		EventName:     cfg.Capture.EventName,
+		FilePrefix:    cfg.Capture.FilePrefix,
+		AdminEmail:    cfg.Capture.AdminEmail,
+		AppName:       cfg.App.Name,
+		Language:      string(cfg.App.Language),
 	}
 }
 

@@ -3,8 +3,18 @@
     "automated": "Dies ist eine automatische Nachricht, bitte antworte nicht darauf."
   },
   "layout": {
-    "single-4x6": "Einzelbild (10 x 15 cm)",
-    "strip-3": "Fotostreifen (3 Bilder)"
+    "grid-4x6": "Vier Bilder (4 × 6 Zoll)",
+    "single-4x6": "Einzelbild (4 × 6 Zoll)",
+    "square-4x4": "Quadrat (4 × 4 Zoll)"
+  },
+  "printer_email": {
+    "stopped_subject": "Der Drucker von {{.EventName}} ist angehalten",
+    "stopped_intro": "Die Druckerwarteschlange {{.Printer}} ist angehalten und behält die Drucke der Gäste, bis sie fortgesetzt wird.",
+    "reasons": "Der Drucker meldet: {{.Reasons}}.",
+    "stopped_outro": "Behebe den Fehler am Drucker, etwa mit einer neuen Rolle, und setze die Warteschlange im Dashboard fort.",
+    "media_low_subject": "Die Rolle von {{.EventName}} geht zu Ende",
+    "media_low_intro": "Auf der Rolle des Druckers {{.Printer}} sind noch etwa {{.Remaining}} Drucke übrig.",
+    "media_low_outro": "Halte eine neue Rolle bereit und trage den Wechsel im Dashboard ein."
   },
   "share_email": {
     "subject": "Deine Fotos von {{.EventName}}",

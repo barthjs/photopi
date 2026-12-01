@@ -13,6 +13,9 @@ The dashboard shows the host name, the network addresses, and the use of process
 of the computer, and how long PhotoPi has been running. The processor use is measured once when the page loads.
 The disk use covers the root file system, so photos on S3 or another drive are not part of it.
 
+With printing enabled, the dashboard also shows the state of the printer and the prints left
+on the media roll, see [Printing](./printing.md).
+
 ## System page
 
 The System page offers these actions:

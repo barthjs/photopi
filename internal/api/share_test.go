@@ -78,6 +78,28 @@ func TestShareAccess(t *testing.T) {
 			},
 		},
 		{
+			method: http.MethodGet,
+			path:   "/api/share/{run}/print/preview",
+			arrange: func(h *harness) (string, any) {
+				return sharedRunPath(h, "print/preview"), nil
+			},
+			statuses: map[*clientKind]int{
+				clientOtherGuest: http.StatusNotFound,
+				clientGuest:      http.StatusOK,
+			},
+		},
+		{
+			method: http.MethodGet,
+			path:   "/api/share/{run}/print/preview/{page}",
+			arrange: func(h *harness) (string, any) {
+				return sharedRunPath(h, "print/preview/1"), nil
+			},
+			statuses: map[*clientKind]int{
+				clientOtherGuest: http.StatusNotFound,
+				clientGuest:      http.StatusOK,
+			},
+		},
+		{
 			method: http.MethodPost,
 			path:   "/api/share/{run}/print",
 			arrange: func(h *harness) (string, any) {
@@ -88,7 +110,7 @@ func TestShareAccess(t *testing.T) {
 				clientGuest:      http.StatusAccepted,
 			},
 		},
-	}, withEmailSharing(), withCloud(&fakeCloudProvider{}), withPrinting(config.PrintSubmissionModeRaw))
+	}, withEmailSharing(), withCloud(&fakeCloudProvider{}), withPrinting())
 
 	t.Run("shares nothing for another client", func(t *testing.T) {
 		t.Parallel()
@@ -251,7 +273,7 @@ func TestShareEmailHandler(t *testing.T) {
 
 	t.Run("adds the collage when printing", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withEmailSharing(), withPrinting(config.PrintSubmissionModeManaged))
+		h := newHarness(t, withEmailSharing(), withPrinting())
 		run := h.completeRun()
 
 		response := h.Client.POST(sharePath(run)+"/email", api.ShareEmailRequest{
@@ -398,7 +420,7 @@ func TestSharePrintGetHandler(t *testing.T) {
 
 	t.Run("returns not found for an unknown print job", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withPrinting(config.PrintSubmissionModeManaged))
+		h := newHarness(t, withPrinting())
 		run := h.completeRun()
 
 		response := h.Client.GET(sharePath(run) + "/print")
@@ -407,12 +429,83 @@ func TestSharePrintGetHandler(t *testing.T) {
 	})
 }
 
+func TestSharePrintPreviewGetHandler(t *testing.T) {
+	t.Parallel()
+
+	t.Run("returns the number of pages of the print", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t, withPrinting())
+		run := h.completeRun()
+
+		response := h.Client.GET(sharePath(run) + "/print/preview")
+
+		response.AssertOK().AssertJSON(api.SharePrintPreviewResponse{
+			Pages: 1,
+		})
+		assert.Empty(t, h.Commands.callsOf("lp"), "a preview prints nothing")
+	})
+
+	t.Run("rejects a preview when printing is disabled", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		run := h.completeRun()
+
+		response := h.Client.GET(sharePath(run) + "/print/preview")
+
+		response.AssertBadRequest()
+	})
+}
+
+func TestSharePrintPreviewPageGetHandler(t *testing.T) {
+	t.Parallel()
+
+	t.Run("returns a page of the print", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t, withPrinting())
+		run := h.completeRun()
+
+		response := h.Client.GET(sharePath(run) + "/print/preview/1")
+
+		response.AssertOK().AssertHeader("Content-Type", "image/jpeg")
+	})
+
+	t.Run("rejects an invalid page", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t, withPrinting())
+		run := h.completeRun()
+
+		response := h.Client.GET(sharePath(run) + "/print/preview/0")
+
+		response.AssertBadRequest()
+	})
+
+	t.Run("returns not found for a page the print does not have", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t, withPrinting())
+		run := h.completeRun()
+
+		response := h.Client.GET(sharePath(run) + "/print/preview/2")
+
+		response.AssertNotFound()
+	})
+
+	t.Run("rejects a page when printing is disabled", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		run := h.completeRun()
+
+		response := h.Client.GET(sharePath(run) + "/print/preview/1")
+
+		response.AssertBadRequest()
+	})
+}
+
 func TestSharePrintHandler(t *testing.T) {
 	t.Parallel()
 
-	t.Run("submits a managed job in the background", func(t *testing.T) {
+	t.Run("submits a job on the paper size in the background", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withPrinting(config.PrintSubmissionModeManaged))
+		h := newHarness(t, withPrinting())
 		run := h.completeRun()
 
 		response := h.Client.POST(sharePath(run)+"/print", nil)
@@ -423,30 +516,14 @@ func TestSharePrintHandler(t *testing.T) {
 		}, h.awaitJob(sharePath(run)+"/print"))
 		calls := h.Commands.callsOf("lp")
 		require.Len(t, calls, 1)
-		assert.Equal(t, []string{"-d", h.Config.Print.PrinterName, "-o"}, calls[0].Args[:3])
-		assert.True(t, strings.HasPrefix(calls[0].Args[3], "media=Custom."))
-		assert.Equal(t, []string{"-o", "print-scaling=fill"}, calls[0].Args[4:6])
-		assert.True(t, bytes.HasPrefix(calls[0].File, []byte("%PDF")), "a managed job sends a PDF")
-	})
-
-	t.Run("submits a raw job", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t, withPrinting(config.PrintSubmissionModeRaw))
-		run := h.completeRun()
-
-		response := h.Client.POST(sharePath(run)+"/print", nil)
-
-		response.AssertStatus(http.StatusAccepted)
-		assert.Equal(t, "done", h.awaitJob(sharePath(run)+"/print").Status)
-		calls := h.Commands.callsOf("lp")
-		require.Len(t, calls, 1)
-		assert.Equal(t, []string{"-d", h.Config.Print.PrinterName, "-o", "raw"}, calls[0].Args[:4])
-		assert.True(t, bytes.HasPrefix(calls[0].File, []byte("%PDF")), "a raw job sends a PDF")
+		assert.Equal(t, []string{"-d", h.Config.Print.PrinterName, "-o", "PageSize=" + h.Config.Print.PaperSize, "-o", "print-scaling=fill"}, calls[0].Args[:6])
+		assert.True(t, bytes.HasPrefix(calls[0].File, []byte("%PDF")))
+		h.asAdmin().GET("/api/print/status").AssertOK().AssertJSONPath("mediaPrinted", float64(1))
 	})
 
 	t.Run("reports a failing printer", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withPrinting(config.PrintSubmissionModeManaged))
+		h := newHarness(t, withPrinting())
 		h.Commands.answer("lp", h.Faker.LoremIpsumSentence(6), errFake)
 		run := h.completeRun()
 
@@ -461,7 +538,7 @@ func TestSharePrintHandler(t *testing.T) {
 
 	t.Run("returns not found for an unknown run", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withPrinting(config.PrintSubmissionModeRaw))
+		h := newHarness(t, withPrinting())
 
 		response := h.Client.POST(sharePath(h.Faker.IntRange(1, 1000))+"/print", nil)
 
@@ -471,7 +548,7 @@ func TestSharePrintHandler(t *testing.T) {
 
 	t.Run("returns not found for a run without captures", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withPrinting(config.PrintSubmissionModeRaw))
+		h := newHarness(t, withPrinting())
 		run := h.startRun()
 
 		response := h.Client.POST(sharePath(run)+"/print", nil)
@@ -499,15 +576,15 @@ func TestSharePrintHandler(t *testing.T) {
 			prepare func(h *harness)
 		}{
 			{
-				name: "disabled queue",
+				name: "stopped queue",
 				prepare: func(h *harness) {
-					h.Commands.answer("lpstat", lpstatLine(h.Config.Print.PrinterName, "disabled"), nil)
+					h.Commands.answer("lpoptions", lpoptionsQueue("5", "none"), nil)
 				},
 			},
 			{
 				name: "queue holding new jobs",
 				prepare: func(h *harness) {
-					h.Commands.answer("lpstat", lpstatLine(h.Config.Print.PrinterName, "holding"), nil)
+					h.Commands.answer("lpoptions", lpoptionsQueue("3", "hold-new-jobs"), nil)
 				},
 			},
 			{
@@ -519,7 +596,7 @@ func TestSharePrintHandler(t *testing.T) {
 			{
 				name: "scheduler not running",
 				prepare: func(h *harness) {
-					h.Commands.answer("lpstat", "", errFake)
+					h.Commands.answer("lpoptions", "", errFake)
 				},
 			},
 		}
@@ -527,7 +604,7 @@ func TestSharePrintHandler(t *testing.T) {
 		for _, tt := range tests {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
-				h := newHarness(t, withPrinting(config.PrintSubmissionModeManaged))
+				h := newHarness(t, withPrinting())
 				run := h.completeRun()
 				tt.prepare(h)
 
@@ -542,7 +619,7 @@ func TestSharePrintHandler(t *testing.T) {
 
 	t.Run("is rate limited", func(t *testing.T) {
 		t.Parallel()
-		h := newHarness(t, withPrinting(config.PrintSubmissionModeRaw))
+		h := newHarness(t, withPrinting())
 		run := h.completeRun()
 		for range 3 {
 			h.Client.POST(sharePath(run)+"/print", nil).AssertStatus(http.StatusAccepted)
@@ -556,14 +633,17 @@ func TestSharePrintHandler(t *testing.T) {
 	})
 }
 
-// withPrinting turns printing on with a random, idle printer and the first default layout.
-func withPrinting(mode string) option {
+// withPrinting turns printing on with a random, idle printer, a paper size, a count of the media roll,
+// and the first default layout.
+func withPrinting() option {
 	return func(h *harness) {
 		h.Config.Print.Enabled = true
 		h.Config.Print.PrinterName = h.Faker.LetterN(8)
-		h.Config.Print.Layout = defaultLayoutNames[0]
-		h.Config.Print.SubmissionMode = mode
+		h.Config.Print.Layout = defaultLayoutNames[1]
+		h.Config.Print.PaperSize = "w288h432"
+		h.Config.Print.MediaCapacity = 150
 		h.Commands.answer("lpstat", lpstatLine(h.Config.Print.PrinterName, "idle"), nil)
+		h.Commands.answer("lpoptions", lpoptionsQueue("3", "none"), nil)
 	}
 }
 

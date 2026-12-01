@@ -172,14 +172,6 @@ func TestDefaults(t *testing.T) {
 		assert.Equal(t, camera.DenoiseAuto, cfg.Camera.Denoise)
 	})
 
-	t.Run("defaults to the managed print submission", func(t *testing.T) {
-		t.Parallel()
-
-		cfg := testConfig(t)
-
-		assert.Equal(t, PrintSubmissionModeManaged, cfg.Print.SubmissionMode)
-	})
-
 	t.Run("matches the configuration loaded without sources", func(t *testing.T) {
 		loaded := loadWithoutSources(t)
 

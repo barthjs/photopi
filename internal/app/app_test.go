@@ -186,5 +186,6 @@ func testDeps(t *testing.T) app.Deps {
 		ConfigFilePath: filepath.Join(t.TempDir(), "config.yaml"),
 		Camera:         stillCamera{},
 		Commands:       noCommands{},
+		PrintRunner:    noCommands{},
 	}
 }

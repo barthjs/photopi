@@ -50,3 +50,16 @@ export function parseRatio(input: string): number | null {
   }
   return width / height;
 }
+
+/** The relative difference of two aspect ratios that still counts as the same shape, the rounding to whole mm. */
+const SAME_SHAPE_TOLERANCE = 0.02;
+
+/**
+ * Reports whether two papers have the same shape in either orientation,
+ * since the print system turns a page that lies the other way.
+ */
+export function samePaperShape(a: LayoutPaperRequest, b: LayoutPaperRequest): boolean {
+  const ratioA = Math.max(a.widthMM, a.heightMM) / Math.min(a.widthMM, a.heightMM);
+  const ratioB = Math.max(b.widthMM, b.heightMM) / Math.min(b.widthMM, b.heightMM);
+  return Math.abs(ratioA - ratioB) / ratioB <= SAME_SHAPE_TOLERANCE;
+}

@@ -7,5 +7,9 @@ func sampleData(locale string) map[string]any {
 		"AppName":   "Sample App",
 		"Subject":   "",
 		"EventName": "Sample Event",
+		"Printer":   "Sample_Printer",
+		"Stopped":   true,
+		"Reasons":   "media-empty-error",
+		"Remaining": 10,
 	}
 }

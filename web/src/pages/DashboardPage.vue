@@ -5,12 +5,17 @@ import { useI18n } from 'vue-i18n';
 import { systemRepository } from '@/api/repositories/system';
 import type { SystemInfoResponse } from '@/api/types/system';
 import { useApiError } from '@/composables/form/useApiError';
+import PrinterStatusCard from '@/components/dashboard/PrinterStatusCard.vue';
 import StatCard from '@/components/dashboard/StatCard.vue';
 import DocsLink from '@/components/system/DocsLink.vue';
 import { formatBytes } from '@/lib/ui/bytes';
+import { useMetaStore } from '@/stores/meta';
 
 const { t, locale } = useI18n();
 const { messageFor } = useApiError();
+const metaStore = useMetaStore();
+
+const printEnabled = computed(() => metaStore.meta?.share.printEnabled ?? false);
 
 const info = ref<SystemInfoResponse | null>(null);
 const loading = ref(true);
@@ -106,5 +111,7 @@ const diskLabel = computed(() =>
         :value="diskLabel"
       />
     </div>
+
+    <PrinterStatusCard v-if="printEnabled" />
   </div>
 </template>

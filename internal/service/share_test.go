@@ -19,27 +19,11 @@ import (
 
 	"github.com/barthjs/photopi/internal/apitest"
 	"github.com/barthjs/photopi/internal/apperr"
-	"github.com/barthjs/photopi/internal/i18n"
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
 	"github.com/barthjs/photopi/internal/share"
 	"github.com/barthjs/photopi/internal/store"
 )
-
-// fakeTransport records sent mails instead of delivering them.
-type fakeTransport struct {
-	mu       sync.Mutex
-	messages []mailer.Message
-	err      error
-}
-
-// Send records the message and returns the prepared error.
-func (r *fakeTransport) Send(_ context.Context, msg mailer.Message) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.messages = append(r.messages, msg)
-	return r.err
-}
 
 // fakeProvider records uploads instead of reaching a cloud.
 type fakeProvider struct {
@@ -818,16 +802,10 @@ func newShareFixture(t *testing.T, options shareOptions) shareFixture {
 
 	faker := apitest.Faker(t)
 	storage := newTestStorage(t)
-	bundle, err := i18n.New()
-	require.NoError(t, err)
 	transport := &fakeTransport{
 		err: options.mailErr,
 	}
-	mail, err := mailer.New(zerolog.Nop(), mailer.Options{
-		FromAddress: faker.Email(),
-		Transport:   transport,
-	}, bundle)
-	require.NoError(t, err)
+	mail := newTestMailer(t, transport)
 
 	provider, _ := options.provider.(*fakeProvider)
 	if options.provider == nil {
@@ -850,7 +828,7 @@ func newShareFixture(t *testing.T, options shareOptions) shareFixture {
 		Layout:     options.layout,
 		EventName:  "Summer Party",
 		FilePrefix: "x",
-	}, &fakeCommands{}, runs, captures, store.NewCollageStore(storage), layouts)
+	}, newFakePrinter(""), mail, runs, captures, store.NewCollageStore(storage), layouts, store.NewPrintMediaStore(storage))
 	svc := NewShareService(zerolog.Nop(), ShareOptions{
 		AppName:        faker.AppName(),
 		Language:       "en",

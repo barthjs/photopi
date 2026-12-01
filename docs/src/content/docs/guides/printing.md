@@ -1,53 +1,57 @@
 ---
 title: Printing
-description: Print the photos of a run through a CUPS printer.
+description: Print the photos of a run on a photo printer.
 sidebar:
   order: 4
 ---
 
-With printing enabled, the share screen shows a Print button that prints the photos of the run in the selected
-[layout](./layouts.md). The Printing section of the configuration page selects the queue, the layout, and the mode.
+With printing enabled, the share screen offers guests a print of their photos in the selected [layout](./layouts.md).
+
+## Print system
+
+| Setting | Use                                                                                    |
+| ------- | -------------------------------------------------------------------------------------- |
+| `cups`  | The default. PhotoPi prints on a CUPS queue of the computer.                           |
+| `log`   | Every print goes to the log instead of a printer, for trying out a layout without one. |
 
 ## Setting up the printer
 
-PhotoPi prints through CUPS, the print system of Linux, to a queue that is set up on the computer with the driver
-of the printer. Install CUPS, for example on Debian with:
+The queue is set up in CUPS with the driver of the printer. Dye-sublimation photo printers, such as those of DNP,
+Mitsubishi, Canon SELPHY, or Citizen, need Gutenprint, which also reports their state and supplies to CUPS.
+On Debian or Raspberry Pi OS:
 
 ```sh
-sudo apt install cups
+sudo apt install cups printer-driver-gutenprint
+sudo usermod -aG lpadmin photopi
+sudo lpinfo -v
+lpinfo -m | grep -i <model>
+sudo lpadmin -p <queue> -E -v '<address>' -m '<driver>'
 ```
 
-Then add the printer in the printer settings of the desktop or in the web interface of CUPS at
-`http://localhost:631`. Photo printers often need an extra driver package, such as `printer-driver-gutenprint`.
-`lpstat -p` lists the queues with the names that PhotoPi shows for selection.
+Restart the service of PhotoPi after adding it to `lpadmin`. A photo printer needs the address that starts
+with `gutenprint`, not a driverless one. If `ipp-usb` is installed, it can claim the printer first,
+so remove it or stop its service.
 
-## Submission mode
+Keep the error policy `stop-printer`, the default of CUPS. It keeps a job when the printer fails, for example
+without paper, and prints it once the queue is resumed. With `abort-job`, the guest gets no print.
 
-PhotoPi renders the pages of the layout into one PDF with the paper size of the layout and hands it to the queue:
+## Paper size
 
-| Mode      | Use                                                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `managed` | The default. CUPS and the driver scale the print to the paper, so the paper size of the layout has to match a size the driver offers. |
-| `raw`     | The PDF is sent untouched, so only printers that process PDF files themselves can print it.                                           |
-
-`raw` suits office printers with PDF support whose driver gets the size wrong. A dedicated photo printer
-with its own paper size uses `managed`.
+The print fills the selected paper size and is turned to lie like it, so a layout of another shape loses its edges.
+A size with a suffix such as `-div2` has the printer cut the page into two halves.
 
 ## Queue
 
-Before a print starts, PhotoPi checks the queue. A queue that is missing, disabled, or already holds several jobs
-refuses the print, and the guest sees that the printer is not ready. Test connection checks the queue without printing.
+A queue that is missing, stopped, or already holds more than three jobs refuses a print.
+A print that is in the queue waits while the queue is stopped and prints once it is resumed.
+A job that leaves the queue counts as printed, also when it was canceled.
 
-CUPS stops a queue when a job fails, for example after a paper jam. To let it drop the failed job and continue
-with the next one, set its error policy once:
+## Media roll
 
-```sh
-lpadmin -p <queue> -o printer-error-policy=abort-job
-```
+With the prints per roll set, PhotoPi counts every page it hands to the queue until the roll is replaced,
+also the pages of a job that is canceled later.
 
-The Printing section can resume a stopped queue and cancel its jobs. Both need a user that may manage CUPS queues,
-such as a member of the `lpadmin` group. For the service of the Debian package, followed by a restart:
+## Alerts
 
-```sh
-sudo usermod -aG lpadmin photopi
-```
+`capture.admin_email` receives an email when the queue stops and when 15 prints are left on the roll,
+each once until the queue prints again or the roll is replaced. PhotoPi checks the queue every 30 seconds.

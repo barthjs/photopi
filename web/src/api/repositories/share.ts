@@ -1,5 +1,9 @@
 import { apiFetch } from '@/api/client/client';
-import type { ShareEmailRequest, ShareJobResponse } from '@/api/types/share';
+import type {
+  ShareEmailRequest,
+  ShareJobResponse,
+  SharePrintPreviewResponse,
+} from '@/api/types/share';
 
 export const shareRepository = {
   /** Starts mailing the captures of a run in the background, see getEmail for its result. */
@@ -46,5 +50,17 @@ export const shareRepository = {
     return apiFetch(`/share/${run}/print`, {
       method: 'GET',
     });
+  },
+
+  /** Returns how many pages the print of a run has. */
+  async getPrintPreview(run: number): Promise<SharePrintPreviewResponse> {
+    return apiFetch(`/share/${run}/print/preview`, {
+      method: 'GET',
+    });
+  },
+
+  /** Returns the address of one page of the print of a run, counted from 1. */
+  printPreviewUrl(run: number, page: number): string {
+    return `/api/share/${run}/print/preview/${page}`;
   },
 };

@@ -101,14 +101,14 @@ aspect ratio. [Camera](../guides/camera.md) explains the image settings.
 
 ## Capture
 
-| Environment variable      | Default   | Description                                                                              |
-| ------------------------- | --------- | ---------------------------------------------------------------------------------------- |
-| `CAPTURE_IMAGES_PER_RUN`  | `4`       | Number of captures per run.                                                              |
-| `CAPTURE_FILE_PREFIX`     | `PhotoPi` | Filename prefix of stored captures.                                                      |
-| `CAPTURE_EVENT_NAME`      | `PhotoPi` | Event name in share emails, also the storage folder of the captures.                     |
-| `CAPTURE_WELCOME_MESSAGE` |           | Message of the welcome screen, empty for none.                                           |
-| `CAPTURE_ADMIN_EMAIL`     |           | Contact address shown to a guest when emailing their captures fails.                     |
-| `CAPTURE_SAVE_ORIGINALS`  | `true`    | Store an unmodified copy of each capture under originals/, requires camera.overlay_path. |
+| Environment variable      | Default   | Description                                                                                                      |
+| ------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------- |
+| `CAPTURE_IMAGES_PER_RUN`  | `4`       | Number of captures per run.                                                                                      |
+| `CAPTURE_FILE_PREFIX`     | `PhotoPi` | Filename prefix of stored captures.                                                                              |
+| `CAPTURE_EVENT_NAME`      | `PhotoPi` | Event name in share emails, also the storage folder of the captures.                                             |
+| `CAPTURE_WELCOME_MESSAGE` |           | Message of the welcome screen, empty for none.                                                                   |
+| `CAPTURE_ADMIN_EMAIL`     |           | Contact address shown to a guest when emailing their captures fails, also receives the alerts about the printer. |
+| `CAPTURE_SAVE_ORIGINALS`  | `true`    | Store an unmodified copy of each capture under originals/, requires camera.overlay_path.                         |
 
 ## Mail
 
@@ -126,14 +126,16 @@ aspect ratio. [Camera](../guides/camera.md) explains the image settings.
 
 ## Print
 
-| Environment variable    | Default   | Description                                                                                                                                             |
-| ----------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PRINT_ENABLED`         | `false`   | Print the composed layout of every run through a CUPS queue.                                                                                            |
-| `PRINT_PRINTER_NAME`    |           | CUPS queue name as listed by lpstat -p, required when printing is enabled.                                                                              |
-| `PRINT_LAYOUT`          |           | Name of the print layout that composes the print and share collages, required when printing is enabled.                                                 |
-| `PRINT_SUBMISSION_MODE` | `managed` | How print jobs reach CUPS, managed lets the printer driver convert and scale the PDF, raw sends it untouched to a printer with its own PDF interpreter. |
+| Environment variable   | Default | Description                                                                                                           |
+| ---------------------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `PRINT_DRIVER`         | `cups`  | Print system, log writes every print job to the log instead of printing it.                                           |
+| `PRINT_ENABLED`        | `false` | Offer guests a button that prints the composed layout of their run.                                                   |
+| `PRINT_PRINTER_NAME`   |         | Queue of the print system as listed by lpstat -p, required when printing through CUPS, always log for the log driver. |
+| `PRINT_LAYOUT`         |         | Name of the print layout that composes the print and share collages, required when printing is enabled.               |
+| `PRINT_PAPER_SIZE`     |         | PageSize of the printer driver as listed by lpoptions -l, such as w288h432, empty for the default of the queue.       |
+| `PRINT_MEDIA_CAPACITY` | `0`     | Prints per media roll, counts the prints left until the next roll change, 0 turns the count off.                      |
 
-[Printing](../guides/printing.md) explains the submission modes and the queue.
+[Printing](../guides/printing.md) explains the print systems, the paper sizes, and the media roll.
 
 ## Server
 
@@ -192,9 +194,10 @@ the `local` driver stores its files in the first writable of these directories:
 | macOS   | `/Library/Application Support/photopi` | `~/Library/Application Support/photopi`                       |
 
 The storage contains the photos in `captures/`, the originals in `originals/`, the thumbnails of the gallery
-in `thumbnails/`, the collages in `prints/`, the overlays in `overlays/`, and the layouts in `layouts/`,
-each with a folder per event where it applies. The booth stores the thumbnail of a run with its first photo,
-and the gallery shows the first photo itself for a run without one.
+in `thumbnails/`, the collages in `prints/`, the overlays in `overlays/`, the layouts in `layouts/`,
+and the count of the media roll in `printer/media.json`, each with a folder per event where it applies.
+The booth stores the thumbnail of a run with its first photo, and the gallery shows the first photo itself
+for a run without one.
 
 ## System
 

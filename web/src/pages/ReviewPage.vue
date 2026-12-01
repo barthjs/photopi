@@ -88,8 +88,8 @@ function onContinue(): void {
       <UButton
         :label="t('pages.review.discard')"
         icon="i-lucide-trash-2"
-        color="error"
-        variant="soft"
+        color="neutral"
+        variant="outline"
         size="xl"
         class="h-16 w-56 justify-center text-xl"
         @click="discard"
