@@ -9,11 +9,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"sync"
 	"time"
 
+	"github.com/alexedwards/scs/v2"
 	"github.com/rs/zerolog"
 
 	"github.com/barthjs/photopi/internal/api"
@@ -27,12 +27,17 @@ import (
 	"github.com/barthjs/photopi/internal/printer"
 	"github.com/barthjs/photopi/internal/ratelimiter"
 	"github.com/barthjs/photopi/internal/service"
+	"github.com/barthjs/photopi/internal/session"
 	"github.com/barthjs/photopi/internal/share"
 	"github.com/barthjs/photopi/internal/ws"
 )
 
-// rateLimitCleanupInterval is how often expired rate limit entries are removed.
-const rateLimitCleanupInterval = 15 * time.Minute
+const (
+	// rateLimitCleanupInterval is how often expired rate limit entries are removed.
+	rateLimitCleanupInterval = 15 * time.Minute
+	// sessionCleanupInterval is how often expired sessions are removed.
+	sessionCleanupInterval = 15 * time.Minute
+)
 
 // Deps holds what New cannot derive from the configuration, where Stop is required
 // and a zero field selects the production default.
@@ -66,38 +71,35 @@ type Deps struct {
 
 // App is the assembled application.
 type App struct {
+	logger  zerolog.Logger
 	handler http.Handler
 
-	rateLimiter    ratelimiter.Limiter
 	hub            *ws.Hub
 	captureService *service.CaptureService
-	shareService   *service.ShareService
 	printService   *service.PrintService
+	shareService   *service.ShareService
+	rateLimiter    ratelimiter.Limiter
+	session        *scs.SessionManager
 
 	// background tracks the work Start runs and the work requests start, so Close can wait for it to finish.
 	background sync.WaitGroup
-	// closers release what New opened, in the order New opened it.
-	closers   []io.Closer
-	closeOnce sync.Once
 }
 
-// New assembles the application without starting background work, see Start, and closes what it opened when it fails.
-func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Deps) (_ *App, err error) {
+// New assembles the application without starting background work, see Start.
+func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Deps) (*App, error) {
 	if deps.Stop == nil {
 		return nil, errors.New("Deps.Stop is required")
 	}
-	a := &App{}
-	defer func() {
-		if err != nil {
-			_ = a.Close()
-		}
-	}()
+	a := &App{
+		logger: logger,
+	}
 
 	in, err := a.newInfra(logger, cfg, deps)
 	if err != nil {
 		return nil, err
 	}
 	a.rateLimiter = in.RateLimiter
+	a.session = in.Session
 	var server *api.API
 	a.hub = ws.New(logger, func() ([][]byte, error) { return realtimeSnapshot(deps.Version, server, in.Health) })
 	stores := NewStores(in.Storage)
@@ -151,7 +153,7 @@ func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Dep
 		Camera:       in.Camera,
 		CameraHealth: in.CameraHealth,
 		Mailer:       in.Mailer,
-		MediaHandler: media.SignedHandler(in.Storage),
+		MediaHandler: media.SignedHandler(logger, in.Storage),
 
 		AuthService:    service.NewAuthService(authOptions(cfg.App), in.Session),
 		CaptureService: captureService,
@@ -186,11 +188,16 @@ func (a *App) Start(ctx context.Context) {
 	a.background.Go(func() { a.shareService.RunCloudCheck(ctx) })
 	a.background.Go(func() { a.printService.RunMonitor(ctx) })
 	a.background.Go(func() { a.captureService.PrepareOverlay(ctx) })
-	a.background.Go(func() { ratelimiter.RunCleanup(ctx, a.rateLimiter, rateLimitCleanupInterval) })
+	if limiter, ok := a.rateLimiter.(ratelimiter.Prunable); ok {
+		a.background.Go(func() { runCleanup(ctx, a.logger, "ratelimit", rateLimitCleanupInterval, limiter) })
+	}
+	if prunable, ok := a.session.Store.(session.Prunable); ok {
+		a.background.Go(func() { runCleanup(ctx, a.logger, "session", sessionCleanupInterval, prunable) })
+	}
 }
 
-// Close waits for the background work to end, the work of Start and the work requests started,
-// and releases what New opened. Cancel the context passed to Start first, otherwise Close blocks.
+// Close waits for the background work to end, the work of Start and the work requests started.
+// Cancel the context passed to Start first, otherwise Close blocks.
 func (a *App) Close() error {
 	a.background.Wait()
 	// The capture service runs the captures of requests on goroutines of its own
@@ -198,13 +205,7 @@ func (a *App) Close() error {
 		a.captureService.Wait()
 	}
 
-	var errs []error
-	a.closeOnce.Do(func() {
-		for _, closer := range a.closers {
-			errs = append(errs, closer.Close())
-		}
-	})
-	return errors.Join(errs...)
+	return nil
 }
 
 // selfShareSigningKey returns the key that signs the self share links, derived from the app secret,
@@ -219,14 +220,6 @@ func selfShareSigningKey(secret string) ([]byte, error) {
 		return nil, fmt.Errorf("generating share signing key: %w", err)
 	}
 	return key, nil
-}
-
-// closerFunc adapts a function to io.Closer.
-type closerFunc func() error
-
-// Close calls the function.
-func (f closerFunc) Close() error {
-	return f()
 }
 
 // realtimeSnapshot returns the messages a newly connected client receives:

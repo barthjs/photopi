@@ -41,7 +41,7 @@ Self-contained parts of the domain have packages of their own, since they import
 
 | Package           | Role                                                                 |
 | ----------------- | -------------------------------------------------------------------- |
-| `internal/camera` | Streams the live preview and takes the photos of the camera sources. |
+| `internal/camera` | Streams the live preview and takes the photos of the camera drivers. |
 | `internal/share`  | Uploads the photos of a run to a cloud provider.                     |
 
 Infrastructure packages hold no business logic and import neither `config` nor the domain types:

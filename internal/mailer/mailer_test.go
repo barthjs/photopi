@@ -413,8 +413,7 @@ func newInlineMailer(t *testing.T) (*Mailer, *recordingTransport, []byte) {
 	m, err := newMailer(zerolog.Nop(), Options{
 		Driver:      DriverLog,
 		FromAddress: "app@example.test",
-		Transport:   transport,
-	}, bundle, templates)
+	}, bundle, templates, WithTransport(transport))
 	require.NoError(t, err)
 	return m, transport, logo
 }
@@ -462,8 +461,7 @@ func newDefaultsMailer(t *testing.T) (*Mailer, *recordingTransport) {
 		ReplyTo:         "support@example.test",
 		Headers:         map[string]string{"x-mailer": "app", "X-Campaign": "default"},
 		MessageIDDomain: "example.test",
-		Transport:       transport,
-	}, bundle)
+	}, bundle, WithTransport(transport))
 	require.NoError(t, err)
 	return m, transport
 }

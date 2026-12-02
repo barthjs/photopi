@@ -77,26 +77,26 @@ to the journal, and the container keeps its log files in `/data/logs`.
 
 | Environment variable           | Default   | Description                                                                                                            |
 | ------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `CAMERA_SOURCE`                | `webcam`  | Active camera source (webcam, rpicam, gphoto2).                                                                        |
-| `CAMERA_CAPTURE_WIDTH`         | `4000`    | Still capture width in pixels of the rpicam source.                                                                    |
-| `CAMERA_CAPTURE_HEIGHT`        | `2400`    | Still capture height in pixels of the rpicam source.                                                                   |
-| `CAMERA_PREVIEW_WIDTH`         | `800`     | Live preview width in pixels of the rpicam source.                                                                     |
-| `CAMERA_PREVIEW_HEIGHT`        | `480`     | Live preview height in pixels of the rpicam source.                                                                    |
-| `CAMERA_PREVIEW_FPS`           | `25`      | Live preview framerate of the rpicam source.                                                                           |
+| `CAMERA_DRIVER`                | `webcam`  | Active camera driver (webcam, rpicam, gphoto2).                                                                        |
+| `CAMERA_CAPTURE_WIDTH`         | `4000`    | Still capture width in pixels of the rpicam driver.                                                                    |
+| `CAMERA_CAPTURE_HEIGHT`        | `2400`    | Still capture height in pixels of the rpicam driver.                                                                   |
+| `CAMERA_PREVIEW_WIDTH`         | `800`     | Live preview width in pixels of the rpicam driver.                                                                     |
+| `CAMERA_PREVIEW_HEIGHT`        | `480`     | Live preview height in pixels of the rpicam driver.                                                                    |
+| `CAMERA_PREVIEW_FPS`           | `25`      | Live preview framerate of the rpicam driver.                                                                           |
 | `CAMERA_OVERLAY_PATH`          |           | Storage path of a PNG overlay composited onto every stored capture, such as overlays/frame.png, empty for none.        |
-| `CAMERA_EXPOSURE_TIME`         | `auto`    | Exposure time of the rpicam source with an automatic gain, such as 1/125, auto for a fully automatic exposure.         |
-| `CAMERA_EXPOSURE_MODE`         | `normal`  | Profile of the automatic exposure of the rpicam source (normal, short).                                                |
-| `CAMERA_ANALOGUE_GAIN`         | `0`       | Fixed analogue gain of the rpicam source, 0 for an automatic gain.                                                     |
-| `CAMERA_EXPOSURE_COMPENSATION` | `0`       | Exposure compensation in stops of the rpicam source.                                                                   |
-| `CAMERA_WHITE_BALANCE`         | `auto`    | White balance preset of the rpicam source (auto, incandescent, tungsten, fluorescent, indoor, daylight, cloudy).       |
-| `CAMERA_HORIZONTAL_FLIP`       | `false`   | Mirror the image of the rpicam source horizontally.                                                                    |
-| `CAMERA_VERTICAL_FLIP`         | `false`   | Mirror the image of the rpicam source vertically.                                                                      |
-| `CAMERA_ROTATION`              | `0`       | Image rotation in degrees of the rpicam source (0, 180).                                                               |
-| `CAMERA_JPEG_QUALITY`          | `93`      | JPEG quality from 1 to 100 of the stills of the rpicam source.                                                         |
+| `CAMERA_EXPOSURE_TIME`         | `auto`    | Exposure time of the rpicam driver with an automatic gain, such as 1/125, auto for a fully automatic exposure.         |
+| `CAMERA_EXPOSURE_MODE`         | `normal`  | Profile of the automatic exposure of the rpicam driver (normal, short).                                                |
+| `CAMERA_ANALOGUE_GAIN`         | `0`       | Fixed analogue gain of the rpicam driver, 0 for an automatic gain.                                                     |
+| `CAMERA_EXPOSURE_COMPENSATION` | `0`       | Exposure compensation in stops of the rpicam driver.                                                                   |
+| `CAMERA_WHITE_BALANCE`         | `auto`    | White balance preset of the rpicam driver (auto, incandescent, tungsten, fluorescent, indoor, daylight, cloudy).       |
+| `CAMERA_HORIZONTAL_FLIP`       | `false`   | Mirror the image of the rpicam driver horizontally.                                                                    |
+| `CAMERA_VERTICAL_FLIP`         | `false`   | Mirror the image of the rpicam driver vertically.                                                                      |
+| `CAMERA_ROTATION`              | `0`       | Image rotation in degrees of the rpicam driver (0, 180).                                                               |
+| `CAMERA_JPEG_QUALITY`          | `93`      | JPEG quality from 1 to 100 of the stills of the rpicam driver.                                                         |
 | `CAMERA_AUTOFOCUS_MODE`        | `default` | Autofocus mode of a rpicam camera with a focus motor, such as the Camera Module 3 (default, manual, auto, continuous). |
-| `CAMERA_DENOISE`               | `auto`    | Noise reduction of the rpicam source (auto, off, cdn_off, cdn_fast, cdn_hq).                                           |
+| `CAMERA_DENOISE`               | `auto`    | Noise reduction of the rpicam driver (auto, off, cdn_off, cdn_fast, cdn_hq).                                           |
 
-The `rpicam` source requires `rpicam-vid` and `rpicam-still`, and its capture and preview size must have the same
+The `rpicam` driver requires `rpicam-vid` and `rpicam-still`, and its capture and preview size must have the same
 aspect ratio. [Camera](../guides/camera.md) explains the image settings.
 
 ## Capture

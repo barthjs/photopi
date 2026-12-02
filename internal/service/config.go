@@ -69,7 +69,8 @@ func (s *ConfigService) Get() config.Config {
 // A secret submitted empty keeps its current value unless its JSON path is listed in clearSecrets,
 // since the admin interface never receives the secrets.
 func (s *ConfigService) Save(cfg config.Config, clearSecrets []string) error {
-	// The lock covers the whole save, so two saves at once cannot keep the secrets of a configuration the other one replaces in the meantime
+	// The lock covers the whole save, so two saves at once cannot keep the secrets
+	// of a configuration the other one replaces in the meantime.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

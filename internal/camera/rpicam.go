@@ -15,9 +15,9 @@ import (
 // which otherwise fills stderr with informational messages on every start.
 const libcameraLogLevels = "LIBCAMERA_LOG_LEVELS=*:WARN"
 
-// rpiCam drives the Raspberry Pi camera through rpicam-vid for the preview and rpicam-still for the still,
+// rpiCamCamera drives the Raspberry Pi camera through rpicam-vid for the preview and rpicam-still for the still,
 // and stops a running preview for a still, since libcamera lets only one process hold the camera.
-type rpiCam struct {
+type rpiCamCamera struct {
 	cfg    Options
 	logger zerolog.Logger
 	env    []string
@@ -25,15 +25,15 @@ type rpiCam struct {
 	device *deviceSession
 }
 
-// newRPiCam creates a new rpiCam instance and verifies the rpicam tools are on PATH.
-func newRPiCam(logger zerolog.Logger, options Options) (*rpiCam, error) {
+// newRPiCamCamera creates an rpiCamCamera and verifies the rpicam tools are on PATH.
+func newRPiCamCamera(logger zerolog.Logger, options Options) (*rpiCamCamera, error) {
 	for _, bin := range []string{"rpicam-vid", "rpicam-still"} {
 		if _, err := exec.LookPath(bin); err != nil {
 			return nil, fmt.Errorf("camera: required tool %q not found in PATH: %w", bin, err)
 		}
 	}
 
-	return &rpiCam{
+	return &rpiCamCamera{
 		cfg:    options,
 		logger: logger,
 		env:    rpicamEnv(),
@@ -51,15 +51,14 @@ func rpicamEnv() []string {
 	return append(env, libcameraLogLevels)
 }
 
-// StreamPreview starts rpicam-vid at the configured preview resolution and framerate
-// and forwards its raw MJPEG output to w as a multipart/x-mixed-replace stream, until ctx is canceled,
-// the client disconnects, or a concurrent Capture stops it to take the shot over the same camera device.
-func (c *rpiCam) StreamPreview(ctx context.Context, w io.Writer, boundary string) error {
+// StreamPreview implements Camera. It streams rpicam-vid at the configured preview resolution and framerate
+// until a concurrent Capture stops it to take the shot over the same camera device.
+func (c *rpiCamCamera) StreamPreview(ctx context.Context, w io.Writer, boundary string) error {
 	return streamPreviewProcess(ctx, c.logger, c.device, c.previewCommand(), w, boundary)
 }
 
 // previewCommand returns the rpicam-vid invocation of the live preview.
-func (c *rpiCam) previewCommand() command {
+func (c *rpiCamCamera) previewCommand() command {
 	args := []string{
 		"--nopreview",
 		"--codec", "mjpeg",
@@ -81,15 +80,14 @@ func (c *rpiCam) previewCommand() command {
 	}
 }
 
-// Capture runs rpicam-still once and returns the resulting JPEG bytes at the configured capture resolution.
-// If a live preview stream is currently running, it is stopped first,
-// and Capture waits for rpicam-vid to fully release the camera device before taking the shot.
-func (c *rpiCam) Capture(ctx context.Context) (*[]byte, error) {
+// Capture implements Camera. It runs rpicam-still once at the configured capture resolution,
+// after stopping a running preview and waiting for rpicam-vid to release the camera device.
+func (c *rpiCamCamera) Capture(ctx context.Context) ([]byte, error) {
 	return captureProcess(ctx, c.logger, c.device, c.stillCommand())
 }
 
 // stillCommand returns the rpicam-still invocation of a capture.
-func (c *rpiCam) stillCommand() command {
+func (c *rpiCamCamera) stillCommand() command {
 	args := []string{
 		"--nopreview",
 		"--immediate",
@@ -115,7 +113,7 @@ func (c *rpiCam) stillCommand() command {
 
 // imageArgs returns the image settings shared by the preview and the still, so the preview looks like the photo.
 // Settings at their automatic value are left out, so the tools apply their own defaults.
-func (c *rpiCam) imageArgs() []string {
+func (c *rpiCamCamera) imageArgs() []string {
 	var args []string
 	if c.cfg.ExposureTime > 0 {
 		args = append(args, "--shutter", strconv.FormatInt(c.cfg.ExposureTime.Microseconds(), 10))

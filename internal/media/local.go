@@ -13,15 +13,21 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rs/zerolog"
 )
 
 const (
+	// tempDir is the directory below the root that holds the files Put and Copy write before they rename them into place.
+	// It lies on the same file system as the objects, so the rename stays atomic, and List never enters it.
+	tempDir = ".tmp"
 	// tempFilePattern names the files Put and Copy write before they rename them into place.
-	tempFilePattern = ".upload-*.tmp"
+	tempFilePattern = "upload-*.tmp"
 	// staleTempFileAge is the age from which a temporary file of Put or Copy counts as left behind by a crash
 	// or a power loss. No write of a running process takes this long.
 	staleTempFileAge = time.Hour
@@ -40,14 +46,15 @@ const (
 
 // localStorage stores objects as files in the local filesystem.
 type localStorage struct {
-	root       string
-	signedBase string
-	signingKey []byte
-	now        func() time.Time
+	root         string
+	signedBase   string
+	signingKey   []byte
+	now          func() time.Time
+	cacheControl func(objectPath string) string
 }
 
 // newLocalStorage creates a localStorage in the local directory of options.
-func newLocalStorage(options Options) (*localStorage, error) {
+func newLocalStorage(options Options, s settings) (*localStorage, error) {
 	key := options.SigningKey
 	if len(key) == 0 {
 		key = make([]byte, signingKeySize)
@@ -56,16 +63,12 @@ func newLocalStorage(options Options) (*localStorage, error) {
 		}
 	}
 
-	now := options.Clock
-	if now == nil {
-		now = time.Now
-	}
-
 	storage := &localStorage{
-		root:       filepath.Clean(options.LocalPath),
-		signedBase: strings.TrimRight(options.SignedURLBase, "/"),
-		signingKey: key,
-		now:        now,
+		root:         filepath.Clean(options.LocalPath),
+		signedBase:   strings.TrimRight(options.SignedURLBase, "/"),
+		signingKey:   key,
+		now:          s.now,
+		cacheControl: s.cacheControl,
 	}
 
 	if err := storage.TestConnection(context.Background()); err != nil {
@@ -77,23 +80,27 @@ func newLocalStorage(options Options) (*localStorage, error) {
 }
 
 // removeStaleTempFiles deletes the temporary files of interrupted writes, which List skips and which would fill the disk unnoticed.
+// It reads only tempDir, so its cost does not grow with the stored objects.
 func (l *localStorage) removeStaleTempFiles() {
 	cutoff := l.now().Add(-staleTempFileAge)
 
-	_ = filepath.WalkDir(l.root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil //nolint:nilerr // A file that cannot be read stays in place, the walk goes on.
+	entries, err := os.ReadDir(filepath.Join(l.root, tempDir))
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
 		}
-		if matched, _ := filepath.Match(tempFilePattern, d.Name()); !matched {
-			return nil
+		if matched, _ := filepath.Match(tempFilePattern, entry.Name()); !matched {
+			continue
 		}
 
-		info, err := d.Info()
+		info, err := entry.Info()
 		if err == nil && info.ModTime().Before(cutoff) {
-			_ = os.Remove(p)
+			_ = os.Remove(filepath.Join(l.root, tempDir, entry.Name()))
 		}
-		return nil
-	})
+	}
 }
 
 // TestConnection implements Storage. It creates the root directory if it is missing.
@@ -149,8 +156,8 @@ func checkWritable(dir string) error {
 }
 
 // Exists implements Storage.
-func (l *localStorage) Exists(_ context.Context, path string) (bool, error) {
-	target, err := l.fullPath(path)
+func (l *localStorage) Exists(_ context.Context, objectPath string) (bool, error) {
+	target, err := l.fullPath(objectPath)
 	if err != nil {
 		return false, err
 	}
@@ -167,45 +174,26 @@ func (l *localStorage) Exists(_ context.Context, path string) (bool, error) {
 }
 
 // Get implements Storage.
-func (l *localStorage) Get(_ context.Context, path string) (io.ReadCloser, error) {
-	target, err := l.fullPath(path)
+func (l *localStorage) Get(ctx context.Context, objectPath string) (io.ReadCloser, error) {
+	obj, err := l.openObject(ctx, objectPath)
 	if err != nil {
 		return nil, err
 	}
-
-	file, err := os.Open(target)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, ErrNotFound
-		}
-		return nil, err
-	}
-
-	// os.Open succeeds on a directory too.
-	// Report it the same way Exists and Size do.
-	if info, err := file.Stat(); err != nil {
-		_ = file.Close()
-		return nil, err
-	} else if info.IsDir() {
-		_ = file.Close()
-		return nil, ErrNotFound
-	}
-
-	return file, nil
+	return obj.content, nil
 }
 
 // Put implements Storage.
-func (l *localStorage) Put(_ context.Context, path string, r io.Reader, _ int64) error {
-	target, err := l.fullPath(path)
+func (l *localStorage) Put(_ context.Context, objectPath string, r io.Reader, _ int64) error {
+	target, err := l.fullPath(objectPath)
 	if err != nil {
 		return err
 	}
-	return writeFile(target, r)
+	return l.writeFile(target, r)
 }
 
 // Delete implements Storage.
-func (l *localStorage) Delete(_ context.Context, path string) error {
-	target, err := l.fullPath(path)
+func (l *localStorage) Delete(_ context.Context, objectPath string) error {
+	target, err := l.fullPath(objectPath)
 	if err != nil {
 		return err
 	}
@@ -218,8 +206,8 @@ func (l *localStorage) Delete(_ context.Context, path string) error {
 }
 
 // Size implements Storage.
-func (l *localStorage) Size(_ context.Context, path string) (int64, error) {
-	target, err := l.fullPath(path)
+func (l *localStorage) Size(_ context.Context, objectPath string) (int64, error) {
+	target, err := l.fullPath(objectPath)
 	if err != nil {
 		return 0, err
 	}
@@ -255,7 +243,14 @@ func (l *localStorage) List(_ context.Context, prefix string) ([]string, error) 
 			}
 			return err
 		}
-		if d.IsDir() || strings.HasPrefix(d.Name(), ".") {
+		hidden := strings.HasPrefix(d.Name(), ".")
+		if d.IsDir() {
+			if hidden && p != start {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if hidden {
 			return nil
 		}
 
@@ -312,17 +307,21 @@ func (l *localStorage) Copy(_ context.Context, src, dest string) error {
 	}
 	defer func() { _ = sourceFile.Close() }()
 
-	return writeFile(destPath, sourceFile)
+	return l.writeFile(destPath, sourceFile)
 }
 
-// writeFile writes r to a temporary file next to target and renames it into place,
+// writeFile writes r to a temporary file in tempDir and renames it into place,
 // so readers never see a partial file and a source that is the target itself stays intact until the rename.
-func writeFile(target string, r io.Reader) error {
+func (l *localStorage) writeFile(target string, r io.Reader) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
 	}
+	temp := filepath.Join(l.root, tempDir)
+	if err := os.MkdirAll(temp, 0o755); err != nil {
+		return err
+	}
 
-	tmp, err := os.CreateTemp(filepath.Dir(target), tempFilePattern)
+	tmp, err := os.CreateTemp(temp, tempFilePattern)
 	if err != nil {
 		return err
 	}
@@ -368,39 +367,72 @@ func syncDir(dir string) error {
 }
 
 // SignedURL implements Storage. The URL carries the expiry and an HMAC of path and expiry.
-func (l *localStorage) SignedURL(_ context.Context, path string, ttl time.Duration) (string, error) {
-	if err := validatePath(path); err != nil {
+func (l *localStorage) SignedURL(_ context.Context, objectPath string, ttl time.Duration) (string, error) {
+	if err := validatePath(objectPath); err != nil {
 		return "", err
 	}
 	if ttl <= 0 {
 		return "", ErrInvalidTTL
 	}
 
-	objectPath := filepath.ToSlash(filepath.Clean(path))
+	cleaned := filepath.ToSlash(filepath.Clean(objectPath))
 	expires := l.now().Add(ttl).Unix()
 
 	query := url.Values{}
 	query.Set(expiresParam, strconv.FormatInt(expires, 10))
-	query.Set(signatureParam, l.signature(objectPath, expires))
+	query.Set(signatureParam, l.signature(cleaned, expires))
 
-	return l.signedBase + "/" + escapePath(objectPath) + "?" + query.Encode(), nil
+	return l.signedBase + "/" + escapePath(cleaned) + "?" + query.Encode(), nil
+}
+
+// openObject implements objectSource. A directory counts as a missing object.
+func (l *localStorage) openObject(_ context.Context, objectPath string) (*object, error) {
+	target, err := l.fullPath(objectPath)
+	if err != nil {
+		return nil, err
+	}
+
+	file, err := os.Open(target)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	// os.Open succeeds on a directory too.
+	// Report it the same way Exists and Size do.
+	info, err := file.Stat()
+	if err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	if info.IsDir() {
+		_ = file.Close()
+		return nil, ErrNotFound
+	}
+
+	return &object{
+		content: file,
+		modTime: info.ModTime(),
+	}, nil
 }
 
 // SignedHandler serves the objects of the local driver behind the URLs of SignedURL
-// and is mounted below Options.SignedURLBase with the prefix stripped.
-func SignedHandler(s Storage) http.Handler {
+// and logs failures of the filesystem. It is mounted below Options.SignedURLBase with the prefix stripped.
+func SignedHandler(logger zerolog.Logger, s Storage) http.Handler {
 	local, ok := s.(*localStorage)
 	if !ok {
 		return http.NotFoundHandler()
 	}
-	return http.HandlerFunc(local.serveSigned)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		local.serveSigned(w, r, logger)
+	})
 }
 
 // serveSigned checks the signature and expiry of a request and serves the file it names.
-func (l *localStorage) serveSigned(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		w.Header().Set("Allow", "GET, HEAD")
-		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+func (l *localStorage) serveSigned(w http.ResponseWriter, r *http.Request, logger zerolog.Logger) {
+	if !allowRead(w, r) {
 		return
 	}
 
@@ -411,37 +443,54 @@ func (l *localStorage) serveSigned(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	target, err := l.fullPath(objectPath)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-
-	file, err := os.Open(target)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer func() { _ = file.Close() }()
-
-	info, err := file.Stat()
-	if err != nil || info.IsDir() {
-		http.NotFound(w, r)
-		return
-	}
-
 	// The URL stops working at its expiry, so caches must not keep the response any longer
 	maxAge := max(int64(0), expires-l.now().Unix())
-	w.Header().Set("Cache-Control", "private, max-age="+strconv.FormatInt(maxAge, 10))
-	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+	serveObject(w, r, logger, l, objectPath, "private, max-age="+strconv.FormatInt(maxAge, 10))
+}
+
+// allowRead answers a request other than GET and HEAD with 405 and reports whether the request may go on.
+func allowRead(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+
+	w.Header().Set("Allow", "GET, HEAD")
+	http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+	return false
+}
+
+// serveObject serves the object at a path with ranges and validators.
+// It answers 404 for a missing object and 500 for a failure of the backend, which it logs.
+func serveObject(w http.ResponseWriter, r *http.Request, logger zerolog.Logger, source objectSource, objectPath, cacheControl string) {
+	obj, err := source.openObject(r.Context(), objectPath)
+	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrInvalidPath) {
+		http.NotFound(w, r)
+		return
+	}
+	// A client that went away needs no answer
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	if err != nil {
+		logger.Error().Err(err).Msg("failed to open a stored object")
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	defer func() { _ = obj.content.Close() }()
+
+	w.Header().Set("Cache-Control", cacheControl)
+	if obj.etag != "" {
+		w.Header().Set("ETag", `"`+obj.etag+`"`)
+	}
+	http.ServeContent(w, r, path.Base(objectPath), obj.modTime, obj.content)
 }
 
 // fullPath validates a relative storage path and joins it with the storage root.
-func (l *localStorage) fullPath(path string) (string, error) {
-	if err := validatePath(path); err != nil {
+func (l *localStorage) fullPath(objectPath string) (string, error) {
+	if err := validatePath(objectPath); err != nil {
 		return "", err
 	}
-	return filepath.Join(l.root, filepath.Clean(path)), nil
+	return filepath.Join(l.root, filepath.Clean(objectPath)), nil
 }
 
 // verify checks the signature and the expiry of a signed URL and returns the expiry.
@@ -463,8 +512,8 @@ func (l *localStorage) signature(objectPath string, expires int64) string {
 }
 
 // escapePath escapes every segment of a slash-separated path for use in a URL.
-func escapePath(path string) string {
-	segments := strings.Split(path, "/")
+func escapePath(objectPath string) string {
+	segments := strings.Split(objectPath, "/")
 	for i, segment := range segments {
 		segments[i] = url.PathEscape(segment)
 	}

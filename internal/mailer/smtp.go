@@ -3,6 +3,7 @@ package mailer
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -51,7 +52,7 @@ func newSMTPTransport(options Options) (*smtpTransport, error) {
 	}, nil
 }
 
-// Send builds a multipart email (plain-text body with an HTML alternative) and dispatches it over the SMTP connection.
+// Send implements Transport.
 func (t *smtpTransport) Send(ctx context.Context, msg Message) error {
 	out := mail.NewMsg()
 
@@ -123,6 +124,14 @@ func (t *smtpTransport) Send(ctx context.Context, msg Message) error {
 	}
 
 	if err := t.client.DialAndSendWithContext(ctx, out); err != nil {
+		// go-mail sets a reply code only for an answer of the server, and zero for its own failures
+		if sendErr, ok := errors.AsType[*mail.SendError](err); ok && sendErr.ErrorCode() != 0 {
+			return &ServerError{
+				Code:      sendErr.ErrorCode(),
+				Temporary: sendErr.IsTemp(),
+				Reply:     sendErr.Error(),
+			}
+		}
 		return fmt.Errorf("sending email: %w", err)
 	}
 

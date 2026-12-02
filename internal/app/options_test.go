@@ -56,7 +56,7 @@ func TestAPIOptions(t *testing.T) {
 			},
 			SplashColor: splashColor,
 			Camera: api.CameraOptions{
-				Source:      cfg.Camera.Source,
+				Driver:      cfg.Camera.Driver,
 				OverlayPath: cfg.Camera.OverlayPath,
 			},
 			Capture: api.CaptureOptions{
@@ -101,7 +101,7 @@ func TestCameraOptions(t *testing.T) {
 		cfg, err := config.Defaults()
 		require.NoError(t, err)
 		cameraCfg := cfg.Camera
-		cameraCfg.Source = camera.SourceRPiCam
+		cameraCfg.Driver = camera.DriverRPiCam
 		cameraCfg.CaptureWidth = f.IntRange(100, 4000)
 		cameraCfg.PreviewFPS = f.IntRange(1, 60)
 		cameraCfg.AnalogueGain = f.Float64Range(1, 16)
@@ -111,7 +111,7 @@ func TestCameraOptions(t *testing.T) {
 		got := cameraOptions(cameraCfg)
 
 		assert.Equal(t, camera.Options{
-			Source:               cameraCfg.Source,
+			Driver:               cameraCfg.Driver,
 			CaptureWidth:         cameraCfg.CaptureWidth,
 			CaptureHeight:        cameraCfg.CaptureHeight,
 			PreviewWidth:         cameraCfg.PreviewWidth,
@@ -135,7 +135,7 @@ func TestCameraOptions(t *testing.T) {
 func TestCaptureOptions(t *testing.T) {
 	t.Parallel()
 
-	t.Run("maps the capture settings with the capture size of the rpicam source", func(t *testing.T) {
+	t.Run("maps the capture settings with the capture size of the rpicam driver", func(t *testing.T) {
 		t.Parallel()
 
 		f := apitest.Faker(t)
@@ -146,7 +146,7 @@ func TestCaptureOptions(t *testing.T) {
 			SaveOriginals: true,
 		}
 		cameraCfg := config.CameraConfig{
-			Source:        camera.SourceRPiCam,
+			Driver:        camera.DriverRPiCam,
 			CaptureWidth:  f.IntRange(100, 4000),
 			CaptureHeight: f.IntRange(100, 4000),
 			OverlayPath:   "overlays/" + f.LetterN(8) + ".png",
@@ -165,12 +165,12 @@ func TestCaptureOptions(t *testing.T) {
 		}, got)
 	})
 
-	t.Run("leaves out the capture size of the other sources", func(t *testing.T) {
+	t.Run("leaves out the capture size of the other drivers", func(t *testing.T) {
 		t.Parallel()
 
 		f := apitest.Faker(t)
 		cameraCfg := config.CameraConfig{
-			Source:        camera.SourceWebcam,
+			Driver:        camera.DriverWebcam,
 			CaptureWidth:  f.IntRange(100, 4000),
 			CaptureHeight: f.IntRange(100, 4000),
 		}

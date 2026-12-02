@@ -18,7 +18,7 @@ const meta: MetaResponse = {
   version: '1.0.0',
   language: 'de',
   camera: {
-    source: 'webcam',
+    driver: 'webcam',
     hasOverlay: false,
   },
   capture: {

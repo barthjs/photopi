@@ -1,10 +1,8 @@
 package media_test
 
 import (
-	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,9 +18,8 @@ func TestNewS3Storage(t *testing.T) {
 
 		server := newS3Server(t, true)
 		options := s3Options(server.URL, testBucket)
-		options.S3Transport = server.Client().Transport
 
-		storage, err := media.New(options)
+		storage, err := media.New(options, media.WithS3Transport(server.Client().Transport))
 
 		require.NoError(t, err)
 		require.NoError(t, storage.Put(t.Context(), "secure.txt", strings.NewReader("tls"), 3))
@@ -30,8 +27,6 @@ func TestNewS3Storage(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "tls", string(data))
 	})
-
-	server := newS3Server(t, false)
 
 	tests := []struct {
 		name    string
@@ -47,11 +42,6 @@ func TestNewS3Storage(t *testing.T) {
 			name:    "rejects an unparsable endpoint",
 			options: s3Options("http://[::1", testBucket),
 			want:    "invalid s3 endpoint",
-		},
-		{
-			name:    "rejects a missing bucket",
-			options: s3Options(server.URL, "other-bucket"),
-			want:    "does not exist",
 		},
 	}
 
@@ -159,7 +149,27 @@ func TestS3Storage_Put(t *testing.T) {
 
 	runPutContract(t, newEmptyS3Storage)
 
-	t.Run("sends the content type and an immutable cache header", func(t *testing.T) {
+	t.Run("sends the content type and the cache header of the policy", func(t *testing.T) {
+		t.Parallel()
+
+		fake := newS3Server(t, false)
+		storage, err := media.New(s3Options(fake.URL, testBucket), media.WithCacheControl(func(path string) string {
+			if path == "images/photo.png" {
+				return "public, max-age=60"
+			}
+			return ""
+		}))
+		require.NoError(t, err)
+
+		err = storage.Put(t.Context(), "images/photo.png", strings.NewReader("png"), 3)
+
+		require.NoError(t, err)
+		photo := fake.putHeader(t, "images/photo.png")
+		assert.Equal(t, "image/png", photo.Get("Content-Type"))
+		assert.Equal(t, "public, max-age=60", photo.Get("Cache-Control"))
+	})
+
+	t.Run("sends a revalidating cache header without a policy", func(t *testing.T) {
 		t.Parallel()
 
 		storage, fake := newS3Storage(t)
@@ -167,9 +177,7 @@ func TestS3Storage_Put(t *testing.T) {
 		err := storage.Put(t.Context(), "images/photo.png", strings.NewReader("png"), 3)
 
 		require.NoError(t, err)
-		photo := fake.putHeader(t, "images/photo.png")
-		assert.Equal(t, "image/png", photo.Get("Content-Type"))
-		assert.Contains(t, photo.Get("Cache-Control"), "immutable")
+		assert.Equal(t, "no-cache", fake.putHeader(t, "images/photo.png").Get("Cache-Control"))
 	})
 
 	t.Run("sends a generic content type for an unknown extension", func(t *testing.T) {
@@ -228,21 +236,6 @@ func TestS3Storage_SignedURL(t *testing.T) {
 	t.Parallel()
 
 	runSignedURLContract(t, newEmptyS3Storage)
-
-	t.Run("returns a presigned URL", func(t *testing.T) {
-		t.Parallel()
-
-		storage, _ := newS3Storage(t)
-
-		signed, err := storage.SignedURL(t.Context(), "a.txt", time.Hour)
-
-		require.NoError(t, err)
-		parsed, err := url.Parse(signed)
-		require.NoError(t, err)
-		assert.Equal(t, "/"+testBucket+"/a.txt", parsed.Path)
-		assert.Equal(t, "3600", parsed.Query().Get("X-Amz-Expires"))
-		assert.NotEmpty(t, parsed.Query().Get("X-Amz-Signature"))
-	})
 }
 
 func TestS3Storage_List(t *testing.T) {

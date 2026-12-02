@@ -15,12 +15,35 @@ package mailer
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 
 	"github.com/rs/zerolog"
 
 	"github.com/barthjs/photopi/internal/i18n"
 )
+
+// Driver selects the transport that delivers the emails.
+type Driver string
+
+const (
+	DriverLog  Driver = "log"
+	DriverSMTP Driver = "smtp"
+)
+
+// ServerError reports that the mail server refused an email, with its reply code (RFC 5321).
+type ServerError struct {
+	Code int
+	// Temporary marks a refusal the server may lift on a later attempt.
+	Temporary bool
+	// Reply is the answer of the server.
+	Reply string
+}
+
+// Error describes the refusal.
+func (e *ServerError) Error() string {
+	return fmt.Sprintf("mailer: the server refused the email with %d: %s", e.Code, e.Reply)
+}
 
 // Mailer renders localized emails and delivers them through Transport.
 type Mailer struct {
@@ -51,14 +74,54 @@ type SendOptions struct {
 	Headers map[string]string
 }
 
+// Options holds the settings of a Mailer and its Transport.
+type Options struct {
+	Driver      Driver
+	FromAddress string
+	FromName    string
+	// ReplyTo is the Reply-To address of every email unless SendOptions sets one, none when empty.
+	ReplyTo string
+	// Headers are added to every email below SendOptions.Headers, without those that have a field of their own.
+	Headers map[string]string
+	// MessageIDDomain is the domain of the Message-ID of every email ("<random@domain>"),
+	// usually the sending domain, so the IDs match the sender. Empty lets the transport generate the ID.
+	MessageIDDomain string
+	SMTPHost        string
+	SMTPPort        int
+	SMTPUsername    string
+	SMTPPassword    string
+}
+
+// Option configures the Mailer that New creates.
+type Option func(*settings)
+
+// settings holds the values that the Option values set.
+type settings struct {
+	transport Transport
+}
+
+// WithTransport delivers the emails through transport instead of the transport of Options.Driver. A nil transport is ignored.
+func WithTransport(transport Transport) Option {
+	return func(s *settings) {
+		if transport != nil {
+			s.transport = transport
+		}
+	}
+}
+
 // New creates a Mailer. It parses the embedded templates and constructs the transport selected by Options.Driver.
-func New(logger zerolog.Logger, options Options, bundle *i18n.Bundle) (*Mailer, error) {
-	return newMailer(logger, options, bundle, templateFS)
+func New(logger zerolog.Logger, options Options, bundle *i18n.Bundle, opts ...Option) (*Mailer, error) {
+	return newMailer(logger, options, bundle, templateFS, opts...)
 }
 
 // newMailer creates a Mailer that reads its templates from templates, laid out like the embedded ones.
 // Tests pass templates of their own.
-func newMailer(logger zerolog.Logger, options Options, bundle *i18n.Bundle, templates fs.FS) (*Mailer, error) {
+func newMailer(logger zerolog.Logger, options Options, bundle *i18n.Bundle, templates fs.FS, opts ...Option) (*Mailer, error) {
+	var s settings
+	for _, opt := range opts {
+		opt(&s)
+	}
+
 	headers, err := mergeHeaders(options.Headers, nil)
 	if err != nil {
 		return nil, err
@@ -74,7 +137,7 @@ func newMailer(logger zerolog.Logger, options Options, bundle *i18n.Bundle, temp
 		return nil, err
 	}
 
-	transport, err := newTransport(logger, options)
+	transport, err := newTransport(logger, options, s)
 	if err != nil {
 		return nil, err
 	}

@@ -15,12 +15,12 @@ import (
 	"github.com/barthjs/photopi/internal/camera"
 )
 
-// TestGphotoCam_StreamPreview is not parallel, since the fake tools replace PATH.
-func TestGphotoCam_StreamPreview(t *testing.T) {
+// TestGphotoCamera_StreamPreview is not parallel, since the fake tools replace PATH.
+func TestGphotoCamera_StreamPreview(t *testing.T) {
 	t.Run("streams the frames of the live view", func(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.gphoto(t, 3)
-		cam, _ := newGphotoCam(t)
+		cam, _ := newGphotoCamera(t)
 		out := &syncBuffer{}
 
 		err := cam.StreamPreview(t.Context(), out, "live")
@@ -34,7 +34,7 @@ func TestGphotoCam_StreamPreview(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.gphoto(t, 1)
 		tools.flag(t, "gphoto2.fail")
-		cam, logs := newGphotoCam(t)
+		cam, logs := newGphotoCamera(t)
 
 		err := cam.StreamPreview(t.Context(), io.Discard, "live")
 
@@ -44,17 +44,17 @@ func TestGphotoCam_StreamPreview(t *testing.T) {
 	})
 }
 
-// TestGphotoCam_Capture is not parallel, since the fake tools replace PATH.
-func TestGphotoCam_Capture(t *testing.T) {
+// TestGphotoCamera_Capture is not parallel, since the fake tools replace PATH.
+func TestGphotoCamera_Capture(t *testing.T) {
 	t.Run("returns the still", func(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.gphoto(t, 1)
-		cam, logs := newGphotoCam(t)
+		cam, logs := newGphotoCamera(t)
 
 		data, err := cam.Capture(t.Context())
 
 		require.NoError(t, err)
-		assert.Equal(t, still, string(*data))
+		assert.Equal(t, still, string(data))
 		assert.Equal(t, "--capture-image-and-download --stdout", tools.args(t, "gphoto2"))
 		assert.Empty(t, tools.env(t, "gphoto2"), "only the rpicam tools get libcamera settings")
 		assert.Contains(t, logs.String(), `"still_ms":`)
@@ -65,7 +65,7 @@ func TestGphotoCam_Capture(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.gphoto(t, 1)
 		tools.flag(t, "gphoto2.warn")
-		cam, logs := newGphotoCam(t)
+		cam, logs := newGphotoCamera(t)
 
 		_, err := cam.Capture(t.Context())
 
@@ -76,7 +76,7 @@ func TestGphotoCam_Capture(t *testing.T) {
 	t.Run("stops the running preview", func(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.gphoto(t, 0)
-		cam, _ := newGphotoCam(t)
+		cam, _ := newGphotoCamera(t)
 		out := &syncBuffer{}
 		streamErr := make(chan error, 1)
 		go func() {
@@ -87,7 +87,7 @@ func TestGphotoCam_Capture(t *testing.T) {
 		data, err := cam.Capture(t.Context())
 
 		require.NoError(t, err)
-		assert.Equal(t, still, string(*data))
+		assert.Equal(t, still, string(data))
 		select {
 		case err := <-streamErr:
 			assert.ErrorIs(t, err, camera.ErrPreviewStopped)
@@ -100,7 +100,7 @@ func TestGphotoCam_Capture(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.gphoto(t, 1)
 		tools.flag(t, "gphoto2.fail")
-		cam, _ := newGphotoCam(t)
+		cam, _ := newGphotoCamera(t)
 
 		data, err := cam.Capture(t.Context())
 
@@ -128,13 +128,13 @@ esac
 `)
 }
 
-// newGphotoCam builds a gphoto2 camera that logs to the returned buffer.
-func newGphotoCam(t *testing.T) (camera.Camera, *syncBuffer) {
+// newGphotoCamera builds a gphoto2 camera that logs to the returned buffer.
+func newGphotoCamera(t *testing.T) (camera.Camera, *syncBuffer) {
 	t.Helper()
 
 	logger, logs := newLogger()
 	cam, err := camera.New(logger, camera.Options{
-		Source: camera.SourceGphoto,
+		Driver: camera.DriverGphoto,
 	})
 	require.NoError(t, err)
 	return cam, logs

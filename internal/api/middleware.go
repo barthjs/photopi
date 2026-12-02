@@ -178,7 +178,11 @@ func (a *API) setRateLimitHeaders(w http.ResponseWriter, r *http.Request, rateKe
 	if err != nil {
 		return
 	}
+	reset, err := a.rateLimiter.AvailableIn(r.Context(), rateKey)
+	if err != nil {
+		return
+	}
 	w.Header().Set("RateLimit-Limit", strconv.Itoa(max))
 	w.Header().Set("RateLimit-Remaining", strconv.Itoa(remaining))
-	w.Header().Set("RateLimit-Reset", strconv.FormatInt(a.rateLimiter.AvailableIn(r.Context(), rateKey), 10))
+	w.Header().Set("RateLimit-Reset", strconv.FormatInt(reset, 10))
 }

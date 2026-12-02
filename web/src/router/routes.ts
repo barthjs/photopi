@@ -1,6 +1,6 @@
 import type { RouteLocationNormalizedLoaded, RouteRecordRaw } from 'vue-router';
-import AdminLayout from '@/layouts/AdminLayout.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
+import AuthLayout from '@/layouts/AuthLayout.vue';
 import KioskLayout from '@/layouts/KioskLayout.vue';
 // The pages of a guest are part of the main bundle instead of loaded on demand.
 // A self-update during a run replaces the chunks of the old build, so a lazy page could no longer load,
@@ -70,7 +70,7 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: '/login',
-    component: AppLayout,
+    component: AuthLayout,
     children: [
       {
         path: '',
@@ -85,7 +85,7 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: '/s',
-    component: AppLayout,
+    component: AuthLayout,
     children: [
       {
         path: ':token',
@@ -99,7 +99,7 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: '/',
-    component: AdminLayout,
+    component: AppLayout,
     children: [
       {
         path: 'dashboard',

@@ -53,7 +53,7 @@ A change to the backend needs a restart of `make run`.
 
 With `key.pem` and `cert.pem` in `web/.certs/`, Vite serves the web interface over HTTPS, see the README in that folder.
 
-The `webcam` [camera source](../guides/camera.md) takes photos with the camera of the browser, so PhotoPi runs
+The `webcam` [camera driver](../guides/camera.md) takes photos with the camera of the browser, so PhotoPi runs
 without a Raspberry Pi camera.
 
 The documentation has its own development server at `http://localhost:4321/docs/`:

@@ -15,7 +15,7 @@ export type LogSettings = {
   compress: boolean;
 };
 
-export type CameraSource = 'webcam' | 'rpicam' | 'gphoto2';
+export type CameraDriver = 'webcam' | 'rpicam' | 'gphoto2';
 
 /** A fraction of a second like on a camera, or auto for a fully automatic exposure. */
 export type CameraExposureTime =
@@ -48,7 +48,7 @@ export type CameraAutofocusMode = 'default' | 'manual' | 'auto' | 'continuous';
 export type CameraDenoise = 'auto' | 'off' | 'cdn_off' | 'cdn_fast' | 'cdn_hq';
 
 export type CameraSettings = {
-  source: CameraSource;
+  driver: CameraDriver;
   captureWidth: number;
   captureHeight: number;
   previewWidth: number;

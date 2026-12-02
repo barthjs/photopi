@@ -7,8 +7,10 @@
 //
 // A message that depends on a number has one key per CLDR plural category of the locale, nested under the message key,
 // for example {"items": {"one": "{{.Count}} item", "other": "{{ number .Count }} items"}}.
-// TN picks the category for the count, English and German use "one" and "other", other languages may also need "zero", "two", "few", or "many".
-// Every message can format with the functions number, date, and datetime, which follow the conventions of the catalog's locale.
+// TN picks the category for the count. English and German use "one" and "other",
+// other languages may also need "zero", "two", "few", or "many".
+// Every message can format with the functions number, date, and datetime,
+// which follow the conventions of the catalog's locale.
 //
 // WithMissingKeyHandler reports keys a locale does not translate, for example as a warning in development.
 package i18n
@@ -47,18 +49,18 @@ type Bundle struct {
 }
 
 // Option configures a Bundle.
-type Option func(*options)
+type Option func(*settings)
 
-// options holds the settings applied by the Option values.
-type options struct {
+// settings holds the values that the Option values set.
+type settings struct {
 	missing func(locale, key string)
 }
 
 // WithMissingKeyHandler calls handle, possibly concurrently, for every message a locale does not translate,
 // also when the default locale provides the text.
 func WithMissingKeyHandler(handle func(locale, key string)) Option {
-	return func(o *options) {
-		o.missing = handle
+	return func(s *settings) {
+		s.missing = handle
 	}
 }
 
@@ -70,9 +72,9 @@ func New(opts ...Option) (*Bundle, error) {
 // NewFS creates a Bundle from the catalogs in the "locales" directory of fsys instead of the embedded ones,
 // one JSON file named after each locale.
 func NewFS(fsys fs.FS, opts ...Option) (*Bundle, error) {
-	var o options
+	var s settings
 	for _, opt := range opts {
-		opt(&o)
+		opt(&s)
 	}
 
 	messages, err := readCatalogs(fsys)
@@ -84,7 +86,7 @@ func NewFS(fsys fs.FS, opts ...Option) (*Bundle, error) {
 	if err != nil {
 		return nil, err
 	}
-	bundle.missing = o.missing
+	bundle.missing = s.missing
 	return bundle, nil
 }
 

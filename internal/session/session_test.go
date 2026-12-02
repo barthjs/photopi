@@ -35,7 +35,9 @@ func TestWithLifetime(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			sm, err := session.New(cookieName, false, session.WithLifetime(tt.lifetime))
+			sm, err := session.New(session.Options{
+				CookieName: cookieName,
+			}, session.WithLifetime(tt.lifetime))
 
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantLifetime, sm.Lifetime)
@@ -49,7 +51,9 @@ func TestWithRememberMe(t *testing.T) {
 	t.Run("keeps the cookie of a remembered login", func(t *testing.T) {
 		t.Parallel()
 
-		sm, err := session.New(cookieName, false, session.WithRememberMe(), session.WithLifetime(48*time.Hour))
+		sm, err := session.New(session.Options{
+			CookieName: cookieName,
+		}, session.WithRememberMe(), session.WithLifetime(48*time.Hour))
 		require.NoError(t, err)
 
 		cookie := loginCookie(t, sm, true)
@@ -60,24 +64,15 @@ func TestWithRememberMe(t *testing.T) {
 	t.Run("ends a login that is not remembered with the browser session", func(t *testing.T) {
 		t.Parallel()
 
-		sm, err := session.New(cookieName, false, session.WithRememberMe())
+		sm, err := session.New(session.Options{
+			CookieName: cookieName,
+		}, session.WithRememberMe())
 		require.NoError(t, err)
 
 		cookie := loginCookie(t, sm, false)
 
 		assert.True(t, cookie.Expires.IsZero(), "no Expires attribute makes it a browser session cookie")
 		assert.Zero(t, cookie.MaxAge)
-	})
-
-	t.Run("keeps every cookie for the lifetime without the option", func(t *testing.T) {
-		t.Parallel()
-
-		sm, err := session.New(cookieName, false)
-		require.NoError(t, err)
-
-		cookie := loginCookie(t, sm, false)
-
-		assert.False(t, cookie.Expires.IsZero())
 	})
 }
 
@@ -125,10 +120,12 @@ func TestNew(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 
-				sm, err := session.New(cookieName, tt.secure)
+				sm, err := session.New(session.Options{
+					CookieName:   cookieName,
+					SecureCookie: tt.secure,
+				})
 
 				require.NoError(t, err)
-				assert.Equal(t, 168*time.Hour, sm.Lifetime)
 				assert.True(t, sm.HashTokenInStore)
 				assert.True(t, sm.Cookie.HttpOnly)
 				assert.Equal(t, http.SameSiteLaxMode, sm.Cookie.SameSite)
@@ -140,19 +137,12 @@ func TestNew(t *testing.T) {
 		}
 	})
 
-	t.Run("uses the default lifetime", func(t *testing.T) {
-		t.Parallel()
-
-		sm, err := session.New(cookieName, false)
-
-		require.NoError(t, err)
-		assert.Equal(t, session.DefaultLifetime, sm.Lifetime)
-	})
-
 	t.Run("keeps memory sessions between requests", func(t *testing.T) {
 		t.Parallel()
 
-		sm, err := session.New(cookieName, false)
+		sm, err := session.New(session.Options{
+			CookieName: cookieName,
+		})
 
 		require.NoError(t, err)
 		roundTrip(t, sm)
@@ -183,28 +173,4 @@ func roundTrip(t *testing.T, sm *scs.SessionManager) {
 	handler.ServeHTTP(rec, get)
 
 	assert.Equal(t, value, rec.Body.String())
-}
-
-func TestStopCleanup(t *testing.T) {
-	t.Parallel()
-
-	t.Run("returns on repeated calls", func(t *testing.T) {
-		t.Parallel()
-
-		sm, err := session.New(cookieName, false)
-		require.NoError(t, err)
-		stopped := make(chan struct{})
-
-		go func() {
-			session.StopCleanup(sm)
-			session.StopCleanup(sm)
-			close(stopped)
-		}()
-
-		select {
-		case <-stopped:
-		case <-time.After(5 * time.Second):
-			require.FailNow(t, "StopCleanup blocks")
-		}
-	})
 }

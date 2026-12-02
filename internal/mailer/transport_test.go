@@ -65,10 +65,11 @@ func TestNewTransport(t *testing.T) {
 
 	override := &recordingTransport{}
 	tests := []struct {
-		name    string
-		options Options
-		want    any
-		wantErr string
+		name     string
+		options  Options
+		settings settings
+		want     any
+		wantErr  string
 	}{
 		{
 			name: "creates the log transport",
@@ -89,8 +90,10 @@ func TestNewTransport(t *testing.T) {
 		{
 			name: "prefers the override over the driver",
 			options: Options{
-				Driver:    DriverSMTP,
-				Transport: override,
+				Driver: DriverSMTP,
+			},
+			settings: settings{
+				transport: override,
 			},
 			want: override,
 		},
@@ -114,7 +117,7 @@ func TestNewTransport(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			transport, err := newTransport(zerolog.Nop(), tt.options)
+			transport, err := newTransport(zerolog.Nop(), tt.options, tt.settings)
 
 			if tt.wantErr != "" {
 				require.Error(t, err)

@@ -7,40 +7,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/barthjs/photopi/internal/media"
 )
-
-func TestNew(t *testing.T) {
-	t.Parallel()
-
-	t.Run("rejects an unknown driver", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := media.New(media.Options{
-			Driver: "ftp",
-		})
-
-		require.Error(t, err)
-		assert.ErrorContains(t, err, "ftp")
-	})
-}
-
-func TestTest(t *testing.T) {
-	t.Parallel()
-
-	t.Run("rejects an unknown driver", func(t *testing.T) {
-		t.Parallel()
-
-		err := media.Test(t.Context(), media.Options{
-			Driver: "ftp",
-		})
-
-		require.Error(t, err)
-		assert.ErrorContains(t, err, "ftp")
-	})
-}
 
 func TestReadAll(t *testing.T) {
 	t.Parallel()

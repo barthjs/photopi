@@ -111,13 +111,13 @@ func isIntentionalStop(err error) bool {
 }
 
 // zslHint is the hint rpicam-still prints for every --immediate capture.
-// The booth takes its stills without the preview phase on purpose,
+// The driver takes its stills without the preview phase on purpose,
 // so a temporal denoise is not available and the hint is no problem.
 const zslHint = "WARNING: Capture will not make use of temporal denoise"
 
 // captureProcess stops a running preview, waits until it has released the device,
 // and runs the command once to take a still, all within captureTimeout. It logs how long both steps took.
-func captureProcess(ctx context.Context, logger zerolog.Logger, device *deviceSession, spec command) (*[]byte, error) {
+func captureProcess(ctx context.Context, logger zerolog.Logger, device *deviceSession, spec command) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, captureTimeout)
 	defer cancel()
 
@@ -159,7 +159,7 @@ func captureProcess(ctx context.Context, logger zerolog.Logger, device *deviceSe
 		}
 	}
 
-	return &output, nil
+	return output, nil
 }
 
 // build creates the process for ctx, which a canceled ctx stops with SIGTERM and kills after gracefulStopGrace.

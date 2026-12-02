@@ -260,7 +260,7 @@
         },
         "/camera/runs/{run}/captures": {
             "post": {
-                "description": "Captures a still (backend camera sources) or accepts an uploaded still (webcam source) and stores it as the next image of run. Fails with 409 if run is not the currently open run.",
+                "description": "Captures a still (backend camera drivers) or accepts an uploaded still (webcam driver) and stores it as the next image of run. Fails with 409 if run is not the currently open run.",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -3075,11 +3075,11 @@
         "CameraMeta": {
             "type": "object",
             "properties": {
+                "driver": {
+                    "type": "string"
+                },
                 "hasOverlay": {
                     "type": "boolean"
-                },
-                "source": {
-                    "type": "string"
                 }
             }
         },
@@ -3116,6 +3116,14 @@
                         "cdn_off",
                         "cdn_fast",
                         "cdn_hq"
+                    ]
+                },
+                "driver": {
+                    "type": "string",
+                    "enum": [
+                        "webcam",
+                        "rpicam",
+                        "gphoto2"
                     ]
                 },
                 "exposureCompensation": {
@@ -3179,14 +3187,6 @@
                     "enum": [
                         0,
                         180
-                    ]
-                },
-                "source": {
-                    "type": "string",
-                    "enum": [
-                        "webcam",
-                        "rpicam",
-                        "gphoto2"
                     ]
                 },
                 "verticalFlip": {

@@ -1,16 +1,11 @@
-// Package share uploads completed capture runs to a configurable cloud storage provider
-// and returns a public share URL for guests.
+// Package share uploads files to cloud storage and shares them through a public link,
+// behind a driver-agnostic interface, with interchangeable Nextcloud and none backends.
 package share
 
 import (
 	"context"
 	"errors"
 	"fmt"
-)
-
-var (
-	// ErrUnsupported is returned by the provider of DriverNone, which has nowhere to upload to.
-	ErrUnsupported = errors.New("share: no cloud share provider configured")
 )
 
 // Driver selects the cloud share provider.
@@ -22,13 +17,10 @@ const (
 	DriverSelf      Driver = "self"
 )
 
-// File is one file of an upload with its name and content.
-type File struct {
-	Name string
-	Data []byte
-}
+// ErrUnsupported is returned by the provider of DriverNone and DriverSelf, which has nowhere to upload to.
+var ErrUnsupported = errors.New("share: no cloud share provider configured")
 
-// Provider is an interface for uploading files to a remote storage provider.
+// Provider uploads files to a remote storage and shares them.
 type Provider interface {
 	// TestConnection verifies that the configured destination of the provider is reachable and accepts the credentials.
 	TestConnection(ctx context.Context) error
@@ -36,7 +28,13 @@ type Provider interface {
 	Upload(ctx context.Context, remoteFolder string, files []File) (shareURL string, err error)
 }
 
-// Options holds the settings required to construct a Provider instance.
+// File is one file of an upload with its name and content.
+type File struct {
+	Name string
+	Data []byte
+}
+
+// Options holds the settings of a Provider.
 type Options struct {
 	Driver            Driver
 	NextcloudURL      string
@@ -45,37 +43,21 @@ type Options struct {
 	NextcloudFolder   string
 }
 
-// New creates a Provider for the configured Driver, whose uploads fail with ErrUnsupported for DriverNone
-// and DriverSelf, which shares through the share page of the application.
+// New creates a Provider for the configured Driver.
 func New(options Options) (Provider, error) {
 	switch options.Driver {
-	case DriverNone:
-		return noneProvider{}, nil
+	case DriverNone, DriverSelf:
+		// The application shares the files of DriverSelf itself, so the package has nothing to upload
+		return newNoneProvider(), nil
 	case DriverNextcloud:
 		return newNextcloudProvider(options), nil
-	case DriverSelf:
-		return noneProvider{}, nil
 	default:
 		return nil, fmt.Errorf("share: unknown driver %q", options.Driver)
 	}
 }
 
-// Enabled reports whether p uploads somewhere, which is false for the provider of DriverNone.
+// Enabled reports whether p uploads somewhere, which is false for the provider of DriverNone and DriverSelf.
 func Enabled(p Provider) bool {
 	_, none := p.(noneProvider)
 	return p != nil && !none
-}
-
-// noneProvider is the provider of DriverNone. It has no destination, so there is nothing to test,
-// and an upload is a programming error the caller should have prevented by checking Enabled.
-type noneProvider struct{}
-
-// TestConnection succeeds, since there is nothing to reach.
-func (noneProvider) TestConnection(context.Context) error {
-	return nil
-}
-
-// Upload fails with ErrUnsupported.
-func (noneProvider) Upload(context.Context, string, []File) (string, error) {
-	return "", ErrUnsupported
 }

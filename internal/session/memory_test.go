@@ -17,8 +17,7 @@ func TestMemoryStore_Delete(t *testing.T) {
 		t.Parallel()
 
 		token := apitest.Faker(t).UUID()
-		store := newMemoryStore(time.Hour)
-		t.Cleanup(store.stopCleanup)
+		store := newMemoryStore()
 		require.NoError(t, store.Commit(token, []byte("data"), time.Now().Add(time.Hour)))
 
 		require.NoError(t, store.Delete(token))
@@ -30,7 +29,7 @@ func TestMemoryStore_Delete(t *testing.T) {
 	})
 }
 
-func TestMemoryStore_deleteExpired(t *testing.T) {
+func TestMemoryStore_ClearExpired(t *testing.T) {
 	t.Parallel()
 
 	t.Run("removes the expired sessions", func(t *testing.T) {
@@ -40,12 +39,11 @@ func TestMemoryStore_deleteExpired(t *testing.T) {
 		expired := faker.UUID()
 		active := faker.UUID()
 		now := time.Now()
-		store := newMemoryStore(time.Hour)
-		t.Cleanup(store.stopCleanup)
+		store := newMemoryStore()
 		require.NoError(t, store.Commit(expired, []byte(faker.Word()), now.Add(-time.Minute)))
 		require.NoError(t, store.Commit(active, []byte(faker.Word()), now.Add(time.Hour)))
 
-		store.deleteExpired(now)
+		require.NoError(t, store.ClearExpired(t.Context()))
 
 		store.mu.Lock()
 		defer store.mu.Unlock()

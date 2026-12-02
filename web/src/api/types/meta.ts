@@ -1,7 +1,7 @@
-import type { CameraSource, ThemeSettings } from '@/api/types/config';
+import type { CameraDriver, ThemeSettings } from '@/api/types/config';
 
 export type CameraMeta = {
-  source: CameraSource;
+  driver: CameraDriver;
   hasOverlay: boolean;
 };
 

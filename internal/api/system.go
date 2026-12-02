@@ -48,7 +48,7 @@ func (a *API) meta() MetaResponse {
 		Version:  a.health.Version(),
 		Language: a.options.Language,
 		Camera: CameraMeta{
-			Source:     string(a.options.Camera.Source),
+			Driver:     string(a.options.Camera.Driver),
 			HasOverlay: a.options.Camera.OverlayPath != "",
 		},
 		Capture: CaptureMeta{
@@ -66,7 +66,7 @@ func (a *API) meta() MetaResponse {
 }
 
 type CameraMeta struct {
-	Source     string `json:"source"`
+	Driver     string `json:"driver"`
 	HasOverlay bool   `json:"hasOverlay"`
 }
 

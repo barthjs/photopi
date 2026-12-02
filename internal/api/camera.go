@@ -53,8 +53,8 @@ func (a *API) cameraOverlayGetHandler(w http.ResponseWriter, r *http.Request) {
 //	@Failure		500	{object}	ErrorResponse
 //	@Router			/camera/preview [get]
 func (a *API) cameraPreviewGetHandler(w http.ResponseWriter, r *http.Request) {
-	if a.options.Camera.Source == camera.SourceWebcam {
-		a.errorResponse(w, r, http.StatusBadRequest, codeBadRequest, fmt.Sprintf("camera source %q does not provide a server-side preview stream", a.options.Camera.Source))
+	if a.options.Camera.Driver == camera.DriverWebcam {
+		a.errorResponse(w, r, http.StatusBadRequest, codeBadRequest, fmt.Sprintf("camera driver %q does not provide a server-side preview stream", a.options.Camera.Driver))
 		return
 	}
 

@@ -17,20 +17,19 @@ import (
 const (
 	// s3ConnectTimeout bounds the connection check when the storage is created.
 	s3ConnectTimeout = 15 * time.Second
-	// objectCacheControl marks objects as immutable.
-	objectCacheControl = "public, max-age=31536000, immutable"
 )
 
 // s3Storage stores objects in an S3-compatible bucket.
 type s3Storage struct {
-	client *minio.Client
-	bucket string
+	client       *minio.Client
+	bucket       string
+	cacheControl func(objectPath string) string
 }
 
 // newS3Storage creates an s3Storage for the S3 endpoint of options.
-func newS3Storage(options Options) (*s3Storage, error) {
+func newS3Storage(options Options, s settings) (*s3Storage, error) {
 	// The storage keeps its connections for the lifetime of the process
-	storage, _, err := newS3Client(options)
+	storage, _, err := newS3Client(options, s)
 	if err != nil {
 		return nil, err
 	}
@@ -48,8 +47,8 @@ func newS3Storage(options Options) (*s3Storage, error) {
 
 // testS3Storage checks that the bucket of options exists, within ctx and s3ConnectTimeout,
 // and closes the connections of the client afterward.
-func testS3Storage(ctx context.Context, options Options) error {
-	storage, closeIdle, err := newS3Client(options)
+func testS3Storage(ctx context.Context, options Options, s settings) error {
+	storage, closeIdle, err := newS3Client(options, s)
 	if err != nil {
 		return err
 	}
@@ -63,7 +62,7 @@ func testS3Storage(ctx context.Context, options Options) error {
 
 // newS3Client creates an s3Storage without checking the connection and a function that closes the idle connections
 // of a transport it created itself.
-func newS3Client(options Options) (*s3Storage, func(), error) {
+func newS3Client(options Options, s settings) (*s3Storage, func(), error) {
 	endpoint, err := url.Parse(options.S3Endpoint)
 	if err != nil {
 		return nil, nil, fmt.Errorf("media: invalid s3 endpoint: %w", err)
@@ -73,7 +72,7 @@ func newS3Client(options Options) (*s3Storage, func(), error) {
 	}
 	secure := endpoint.Scheme == "https"
 
-	transport := options.S3Transport
+	transport := s.s3Transport
 	closeIdle := func() {}
 	if transport == nil {
 		own, err := minio.DefaultTransport(secure)
@@ -101,8 +100,9 @@ func newS3Client(options Options) (*s3Storage, func(), error) {
 	}
 
 	storage := &s3Storage{
-		client: client,
-		bucket: options.S3Bucket,
+		client:       client,
+		bucket:       options.S3Bucket,
+		cacheControl: s.cacheControl,
 	}
 	return storage, closeIdle, nil
 }
@@ -138,29 +138,15 @@ func (s *s3Storage) Exists(ctx context.Context, objectPath string) (bool, error)
 
 // Get implements Storage.
 func (s *s3Storage) Get(ctx context.Context, objectPath string) (io.ReadCloser, error) {
-	if err := validatePath(objectPath); err != nil {
-		return nil, err
-	}
-
-	object, err := s.client.GetObject(ctx, s.bucket, objectPath, minio.GetObjectOptions{})
+	obj, err := s.openObject(ctx, objectPath)
 	if err != nil {
 		return nil, err
 	}
-
-	// GetObject is lazy, so Stat() forces the request now to surface a missing object before any read
-	if _, err := object.Stat(); err != nil {
-		_ = object.Close()
-		if isS3NotFound(err) {
-			return nil, ErrNotFound
-		}
-		return nil, err
-	}
-
-	return object, nil
+	return obj.content, nil
 }
 
-// Put streams r to the given path with content type and immutable cache metadata.
-// A size of -1 lets the client upload with an unknown length via multipart.
+// Put implements Storage. It stores the content type and the Cache-Control header of WithCacheControl with the object,
+// and a size of -1 lets the client upload with an unknown length via multipart.
 func (s *s3Storage) Put(ctx context.Context, objectPath string, r io.Reader, size int64) error {
 	if err := validatePath(objectPath); err != nil {
 		return err
@@ -173,7 +159,7 @@ func (s *s3Storage) Put(ctx context.Context, objectPath string, r io.Reader, siz
 
 	_, err := s.client.PutObject(ctx, s.bucket, objectPath, r, size, minio.PutObjectOptions{
 		ContentType:  contentType,
-		CacheControl: objectCacheControl,
+		CacheControl: cacheControlOf(s.cacheControl, objectPath),
 	})
 
 	return err
@@ -202,6 +188,23 @@ func (s *s3Storage) Size(ctx context.Context, objectPath string) (int64, error) 
 	}
 
 	return info.Size, nil
+}
+
+// List implements Storage.
+func (s *s3Storage) List(ctx context.Context, prefix string) ([]string, error) {
+	var paths []string
+
+	for object := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{
+		Prefix:    prefix,
+		Recursive: true,
+	}) {
+		if object.Err != nil {
+			return nil, object.Err
+		}
+		paths = append(paths, object.Key)
+	}
+
+	return paths, nil
 }
 
 // Copy implements Storage.
@@ -234,7 +237,7 @@ func (s *s3Storage) Copy(ctx context.Context, src, dest string) error {
 	return nil
 }
 
-// SignedURL implements Storage with a presigned GET URL. S3 accepts lifetimes of up to seven days.
+// SignedURL implements Storage. It returns a presigned GET URL, and S3 accepts lifetimes of up to seven days.
 func (s *s3Storage) SignedURL(ctx context.Context, objectPath string, ttl time.Duration) (string, error) {
 	if err := validatePath(objectPath); err != nil {
 		return "", err
@@ -250,21 +253,32 @@ func (s *s3Storage) SignedURL(ctx context.Context, objectPath string, ttl time.D
 	return signed.String(), nil
 }
 
-// List implements Storage.
-func (s *s3Storage) List(ctx context.Context, prefix string) ([]string, error) {
-	var paths []string
-
-	for object := range s.client.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{
-		Prefix:    prefix,
-		Recursive: true,
-	}) {
-		if object.Err != nil {
-			return nil, object.Err
-		}
-		paths = append(paths, object.Key)
+// openObject implements objectSource. The content reads ranges with requests of their own after a seek.
+func (s *s3Storage) openObject(ctx context.Context, objectPath string) (*object, error) {
+	if err := validatePath(objectPath); err != nil {
+		return nil, err
 	}
 
-	return paths, nil
+	content, err := s.client.GetObject(ctx, s.bucket, objectPath, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, err
+	}
+
+	// GetObject is lazy, so Stat() forces the request now to surface a missing object before any read
+	info, err := content.Stat()
+	if err != nil {
+		_ = content.Close()
+		if isS3NotFound(err) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	return &object{
+		content: content,
+		modTime: info.LastModified,
+		etag:    info.ETag,
+	}, nil
 }
 
 // isS3NotFound reports whether the error is an S3 "object does not exist" response.

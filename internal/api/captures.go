@@ -56,7 +56,7 @@ func (a *API) captureGetHandler(w http.ResponseWriter, r *http.Request) {
 // captureCreateHandler takes one still and stores it as the next image of the currently open run.
 //
 //	@Summary		Create capture
-//	@Description	Captures a still (backend camera sources) or accepts an uploaded still (webcam source) and stores it as the next image of run. Fails with 409 if run is not the currently open run.
+//	@Description	Captures a still (backend camera drivers) or accepts an uploaded still (webcam driver) and stores it as the next image of run. Fails with 409 if run is not the currently open run.
 //	@Tags			camera
 //	@Accept			multipart/form-data
 //	@Produce		json
@@ -72,13 +72,13 @@ func (a *API) captureGetHandler(w http.ResponseWriter, r *http.Request) {
 func (a *API) captureCreateHandler(w http.ResponseWriter, r *http.Request) {
 	run := sessionRun(r)
 
-	var data *[]byte
-	if a.options.Camera.Source == camera.SourceWebcam {
+	var data []byte
+	if a.options.Camera.Driver == camera.DriverWebcam {
 		uploaded, _, ok := a.readImageUpload(w, r, maxCaptureUploadMB, allowedCaptureUploadTypes, captureUploadRules)
 		if !ok {
 			return
 		}
-		data = &uploaded
+		data = uploaded
 	} else {
 		var err error
 		data, err = a.camera.Capture(r.Context())

@@ -10,6 +10,8 @@ import { useApiError } from '@/composables/form/useApiError';
 import { useCountdown } from '@/composables/timer/useCountdown';
 import { useInactivityTimer } from '@/composables/timer/useInactivityTimer';
 
+import { centerCrop } from '@/lib/image/crop';
+
 import { useBoothStore } from '@/stores/booth';
 import { useMetaStore } from '@/stores/meta';
 
@@ -28,8 +30,10 @@ const COUNTDOWN_SECONDS = 10;
 const WEBCAM_LIGHT_SETTLE_MS = 500;
 const CAPTURE_ERROR_COUNTDOWN_SECONDS = 10;
 // The size a webcam is asked for, so the browser picks the largest mode up to 4K
-const WEBCAM_IDEAL_WIDTH = 3840;
-const WEBCAM_IDEAL_HEIGHT = 2160;
+const WEBCAM_IDEAL_SIZE = {
+  width: 3840,
+  height: 2160,
+};
 // How long the photo just taken is shown before the next countdown, so the guests see that it worked.
 // The live view connects again meanwhile.
 const SHOT_DISPLAY_MS = 3_000;
@@ -49,7 +53,7 @@ const countdownRingStyle = computed(() => ({
 
 const booth = useBoothStore();
 const metaStore = useMetaStore();
-const source = computed(() => metaStore.meta?.camera.source ?? 'webcam');
+const driver = computed(() => metaStore.meta?.camera.driver ?? 'webcam');
 const hasOverlay = computed(() => metaStore.meta?.camera.hasOverlay ?? false);
 const upcomingIndex = computed(() => Math.min(booth.capturedCount + 1, booth.imagesPerRun ?? 0));
 
@@ -66,12 +70,12 @@ const shownShot = ref<number | null>(null);
 // so the ring stays hidden while waitForPreviewReady waits for the backend.
 const ringVisible = ref(false);
 const errorMessage = ref('');
-// Only the webcam source needs the browser to open the camera.
-// The backend drives every other source, so they start out ready.
-// eslint-disable-next-line vue/no-ref-object-reactivity-loss -- set once from the source.
-const cameraReady = ref(source.value !== 'webcam');
+// Only the webcam driver needs the browser to open the camera.
+// Every other driver runs on the backend, so it starts out ready.
+// eslint-disable-next-line vue/no-ref-object-reactivity-loss -- set once from the driver.
+const cameraReady = ref(driver.value !== 'webcam');
 
-// A source driven by the backend holds one connection to the camera at a time, so a shot stops the live view.
+// A driver of the backend holds one connection to the camera at a time, so a shot stops the live view.
 // Increasing this makes the image open a new connection for the next shot of the run.
 const previewReloadKey = ref(0);
 // Whether the preview stream delivered its first frame, so a loading overlay covers the gap while the connection opens
@@ -101,8 +105,11 @@ let unmounted = false;
 // The full-screen box the media and its overlay fit into without cropping.
 // It is measured once the ratio of the media is known, since the kiosk window does not resize.
 const previewContainer = useTemplateRef<HTMLElement>('previewContainer');
-// The width to height ratio of the delivered frames, since not every source has a configured resolution
+// The width to height ratio of the delivered frames, since not every driver has a configured resolution
 const mediaAspectRatio = ref<number | null>(null);
+// The width to height ratio of the overlay, which the webcam preview and its photos are cropped to,
+// since the backend stretches the overlay to the photo. null without an overlay or with a backend camera.
+let webcamCropRatio: number | null = null;
 // The largest rectangle of mediaAspectRatio inside previewContainer. It is computed by hand
 // instead of with object-fit, since the overlay has to fill the same rectangle as the media.
 const mediaBoxStyle = ref<{ width: string; height: string }>({
@@ -135,7 +142,7 @@ function updateMediaBox(ratio: number): void {
 function onVideoMetadata(): void {
   const video = videoEl.value;
   if (video && video.videoWidth > 0 && video.videoHeight > 0) {
-    updateMediaBox(video.videoWidth / video.videoHeight);
+    updateMediaBox(webcamCropRatio ?? video.videoWidth / video.videoHeight);
   }
 }
 
@@ -167,18 +174,27 @@ onMounted(async () => {
 
   inactivity.arm(PRE_START_TIMEOUT_MS);
 
-  if (source.value === 'webcam') {
+  if (driver.value === 'webcam') {
     try {
+      webcamCropRatio = hasOverlay.value ? await overlayAspectRatio() : null;
       // Without constraints, browsers often pick a low resolution.
       // An ideal instead of an exact size lets the browser choose the largest mode up to it
-      // without failing on cameras that lack it.
+      // without failing on cameras that lack it. With an overlay, it asks for the largest size of its ratio,
+      // which Chromium crops from the camera image itself and other browsers come close to with a mode of the camera.
+      const ideal =
+        webcamCropRatio === null
+          ? WEBCAM_IDEAL_SIZE
+          : centerCrop(WEBCAM_IDEAL_SIZE, webcamCropRatio);
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           width: {
-            ideal: WEBCAM_IDEAL_WIDTH,
+            ideal: ideal.width,
           },
           height: {
-            ideal: WEBCAM_IDEAL_HEIGHT,
+            ideal: ideal.height,
+          },
+          aspectRatio: {
+            ideal: ideal.width / ideal.height,
           },
         },
       });
@@ -196,6 +212,23 @@ onMounted(async () => {
   }
 });
 
+/**
+ * Returns the width to height ratio of the overlay,
+ * or null if it cannot be loaded, which leaves the webcam uncropped.
+ */
+async function overlayAspectRatio(): Promise<number | null> {
+  const image = new Image();
+  image.src = cameraRepository.overlayUrl();
+  try {
+    await image.decode();
+  } catch {
+    return null;
+  }
+  return image.naturalWidth > 0 && image.naturalHeight > 0
+    ? image.naturalWidth / image.naturalHeight
+    : null;
+}
+
 onBeforeUnmount(() => {
   unmounted = true;
   if (previewRetryTimer !== null) clearTimeout(previewRetryTimer);
@@ -212,7 +245,7 @@ onBeforeUnmount(() => {
  * The webcam stream never stops, so it does not wait for it.
  */
 async function waitForPreviewReady(): Promise<void> {
-  if (source.value === 'webcam' || previewLoaded.value) return Promise.resolve();
+  if (driver.value === 'webcam' || previewLoaded.value) return Promise.resolve();
 
   return new Promise((resolve) => {
     let settled = false;
@@ -235,16 +268,24 @@ async function waitForPreviewReady(): Promise<void> {
 }
 
 /**
- * Returns the current webcam frame as a JPEG. Every other source takes its photo on the backend.
+ * Returns the current webcam frame as a JPEG, cropped like the preview.
+ * Every other driver takes its photo on the backend.
  */
 async function grabFrame(): Promise<Blob> {
   const video = videoEl.value;
   if (!video) throw new Error('camera preview not ready');
 
+  const size = {
+    width: video.videoWidth,
+    height: video.videoHeight,
+  };
+  const crop = centerCrop(size, webcamCropRatio ?? size.width / size.height);
   const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  canvas.getContext('2d')?.drawImage(video, 0, 0);
+  canvas.width = crop.width;
+  canvas.height = crop.height;
+  canvas
+    .getContext('2d')
+    ?.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -267,7 +308,7 @@ async function takeShot(): Promise<void> {
     // The camera starts only once the white screen is actually shown, so it meters with the light on
     await nextPaint();
 
-    if (source.value === 'webcam') {
+    if (driver.value === 'webcam') {
       await new Promise((resolve) => setTimeout(resolve, WEBCAM_LIGHT_SETTLE_MS));
       const blob = await grabFrame();
       lighting.value = false;
@@ -359,7 +400,7 @@ function onStartPressed(): void {
            by its own ratio, so both sit in a box sized by mediaBoxStyle. -->
       <div class="relative" :style="mediaBoxStyle">
         <img
-          v-if="source !== 'webcam'"
+          v-if="driver !== 'webcam'"
           ref="previewImgEl"
           :src="`${cameraRepository.previewUrl()}?reload=${previewReloadKey}`"
           alt=""
@@ -368,18 +409,20 @@ function onStartPressed(): void {
           @error="onPreviewError"
         />
         <div
-          v-if="source !== 'webcam' && !previewLoaded && !lighting"
+          v-if="driver !== 'webcam' && !previewLoaded && !lighting"
           class="bg-media-backdrop absolute inset-0 flex items-center justify-center"
         >
           <UIcon name="i-lucide-loader-circle" class="text-primary size-10 animate-spin" />
         </div>
+        <!-- The box has the ratio of the overlay for a cropped webcam, so the video covers it
+             and loses the same centered margins as the photo. Without a crop, the box has the ratio of the video. -->
         <video
-          v-if="source === 'webcam'"
+          v-if="driver === 'webcam'"
           ref="videoEl"
           autoplay
           muted
           playsinline
-          class="absolute inset-0 h-full w-full object-contain"
+          class="absolute inset-0 h-full w-full object-cover"
           @loadedmetadata="onVideoMetadata"
         ></video>
 

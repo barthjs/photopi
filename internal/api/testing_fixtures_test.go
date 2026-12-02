@@ -46,7 +46,7 @@ func newConfigRequest(f *gofakeit.Faker, cfg config.Config) api.ConfigSaveReques
 			Format:  string(cfg.Log.Format),
 		},
 		Camera: api.CameraSettings{
-			Source:        string(cfg.Camera.Source),
+			Driver:        string(cfg.Camera.Driver),
 			ExposureTime:  string(cfg.Camera.ExposureTime),
 			ExposureMode:  string(cfg.Camera.ExposureMode),
 			WhiteBalance:  string(cfg.Camera.WhiteBalance),
@@ -184,9 +184,9 @@ func newUpload(f *gofakeit.Faker, extension string, data []byte) apitest.Multipa
 	}
 }
 
-// withDeviceCamera selects a camera source that captures on the device, which the fake camera serves.
+// withDeviceCamera selects a camera driver that captures on the device, which the fake camera serves.
 func withDeviceCamera() option {
-	return withConfig(func(cfg *config.Config) { cfg.Camera.Source = camera.SourceRPiCam })
+	return withConfig(func(cfg *config.Config) { cfg.Camera.Driver = camera.DriverRPiCam })
 }
 
 // withEmailSharing lets guests email their captures.

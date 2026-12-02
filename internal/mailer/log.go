@@ -18,8 +18,8 @@ func newLogTransport(logger zerolog.Logger) *logTransport {
 	}
 }
 
-// Send logs the rendered message. Recipient, sender and subject are logged at info level,
-// while the full plain-text body is logged at debug level.
+// Send implements Transport. It logs the message without delivering it,
+// the headers at info level and the plain-text body at debug level.
 func (t *logTransport) Send(_ context.Context, msg Message) error {
 	event := t.logger.Info().Str("driver", string(DriverLog)).Str("from", msg.From.Address).Str("to", msg.To)
 

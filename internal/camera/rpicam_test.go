@@ -18,7 +18,7 @@ import (
 
 // rpiOptions are the camera options of the Raspberry Pi camera tests.
 var rpiOptions = camera.Options{
-	Source:        camera.SourceRPiCam,
+	Driver:        camera.DriverRPiCam,
 	CaptureWidth:  4056,
 	CaptureHeight: 3040,
 	PreviewWidth:  1280,
@@ -26,8 +26,8 @@ var rpiOptions = camera.Options{
 	PreviewFPS:    25,
 }
 
-// TestNewRPiCam is not parallel, since the fake tools replace PATH.
-func TestNewRPiCam(t *testing.T) {
+// TestNewRPiCamCamera is not parallel, since the fake tools replace PATH.
+func TestNewRPiCamCamera(t *testing.T) {
 	t.Run("rejects a missing still tool", func(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.preview(t, "rpicam-vid", 1)
@@ -39,13 +39,13 @@ func TestNewRPiCam(t *testing.T) {
 	})
 }
 
-// TestRPiCam_StreamPreview is not parallel, since the fake tools replace PATH.
-func TestRPiCam_StreamPreview(t *testing.T) {
+// TestRPiCamCamera_StreamPreview is not parallel, since the fake tools replace PATH.
+func TestRPiCamCamera_StreamPreview(t *testing.T) {
 	t.Run("streams the frames of the tool", func(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.preview(t, "rpicam-vid", 2)
 		tools.still(t, "rpicam-still")
-		cam, _ := newRPiCam(t)
+		cam, _ := newRPiCamCamera(t)
 		out := &syncBuffer{}
 
 		err := cam.StreamPreview(t.Context(), out, "frame")
@@ -60,7 +60,7 @@ func TestRPiCam_StreamPreview(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.preview(t, "rpicam-vid", 0)
 		tools.still(t, "rpicam-still")
-		cam, _ := newRPiCam(t)
+		cam, _ := newRPiCamCamera(t)
 		ctx, cancel := context.WithCancel(t.Context())
 		out := &syncBuffer{}
 		streamErr := make(chan error, 1)
@@ -83,7 +83,7 @@ func TestRPiCam_StreamPreview(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.preview(t, "rpicam-vid", 0)
 		tools.still(t, "rpicam-still")
-		cam, logs := newRPiCam(t)
+		cam, logs := newRPiCamCamera(t)
 		started := time.Now()
 
 		err := cam.StreamPreview(t.Context(), failingClient{}, "frame")
@@ -101,7 +101,7 @@ func TestRPiCam_StreamPreview(t *testing.T) {
 		tools.preview(t, "rpicam-vid", 1)
 		tools.flag(t, "rpicam-vid.fail")
 		tools.still(t, "rpicam-still")
-		cam, logs := newRPiCam(t)
+		cam, logs := newRPiCamCamera(t)
 
 		err := cam.StreamPreview(t.Context(), io.Discard, "frame")
 
@@ -112,18 +112,18 @@ func TestRPiCam_StreamPreview(t *testing.T) {
 	})
 }
 
-// TestRPiCam_Capture is not parallel, since the fake tools replace PATH.
-func TestRPiCam_Capture(t *testing.T) {
+// TestRPiCamCamera_Capture is not parallel, since the fake tools replace PATH.
+func TestRPiCamCamera_Capture(t *testing.T) {
 	t.Run("returns the still", func(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.preview(t, "rpicam-vid", 1)
 		tools.still(t, "rpicam-still")
-		cam, logs := newRPiCam(t)
+		cam, logs := newRPiCamCamera(t)
 
 		data, err := cam.Capture(t.Context())
 
 		require.NoError(t, err)
-		assert.Equal(t, still, string(*data))
+		assert.Equal(t, still, string(data))
 		assert.Equal(t, "--nopreview --immediate --encoding jpg --thumb none --width 4056 --height 3040 -o -", tools.args(t, "rpicam-still"))
 		assert.Equal(t, "*:WARN", tools.env(t, "rpicam-still"), "libcamera only logs warnings")
 		assert.Contains(t, logs.String(), `"level":"info"`)
@@ -236,7 +236,7 @@ func TestRPiCam_Capture(t *testing.T) {
 		tools.preview(t, "rpicam-vid", 1)
 		tools.still(t, "rpicam-still")
 		t.Setenv("LIBCAMERA_LOG_LEVELS", "*:DEBUG")
-		cam, _ := newRPiCam(t)
+		cam, _ := newRPiCamCamera(t)
 
 		_, err := cam.Capture(t.Context())
 
@@ -249,7 +249,7 @@ func TestRPiCam_Capture(t *testing.T) {
 		tools.preview(t, "rpicam-vid", 1)
 		tools.still(t, "rpicam-still")
 		tools.flag(t, "rpicam-still.warn")
-		cam, logs := newRPiCam(t)
+		cam, logs := newRPiCamCamera(t)
 
 		_, err := cam.Capture(t.Context())
 
@@ -263,7 +263,7 @@ func TestRPiCam_Capture(t *testing.T) {
 		tools.preview(t, "rpicam-vid", 1)
 		tools.still(t, "rpicam-still")
 		tools.flag(t, "rpicam-still.info")
-		cam, logs := newRPiCam(t)
+		cam, logs := newRPiCamCamera(t)
 
 		_, err := cam.Capture(t.Context())
 
@@ -276,7 +276,7 @@ func TestRPiCam_Capture(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.preview(t, "rpicam-vid", 0)
 		tools.still(t, "rpicam-still")
-		cam, logs := newRPiCam(t)
+		cam, logs := newRPiCamCamera(t)
 		out := &syncBuffer{}
 		streamErr := make(chan error, 1)
 		go func() {
@@ -287,7 +287,7 @@ func TestRPiCam_Capture(t *testing.T) {
 		data, err := cam.Capture(t.Context())
 
 		require.NoError(t, err)
-		assert.Equal(t, still, string(*data))
+		assert.Equal(t, still, string(data))
 		select {
 		case err := <-streamErr:
 			assert.ErrorIs(t, err, camera.ErrPreviewStopped, "the preview reports that the capture took over the device")
@@ -301,7 +301,7 @@ func TestRPiCam_Capture(t *testing.T) {
 		tools := newFakeTools(t)
 		tools.preview(t, "rpicam-vid", 1)
 		tools.hangingStill(t, "rpicam-still")
-		cam, _ := newRPiCam(t)
+		cam, _ := newRPiCamCamera(t)
 		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 		defer cancel()
 		started := time.Now()
@@ -318,7 +318,7 @@ func TestRPiCam_Capture(t *testing.T) {
 		tools.preview(t, "rpicam-vid", 1)
 		tools.still(t, "rpicam-still")
 		tools.flag(t, "rpicam-still.fail")
-		cam, _ := newRPiCam(t)
+		cam, _ := newRPiCamCamera(t)
 
 		data, err := cam.Capture(t.Context())
 
@@ -329,8 +329,8 @@ func TestRPiCam_Capture(t *testing.T) {
 	})
 }
 
-// newRPiCam builds a Raspberry Pi camera that logs to the returned buffer.
-func newRPiCam(t *testing.T) (camera.Camera, *syncBuffer) {
+// newRPiCamCamera builds a Raspberry Pi camera that logs to the returned buffer.
+func newRPiCamCamera(t *testing.T) (camera.Camera, *syncBuffer) {
 	t.Helper()
 
 	logger, logs := newLogger()

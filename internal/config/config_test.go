@@ -121,7 +121,7 @@ func TestLoad(t *testing.T) {
 		assert.Equal(t, "PhotoPi", cfg.App.Name)
 		assert.Equal(t, EnvProduction, cfg.App.Env)
 		assert.Equal(t, zerolog.WarnLevel, cfg.Log.Level)
-		assert.Equal(t, camera.SourceWebcam, cfg.Camera.Source)
+		assert.Equal(t, camera.DriverWebcam, cfg.Camera.Driver)
 		assert.Equal(t, 4, cfg.Capture.ImagesPerRun)
 		assert.Equal(t, mailer.DriverLog, cfg.Mail.Driver)
 		assert.False(t, cfg.Print.Enabled)

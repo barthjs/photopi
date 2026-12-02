@@ -22,7 +22,7 @@ const (
 	ptPerInch = 72
 )
 
-// cupsPrinter prints through the CUPS commands lpstat, lpoptions, lp, cupsenable, and cancel.
+// cupsPrinter prints through the CUPS commands lpstat, lpoptions, lp, cupsaccept, cupsenable, and cancel.
 type cupsPrinter struct {
 	runner Runner
 }
@@ -34,7 +34,7 @@ func newCUPSPrinter(runner Runner) *cupsPrinter {
 	}
 }
 
-// ListQueues returns every queue known to lpstat.
+// ListQueues implements Printer. It returns every queue known to lpstat.
 func (p *cupsPrinter) ListQueues(ctx context.Context) ([]Queue, error) {
 	out, err := p.runner.Output(ctx, cupsEnv, "lpstat", "-p")
 	if err == nil {
@@ -81,14 +81,15 @@ func parseQueues(output []byte) []Queue {
 	return queues
 }
 
-// GetQueue reads the state of a queue from lpoptions -p, which lists the attributes of the queue as options.
-// lpoptions answers a queue it does not know with nothing.
+// GetQueue implements Printer. It reads the state of a queue from lpoptions -p,
+// which lists the attributes of the queue as options.
 func (p *cupsPrinter) GetQueue(ctx context.Context, name string) (QueueState, error) {
 	out, err := p.runner.Output(ctx, cupsEnv, "lpoptions", "-p", queueName(name))
 	if err != nil {
 		return QueueState{}, fmt.Errorf("printer: running lpoptions for queue %q: %w", name, err)
 	}
 
+	// lpoptions answers a queue it does not know with nothing
 	options := parseOptions(out)
 	if _, found := options["printer-state"]; !found {
 		return QueueState{}, ErrQueueNotFound
@@ -195,7 +196,7 @@ func splitList(value string) []string {
 	return strings.Split(value, ",")
 }
 
-// ListPaperSizes reads the page sizes of a known queue from lpoptions -l.
+// ListPaperSizes implements Printer. It reads the page sizes of a known queue from lpoptions -l.
 func (p *cupsPrinter) ListPaperSizes(ctx context.Context, name string) ([]PaperSize, error) {
 	queue, err := p.knownQueue(ctx, name)
 	if err != nil {
@@ -291,7 +292,7 @@ func parseDimension(value string, factor float64) float64 {
 	return math.Round(number*factor*10) / 10
 }
 
-// ListJobs returns the IDs of the jobs a queue holds, as lpstat -o lists them.
+// ListJobs implements Printer. It returns the IDs of the jobs a queue holds, as lpstat -o lists them.
 func (p *cupsPrinter) ListJobs(ctx context.Context, name string) ([]string, error) {
 	queue := queueName(name)
 	out, err := p.runner.Output(ctx, cupsEnv, "lpstat", "-o", queue)
@@ -316,7 +317,7 @@ func parseJobs(output []byte, queue string) []string {
 	return jobs
 }
 
-// Submit writes the document to a temporary file and hands it to lp, which the file outlives only during the call.
+// Submit implements Printer. It hands the document to lp in a temporary file, which it removes after the call.
 func (p *cupsPrinter) Submit(ctx context.Context, name string, document []byte, options SubmitOptions) (string, error) {
 	path, err := writeTempFile("printer-*.pdf", document)
 	if err != nil {
@@ -375,7 +376,7 @@ func parseJobID(output []byte) string {
 	return string(match[1])
 }
 
-// Resume runs cupsaccept and then cupsenable with the release of the held jobs on a known queue,
+// Resume implements Printer. It runs cupsaccept and then cupsenable with the release of the held jobs on a known queue,
 // since a queue can reject new jobs, be stopped, and hold its jobs at the same time.
 func (p *cupsPrinter) Resume(ctx context.Context, name string) error {
 	queue, err := p.knownQueue(ctx, name)
@@ -389,7 +390,7 @@ func (p *cupsPrinter) Resume(ctx context.Context, name string) error {
 	return p.runQueueCommand(ctx, queue, "cupsenable", "--release")
 }
 
-// Cancel runs cancel for every job of a known queue.
+// Cancel implements Printer. It runs cancel for every job of a known queue.
 func (p *cupsPrinter) Cancel(ctx context.Context, name string) error {
 	queue, err := p.knownQueue(ctx, name)
 	if err != nil {
@@ -432,12 +433,12 @@ func queueName(name string) string {
 // execRunner runs the programs on the host through os/exec.
 type execRunner struct{}
 
-// Output runs the program and returns its standard output.
+// Output implements Runner.
 func (execRunner) Output(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
 	return command(ctx, env, name, args).Output()
 }
 
-// CombinedOutput runs the program and returns its standard output and error together.
+// CombinedOutput implements Runner.
 func (execRunner) CombinedOutput(ctx context.Context, env []string, name string, args ...string) ([]byte, error) {
 	return command(ctx, env, name, args).CombinedOutput()
 }

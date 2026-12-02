@@ -24,7 +24,7 @@ func newLogPrinter(logger zerolog.Logger) *logPrinter {
 	}
 }
 
-// ListQueues returns the single idle queue.
+// ListQueues implements Printer. It returns the single idle queue.
 func (p *logPrinter) ListQueues(context.Context) ([]Queue, error) {
 	return []Queue{
 		{
@@ -34,7 +34,7 @@ func (p *logPrinter) ListQueues(context.Context) ([]Queue, error) {
 	}, nil
 }
 
-// GetQueue returns the idle state of the single queue.
+// GetQueue implements Printer. It returns the idle state of the single queue.
 func (p *logPrinter) GetQueue(_ context.Context, name string) (QueueState, error) {
 	if err := checkLogQueue(name); err != nil {
 		return QueueState{}, err
@@ -45,7 +45,7 @@ func (p *logPrinter) GetQueue(_ context.Context, name string) (QueueState, error
 	}, nil
 }
 
-// ListPaperSizes returns the sizes of a photo printer, with 4 × 6 inches as the default.
+// ListPaperSizes implements Printer. It returns the sizes of a photo printer, with 4 × 6 inches as the default.
 func (p *logPrinter) ListPaperSizes(_ context.Context, name string) ([]PaperSize, error) {
 	if err := checkLogQueue(name); err != nil {
 		return nil, err
@@ -65,12 +65,12 @@ func (p *logPrinter) ListPaperSizes(_ context.Context, name string) ([]PaperSize
 	}, nil
 }
 
-// ListJobs returns no job, since every job leaves the queue at once.
+// ListJobs implements Printer. It returns no job, since every job leaves the queue at once.
 func (p *logPrinter) ListJobs(context.Context, string) ([]string, error) {
 	return nil, nil
 }
 
-// Submit logs the job and returns a new job ID.
+// Submit implements Printer. It logs the job and returns a new job ID.
 func (p *logPrinter) Submit(_ context.Context, name string, document []byte, options SubmitOptions) (string, error) {
 	if err := checkLogQueue(name); err != nil {
 		return "", err
@@ -87,12 +87,12 @@ func (p *logPrinter) Submit(_ context.Context, name string, document []byte, opt
 	return jobID, nil
 }
 
-// Resume does nothing, since the queue never stops.
+// Resume implements Printer. It does nothing, since the queue never stops.
 func (p *logPrinter) Resume(_ context.Context, name string) error {
 	return checkLogQueue(name)
 }
 
-// Cancel does nothing, since the queue holds no job.
+// Cancel implements Printer. It does nothing, since the queue holds no job.
 func (p *logPrinter) Cancel(_ context.Context, name string) error {
 	return checkLogQueue(name)
 }

@@ -6,11 +6,17 @@ withDefaults(
     color?: 'warning';
     highlight?: boolean;
     placeholder?: string;
+    // Shows only the swatch, such as in a toolbar
+    compact?: boolean;
+    // The accessible name of the swatch, by default that of picking a color
+    label?: string;
   }>(),
   {
     color: undefined,
     highlight: false,
     placeholder: '#0ea5e9',
+    compact: false,
+    label: undefined,
   },
 );
 
@@ -19,7 +25,7 @@ const model = defineModel<string>({
 });
 
 // A swatch that opens the color picker in a popover, next to a hex text input bound to the same model,
-// which fills the width of the field.
+// which fills the width of the field. The compact field shows the input below the picker instead.
 // The saved value is always the visible one, and a color can be typed or pasted as well.
 const { t } = useI18n();
 
@@ -35,19 +41,30 @@ function updateColor(value: string | undefined): void {
       <button
         type="button"
         :style="model ? { backgroundColor: model } : undefined"
-        class="border-default flex size-8 shrink-0 items-center justify-center rounded-md border"
-        :class="highlight ? 'ring-warning ring-2' : ''"
-        :aria-label="t('common.pickColor')"
+        class="border-default flex shrink-0 items-center justify-center rounded-md border"
+        :class="[compact ? 'size-7' : 'size-8', highlight ? 'ring-warning ring-2' : '']"
+        :aria-label="label ?? t('common.pickColor')"
       >
         <UIcon v-if="!model" name="i-lucide-pipette" class="text-muted size-4" />
       </button>
 
       <template #content>
-        <UColorPicker :model-value="model" class="p-3" @update:model-value="updateColor" />
+        <div class="flex flex-col gap-2 p-3">
+          <UColorPicker :model-value="model" @update:model-value="updateColor" />
+          <UInput
+            v-if="compact"
+            v-model="model"
+            :placeholder="placeholder"
+            size="sm"
+            :aria-label="label ?? t('common.pickColor')"
+            class="w-full font-mono"
+          />
+        </div>
       </template>
     </UPopover>
 
     <UInput
+      v-if="!compact"
       v-model="model"
       :color="color"
       :highlight="highlight"

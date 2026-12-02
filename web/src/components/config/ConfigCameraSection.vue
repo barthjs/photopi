@@ -11,7 +11,7 @@ import type {
   CameraDenoise,
   CameraRotation,
   CameraWhiteBalance,
-  CameraSource,
+  CameraDriver,
 } from '@/api/types/config';
 import type { OverlayResponse } from '@/api/types/overlay';
 import ConfigFieldHint from '@/components/config/ConfigFieldHint.vue';
@@ -57,7 +57,7 @@ const {
   },
 );
 
-const sourceItems: { label: string; value: CameraSource }[] = [
+const driverItems: { label: string; value: CameraDriver }[] = [
   {
     label: 'Webcam',
     value: 'webcam',
@@ -273,23 +273,23 @@ function onOverlayFileChange(event: Event): void {
   <UCard variant="subtle">
     <div class="flex flex-col gap-4">
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <UFormField :label="t('fields.camera.source')" name="camera.source">
+        <UFormField :label="t('fields.camera.driver')" name="camera.driver">
           <template #hint>
             <ConfigFieldHint
-              path="camera.source"
-              :help="t('pages.config.camera.sourceHint')"
-              :options="sourceItems"
+              path="camera.driver"
+              :help="t('pages.config.camera.driverHint')"
+              :options="driverItems"
             />
           </template>
           <USelect
-            v-model="state.camera.source"
-            v-bind="fieldProps('camera.source')"
-            :items="sourceItems"
+            v-model="state.camera.driver"
+            v-bind="fieldProps('camera.driver')"
+            :items="driverItems"
             class="w-full"
           />
         </UFormField>
       </div>
-      <template v-if="state.camera.source === 'rpicam'">
+      <template v-if="state.camera.driver === 'rpicam'">
         <div class="grid grid-cols-2 gap-4">
           <UFormField :label="t('fields.camera.captureWidth')" name="camera.captureWidth" required>
             <template #hint>
@@ -396,7 +396,7 @@ function onOverlayFileChange(event: Event): void {
           </UFormField>
         </div>
       </template>
-      <template v-if="state.camera.source === 'rpicam'">
+      <template v-if="state.camera.driver === 'rpicam'">
         <h3 class="text-highlighted heading-card">{{ t('pages.config.camera.imageSettings') }}</h3>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <UFormField :label="t('fields.camera.exposureTime')" name="camera.exposureTime">

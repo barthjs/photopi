@@ -90,7 +90,7 @@ func (c *fakeCamera) streamEndlessly() {
 }
 
 // Capture counts the capture and returns a copy of the image, or the prepared error.
-func (c *fakeCamera) Capture(context.Context) (*[]byte, error) {
+func (c *fakeCamera) Capture(context.Context) ([]byte, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -99,7 +99,7 @@ func (c *fakeCamera) Capture(context.Context) (*[]byte, error) {
 		return nil, c.err
 	}
 	data := slices.Clone(c.image)
-	return &data, nil
+	return data, nil
 }
 
 // fail makes every following capture fail with err.

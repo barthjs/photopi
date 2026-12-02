@@ -28,21 +28,20 @@ const sessionCookieName = config.AppName + "_session"
 // infra holds the infrastructure of the application, taken from Deps or built from the configuration.
 type infra struct {
 	Bundle        *i18n.Bundle
-	Mailer        *mailer.Mailer
+	Health        *health.Checker
+	Storage       media.Storage
 	RateLimiter   ratelimiter.Limiter
 	Session       *scs.SessionManager
-	Storage       media.Storage
+	Mailer        *mailer.Mailer
 	Camera        camera.Camera
 	CameraHealth  *health.Recorder
-	Health        *health.Checker
 	CloudProvider share.Provider
 	Commands      service.CommandRunner
 	Printer       printer.Printer
 	Updater       service.Updater
 }
 
-// newInfra builds the infrastructure of the application from what Deps does not pass in
-// and registers what it opens with the closers of the application.
+// newInfra builds the infrastructure of the application from what Deps does not pass in.
 func (a *App) newInfra(logger zerolog.Logger, cfg config.Config, deps Deps) (infra, error) {
 	in := infra{
 		Storage:       deps.Storage,
@@ -57,29 +56,25 @@ func (a *App) newInfra(logger zerolog.Logger, cfg config.Config, deps Deps) (inf
 		return infra{}, fmt.Errorf("loading i18n catalogs: %w", err)
 	}
 
-	mailOptions := mailerOptions(cfg.Mail)
-	mailOptions.Transport = deps.MailTransport
-	if in.Mailer, err = mailer.New(logger, mailOptions, in.Bundle); err != nil {
-		return infra{}, fmt.Errorf("initializing mailer: %w", err)
+	if in.Storage == nil {
+		if in.Storage, err = NewStorage(logger, cfg); err != nil {
+			return infra{}, err
+		}
 	}
 
 	if in.RateLimiter, err = ratelimiter.New(); err != nil {
 		return infra{}, fmt.Errorf("initializing rate limiter: %w", err)
 	}
 
-	if in.Session, err = session.New(sessionCookieName, cfg.Server.SSLEnabled); err != nil {
+	if in.Session, err = session.New(session.Options{
+		CookieName:   sessionCookieName,
+		SecureCookie: cfg.Server.SSLEnabled,
+	}); err != nil {
 		return infra{}, fmt.Errorf("initializing session manager: %w", err)
 	}
-	sessions := in.Session
-	a.closers = append(a.closers, closerFunc(func() error {
-		session.StopCleanup(sessions)
-		return nil
-	}))
 
-	if in.Storage == nil {
-		if in.Storage, err = NewStorage(logger, cfg); err != nil {
-			return infra{}, err
-		}
+	if in.Mailer, err = mailer.New(logger, mailerOptions(cfg.Mail), in.Bundle, mailer.WithTransport(deps.MailTransport)); err != nil {
+		return infra{}, fmt.Errorf("initializing mailer: %w", err)
 	}
 
 	if in.Camera == nil {
@@ -110,9 +105,7 @@ func (a *App) newInfra(logger zerolog.Logger, cfg config.Config, deps Deps) (inf
 		in.Commands = service.NewExecRunner(logger)
 	}
 
-	printerOptions := printerOptions(cfg.Print)
-	printerOptions.Runner = deps.PrintRunner
-	if in.Printer, err = printer.New(logger, printerOptions); err != nil {
+	if in.Printer, err = printer.New(logger, printerOptions(cfg.Print), printer.WithRunner(deps.PrintRunner)); err != nil {
 		return infra{}, fmt.Errorf("initializing printer: %w", err)
 	}
 

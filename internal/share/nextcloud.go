@@ -14,12 +14,14 @@ import (
 )
 
 const (
-	// nextcloudDialTimeout bounds connecting to the Nextcloud instance, so a booth without internet notices it
+	// nextcloudDialTimeout bounds connecting to the Nextcloud instance, so a device without internet notices it
 	// within seconds instead of waiting for the operating system to give up.
 	nextcloudDialTimeout = 5 * time.Second
 	// nextcloudRequestTimeout bounds one WebDAV or OCS request. An upload consists of many requests,
 	// so its overall duration grows with the number of files instead of sharing one fixed budget.
 	nextcloudRequestTimeout = 60 * time.Second
+	// nextcloudTestTimeout bounds the whole connection test.
+	nextcloudTestTimeout = 10 * time.Second
 )
 
 // nextcloudProvider uploads files to a Nextcloud instance over WebDAV
@@ -32,7 +34,7 @@ type nextcloudProvider struct {
 	client   *http.Client
 }
 
-// newNextcloudProvider creates a new nextcloudProvider instance.
+// newNextcloudProvider creates a nextcloudProvider for the Nextcloud settings of options.
 func newNextcloudProvider(options Options) *nextcloudProvider {
 	return &nextcloudProvider{
 		baseURL:  options.NextcloudURL,
@@ -61,10 +63,9 @@ func newNextcloudClient() *http.Client {
 	}
 }
 
-// TestConnection verifies that the configured Nextcloud instance is reachable
-// and the credentials are accepted, using a WebDAV PROPFIND on the user's root folder.
+// TestConnection implements Provider. It sends a WebDAV PROPFIND on the root folder of the user.
 func (p *nextcloudProvider) TestConnection(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, nextcloudTestTimeout)
 	defer cancel()
 
 	webdavBase := fmt.Sprintf("%s/remote.php/dav/files/%s", p.baseURL, p.username)
@@ -92,8 +93,8 @@ func (p *nextcloudProvider) TestConnection(ctx context.Context) error {
 	}
 }
 
-// Upload creates a remoteFolder (nested under the configured root folder) via WebDAV,
-// PUTs every file into it, and creates a public read-only share link for the folder.
+// Upload implements Provider. It creates remoteFolder below the configured root folder over WebDAV,
+// puts every file into it, and shares the folder through a public read-only link.
 func (p *nextcloudProvider) Upload(ctx context.Context, remoteFolder string, files []File) (string, error) {
 	remotePath := strings.Trim(p.folder, "/")
 	if remotePath == "" {

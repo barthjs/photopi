@@ -3,6 +3,7 @@ package mailer
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
 
@@ -251,8 +252,11 @@ func TestSMTPTransport_Send(t *testing.T) {
 
 		err := transport.Send(t.Context(), testMessage())
 
-		require.Error(t, err)
-		assert.ErrorContains(t, err, "sending email")
+		serverErr, ok := errors.AsType[*ServerError](err)
+		require.True(t, ok)
+		assert.Equal(t, 550, serverErr.Code)
+		assert.False(t, serverErr.Temporary)
+		assert.Contains(t, serverErr.Reply, "no such user")
 	})
 
 	t.Run("reports an unreachable server", func(t *testing.T) {

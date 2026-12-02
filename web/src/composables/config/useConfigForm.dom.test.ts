@@ -339,9 +339,9 @@ describe('provideConfigForm', () => {
       },
     );
 
-    it('requires the resolutions only for the rpicam source', () => {
+    it('requires the resolutions only for the rpicam driver', () => {
       const form = mountForm();
-      form.state.camera.source = 'rpicam';
+      form.state.camera.driver = 'rpicam';
 
       const fields = failedFields(form);
 

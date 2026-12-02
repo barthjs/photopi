@@ -23,10 +23,9 @@ const (
 	// storeTimeout bounds compositing and storing one capture in the background.
 	storeTimeout = time.Minute
 
-	// defaultScreenWidth and defaultScreenHeight bound the screen version until a kiosk reports its screen,
-	// the size of the Raspberry Pi touch display.
-	defaultScreenWidth  = 800
-	defaultScreenHeight = 480
+	// prepareTimeout bounds scaling the overlay to the screen of a run in the background.
+	prepareTimeout = time.Minute
+
 	// maxScreenEdge bounds the longest edge of the screen version, so a large display costs the booth no more than full HD.
 	maxScreenEdge = 1920
 	// thumbnailEdge bounds the longest edge of the thumbnail of a run, enough for the tiles of the gallery.
@@ -83,7 +82,7 @@ type CaptureOptions struct {
 	// OverlayPath is the storage path of the PNG drawn over every capture, empty for none.
 	OverlayPath string
 	// CaptureWidth and CaptureHeight are the fixed size of the captures or zero,
-	// and PrepareOverlay scales the overlay to a fixed size.
+	// which lets the overlay be scaled to them before the first capture.
 	CaptureWidth  int
 	CaptureHeight int
 }
@@ -109,12 +108,15 @@ type CaptureService struct {
 	stored chan struct{}
 	// storeErr is the failure of the last background store, set before stored is closed.
 	storeErr error
-	// storing tracks the background stores, so Wait can let them finish before the process ends.
-	storing sync.WaitGroup
+	// background tracks the stores and the overlay preparations, so Wait can let them finish before the process ends.
+	background sync.WaitGroup
 
-	// overlayMu guards overlay, which the background stores and PrepareOverlay use.
+	// overlayMu guards overlay and captureBounds, which the background stores and the overlay preparations use.
 	overlayMu sync.Mutex
 	overlay   *overlayCache
+	// captureBounds is the size of the captures, the fixed capture size or that of the last capture,
+	// empty until one is known.
+	captureBounds image.Rectangle
 
 	// previewMu guards the screen versions of the captures of the current run,
 	// which the kiosk shows right after a shot and on the review screen.
@@ -135,15 +137,19 @@ func NewCaptureService(
 	captures *store.CaptureStore,
 	overlays *store.OverlayStore,
 ) *CaptureService {
-	return &CaptureService{
-		logger:      logger,
-		options:     options,
-		runs:        runs,
-		captures:    captures,
-		overlays:    overlays,
-		eventSlug:   slugify(options.EventName),
-		previewSize: image.Pt(defaultScreenWidth, defaultScreenHeight),
+	s := &CaptureService{
+		logger:    logger,
+		options:   options,
+		runs:      runs,
+		captures:  captures,
+		overlays:  overlays,
+		eventSlug: slugify(options.EventName),
 	}
+	if options.CaptureWidth > 0 && options.CaptureHeight > 0 {
+		s.captureBounds = image.Rect(0, 0, options.CaptureWidth, options.CaptureHeight)
+	}
+
+	return s
 }
 
 // ListRunFiles returns the storage paths of every capture stored for a run, ordered by image index.
@@ -254,7 +260,7 @@ type Capture struct {
 
 // Create checks and numbers data as the next capture of the open run and stores it in the background,
 // so the guests may move again early, and a failed store fails the next Create with ErrCaptureNotStored.
-func (s *CaptureService) Create(ctx context.Context, run int, data *[]byte) (Capture, error) {
+func (s *CaptureService) Create(ctx context.Context, run int, data []byte) (Capture, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -271,7 +277,7 @@ func (s *CaptureService) Create(ctx context.Context, run int, data *[]byte) (Cap
 		return Capture{}, ErrCaptureNotStored
 	}
 
-	if !looksLikeCompleteJPEG(*data) {
+	if !looksLikeCompleteJPEG(data) {
 		return Capture{}, ErrCaptureCorrupt
 	}
 
@@ -286,7 +292,7 @@ func (s *CaptureService) Create(ctx context.Context, run int, data *[]byte) (Cap
 	s.stored = stored
 	// The store outlives the request, which ends with the response
 	storeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storeTimeout)
-	s.storing.Go(func() {
+	s.background.Go(func() {
 		defer cancel()
 		defer close(stored)
 
@@ -326,11 +332,11 @@ func (s *CaptureService) expectPreview(run, imageIndex int) chan struct{} {
 
 // store renders the screen version of one capture first, so the kiosk can show it early, then composites the overlay
 // and writes the capture. previewReady is closed once the screen version exists or failed.
-func (s *CaptureService) store(ctx context.Context, run, imageIndex int, data *[]byte, previewReady chan struct{}) error {
+func (s *CaptureService) store(ctx context.Context, run, imageIndex int, data []byte, previewReady chan struct{}) error {
 	started := time.Now()
 
 	base, err := media.DecodeImage(
-		bytes.NewReader(*data),
+		bytes.NewReader(data),
 		media.WithFormats(media.ImageFormatJPEG),
 		media.WithMaxPixels(MaxCapturePixels),
 	)
@@ -338,6 +344,7 @@ func (s *CaptureService) store(ctx context.Context, run, imageIndex int, data *[
 		close(previewReady)
 		return fmt.Errorf("service: decoding run %d image %d: %w", run, imageIndex, err)
 	}
+	s.rememberCaptureBounds(base.Bounds())
 
 	previewImage, preview, err := s.renderPreview(ctx, base, true)
 	if err != nil {
@@ -362,7 +369,7 @@ func (s *CaptureService) store(ctx context.Context, run, imageIndex int, data *[
 	// without one the stored capture already is the unmodified image.
 	var original []byte
 	if s.options.SaveOriginals && overlaid {
-		original = *data
+		original = data
 	}
 	capture := domain.Capture{
 		Event:      s.eventSlug,
@@ -371,7 +378,7 @@ func (s *CaptureService) store(ctx context.Context, run, imageIndex int, data *[
 		ImageIndex: imageIndex,
 		TakenAt:    time.Now(),
 	}
-	if err := s.captures.Create(ctx, capture, *composited, original); err != nil {
+	if err := s.captures.Create(ctx, capture, composited, original); err != nil {
 		return fmt.Errorf("service: storing run %d image %d: %w", run, imageIndex, err)
 	}
 
@@ -392,6 +399,14 @@ func (s *CaptureService) store(ctx context.Context, run, imageIndex int, data *[
 		Msg("capture stored")
 
 	return nil
+}
+
+// rememberCaptureBounds keeps the size of a capture, to which the next run prepares the overlay.
+func (s *CaptureService) rememberCaptureBounds(bounds image.Rectangle) {
+	s.overlayMu.Lock()
+	defer s.overlayMu.Unlock()
+
+	s.captureBounds = bounds
 }
 
 // renderPreview scales base down to the screen version of the current run, with the overlay if withOverlay is set,
@@ -417,11 +432,15 @@ func (s *CaptureService) renderPreview(ctx context.Context, base image.Image, wi
 	return preview, encoded, nil
 }
 
-// currentPreviewSize returns the bounds of the screen versions of the current run.
+// currentPreviewSize returns the bounds of the screen versions of the current run,
+// the largest screen version before a run told the size of its screen.
 func (s *CaptureService) currentPreviewSize() image.Point {
 	s.previewMu.Lock()
 	defer s.previewMu.Unlock()
 
+	if s.previewSize == (image.Point{}) {
+		return image.Pt(maxScreenEdge, maxScreenEdge)
+	}
 	return s.previewSize
 }
 
@@ -454,7 +473,7 @@ func (s *CaptureService) publishPreview(run, imageIndex int, preview []byte) {
 
 // compositeOverlay draws the overlay over the decoded base of capture and returns the JPEG and whether it applied one,
 // logging an overlay it cannot read, so the booth keeps taking photos.
-func (s *CaptureService) compositeOverlay(ctx context.Context, base image.Image, capture *[]byte) (*[]byte, bool, error) {
+func (s *CaptureService) compositeOverlay(ctx context.Context, base image.Image, capture []byte) ([]byte, bool, error) {
 	if s.options.OverlayPath == "" {
 		return capture, false, nil
 	}
@@ -475,7 +494,7 @@ func (s *CaptureService) compositeOverlay(ctx context.Context, base image.Image,
 		return nil, false, fmt.Errorf("encoding composited capture: %w", err)
 	}
 
-	return new(withExif(encoded, exifSegments(*capture))), true, nil
+	return withExif(encoded, exifSegments(capture)), true, nil
 }
 
 // jpegMarkerSOS starts the compressed image data, after which no metadata segment follows.
@@ -606,7 +625,9 @@ func (s *CaptureService) CreateRun(ctx context.Context, input RunCreateInput) (R
 	s.openOwner = owner
 	s.nextIndex = 1
 	s.lastActivity = time.Now()
-	s.resetPreviews(run, screenBounds(input.ScreenWidth, input.ScreenHeight))
+	screen := screenBounds(input.ScreenWidth, input.ScreenHeight)
+	s.resetPreviews(run, screen)
+	s.prepareScreenOverlay(ctx, screen)
 
 	return RunStart{
 		Run:          run,
@@ -625,12 +646,33 @@ func (s *CaptureService) resetPreviews(run int, size image.Point) {
 	s.previewsReady = make(map[int]chan struct{})
 }
 
-// screenBounds returns the bounds of the screen versions for a screen, at most maxScreenEdge on its longest edge
-// and the default screen for a size that is not positive.
-func screenBounds(width, height int) image.Point {
-	if width <= 0 || height <= 0 {
-		return image.Pt(defaultScreenWidth, defaultScreenHeight)
+// prepareScreenOverlay scales the overlay in the background to the screen versions of a run that fit screen,
+// so the first capture of the run does not wait for it. It needs an overlay and a known size of the captures.
+func (s *CaptureService) prepareScreenOverlay(ctx context.Context, screen image.Point) {
+	if s.options.OverlayPath == "" {
+		return
 	}
+
+	s.overlayMu.Lock()
+	captureBounds := s.captureBounds
+	s.overlayMu.Unlock()
+	if captureBounds.Empty() {
+		return
+	}
+
+	// The preparation outlives the request, which ends with the response
+	prepareCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), prepareTimeout)
+	s.background.Go(func() {
+		defer cancel()
+
+		if _, err := s.scaledOverlay(prepareCtx, fitBounds(captureBounds, screen.X, screen.Y)); err != nil {
+			s.logger.Warn().Err(err).Str("overlay", s.options.OverlayPath).Msg("preparing the overlay for the screen failed")
+		}
+	})
+}
+
+// screenBounds returns the bounds of the screen versions for a screen, at most maxScreenEdge on its longest edge.
+func screenBounds(width, height int) image.Point {
 	bounds := fitBounds(image.Rect(0, 0, width, height), maxScreenEdge, maxScreenEdge)
 	return bounds.Size()
 }
@@ -672,20 +714,17 @@ func (s *CaptureService) awaitStoreLocked(ctx context.Context) error {
 	}
 }
 
-// PrepareOverlay scales the overlay to the fixed capture size and the screen version of the default screen,
-// so the first capture does not pay for it.
+// PrepareOverlay scales the overlay to the fixed capture size, so the first capture does not pay for it.
+// The screen versions get theirs when a run starts, since only then the screen is known.
 func (s *CaptureService) PrepareOverlay(ctx context.Context) {
 	if s.options.OverlayPath == "" || s.options.CaptureWidth <= 0 || s.options.CaptureHeight <= 0 {
 		return
 	}
 
 	started := time.Now()
-	captureBounds := image.Rect(0, 0, s.options.CaptureWidth, s.options.CaptureHeight)
-	for _, bounds := range []image.Rectangle{captureBounds, fitBounds(captureBounds, defaultScreenWidth, defaultScreenHeight)} {
-		if _, err := s.scaledOverlay(ctx, bounds); err != nil {
-			s.logger.Warn().Err(err).Str("overlay", s.options.OverlayPath).Msg("preparing the overlay failed")
-			return
-		}
+	if _, err := s.scaledOverlay(ctx, image.Rect(0, 0, s.options.CaptureWidth, s.options.CaptureHeight)); err != nil {
+		s.logger.Warn().Err(err).Str("overlay", s.options.OverlayPath).Msg("preparing the overlay failed")
+		return
 	}
 	s.logger.Info().Int64("prepare_ms", time.Since(started).Milliseconds()).Msg("overlay prepared")
 }
@@ -749,7 +788,8 @@ func (s *CaptureService) scaledOverlay(ctx context.Context, bounds image.Rectang
 	return scaled, nil
 }
 
-// Wait blocks until the captures stored in the background are written, for a clean end of the process.
+// Wait blocks until the captures stored in the background are written and the overlay preparations ended,
+// for a clean end of the process.
 func (s *CaptureService) Wait() {
-	s.storing.Wait()
+	s.background.Wait()
 }

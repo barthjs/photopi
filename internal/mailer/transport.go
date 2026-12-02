@@ -8,14 +8,6 @@ import (
 	"github.com/rs/zerolog"
 )
 
-// Driver selects the transport that delivers the emails.
-type Driver string
-
-const (
-	DriverLog  Driver = "log"
-	DriverSMTP Driver = "smtp"
-)
-
 // Address is the name and email of a sender.
 type Address struct {
 	Name    string
@@ -84,30 +76,10 @@ type Transport interface {
 	Send(ctx context.Context, msg Message) error
 }
 
-// Options holds the settings of a Mailer and its Transport.
-type Options struct {
-	Driver      Driver
-	FromAddress string
-	FromName    string
-	// ReplyTo is the Reply-To address of every email unless SendOptions sets one, none when empty.
-	ReplyTo string
-	// Headers are added to every email below SendOptions.Headers, without those that have a field of their own.
-	Headers map[string]string
-	// MessageIDDomain is the domain of the Message-ID of every email ("<random@domain>"),
-	// usually the sending domain, so the IDs match the sender. Empty lets the transport generate the ID.
-	MessageIDDomain string
-	SMTPHost        string
-	SMTPPort        int
-	SMTPUsername    string
-	SMTPPassword    string
-	// Transport replaces the transport selected by Driver unless it is nil.
-	Transport Transport
-}
-
-// newTransport creates a Transport for the configured Driver.
-func newTransport(logger zerolog.Logger, options Options) (Transport, error) {
-	if options.Transport != nil {
-		return options.Transport, nil
+// newTransport creates the Transport of WithTransport or, without one, the Transport of the configured Driver.
+func newTransport(logger zerolog.Logger, options Options, s settings) (Transport, error) {
+	if s.transport != nil {
+		return s.transport, nil
 	}
 
 	switch options.Driver {

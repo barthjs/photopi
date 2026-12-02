@@ -1,13 +1,13 @@
 ---
 title: Camera
-description: Choose the camera source and adjust the image to the venue.
+description: Choose the camera driver and adjust the image to the venue.
 sidebar:
   order: 1
 ---
 
-PhotoPi takes photos with one of three camera sources, set in the Camera section of the configuration page:
+PhotoPi takes photos with one of three camera drivers, set in the Camera section of the configuration page:
 
-| Source    | Camera                                                                                       |
+| Driver    | Camera                                                                                       |
 | --------- | -------------------------------------------------------------------------------------------- |
 | `webcam`  | The camera of the device whose browser shows the capture screen. This is the default.        |
 | `rpicam`  | The camera module of a Raspberry Pi, through `rpicam-vid` and `rpicam-still`.                |
@@ -18,20 +18,21 @@ and shared links keep working.
 
 ## Installing the camera programs
 
-The `webcam` source needs nothing on the computer of PhotoPi. The browser asks for access to the camera, which it only
+The `webcam` driver needs nothing on the computer of PhotoPi. The browser asks for access to the camera, which it only
 allows on `localhost` or over [HTTPS](./access.md#https). It takes photos in the largest size the camera offers, up to 4K.
+With an [overlay](#overlay), it crops the preview and the photos to the aspect ratio of the overlay.
 
 The Debian package installs `gphoto2` and recommends `rpicam-apps`, so `apt` installs both with it. Other installations
 install them by hand.
 
-The `rpicam` source needs `rpicam-vid` and `rpicam-still` on a Raspberry Pi with its camera module connected.
+The `rpicam` driver needs `rpicam-vid` and `rpicam-still` on a Raspberry Pi with its camera module connected.
 Raspberry Pi OS usually includes them. If they are missing, install them with:
 
 ```sh
 sudo apt install rpicam-apps
 ```
 
-The `gphoto2` source needs `gphoto2` and a camera that gphoto2 supports, connected by USB:
+The `gphoto2` driver needs `gphoto2` and a camera that gphoto2 supports, connected by USB:
 
 ```sh
 sudo apt install gphoto2
@@ -43,7 +44,7 @@ a USB camera as a drive blocks it for `gphoto2`, so the camera has to be ejected
 
 ## Image settings
 
-The image settings of the `rpicam` source apply to the live preview and to the photos, so the preview shows what
+The image settings of the `rpicam` driver apply to the live preview and to the photos, so the preview shows what
 the photo will look like. They depend on the light of the venue and on how the camera is mounted:
 
 | Setting               | Use                                                                                                                               |
@@ -67,6 +68,21 @@ An overlay is a PNG file drawn over every photo, for example a frame with the na
 in the Camera section uploads and manages the files, and the selected overlay is scaled to the size of each photo.
 With an overlay active, PhotoPi can also keep the photos without it, see [Taking photos](./taking-photos.md#originals).
 
+The overlay is stretched to the photo, so an overlay with a different aspect ratio looks distorted.
+It looks sharpest when it has the size of the photos. The aspect ratio of the photos depends on the driver:
+
+| Driver    | Aspect ratio of the photos                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `webcam`  | That of the overlay, since PhotoPi crops the preview and the photos to it.                         |
+| `rpicam`  | That of the capture size.                                                                          |
+| `gphoto2` | That of the image size set on the camera. The live view has to show the same section as the photo. |
+
+Whether the live view of a `gphoto2` camera matches its photos depends on the camera model,
+so a test photo with the overlay shows whether both line up.
+
+The capture screen shows the preview and the overlay as large as the screen allows.
+A screen with a different aspect ratio than the photos leaves black bars at the sides or at the top and bottom.
+
 ## Container
 
 The container image contains `gphoto2`, so a camera connected by USB works once the USB devices of the host
@@ -80,5 +96,5 @@ services:
       - /dev/bus/usb:/dev/bus/usb
 ```
 
-The `rpicam` source does not work in the container, since its programs are not available for Alpine, the base
-of the image. The `webcam` source needs nothing in the container, since it uses the camera of the browser.
+The `rpicam` driver does not work in the container, since its programs are not available for Alpine, the base
+of the image. The `webcam` driver needs nothing in the container, since it uses the camera of the browser.

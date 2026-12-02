@@ -23,7 +23,7 @@ by an environment variable or a flag shows a warning, since saving it in the fil
 | -------------- | ------------------------ | --------------------------------------------------------------------- |
 | Password       | `APP_SECRET`             | Protects the pages that need a login, see [Login](./access.md#login). |
 | Language       | `APP_LANGUAGE`           | Language of the web interface.                                        |
-| Camera source  | `CAMERA_SOURCE`          | The camera that takes the photos, see [Camera](./camera.md).          |
+| Camera driver  | `CAMERA_DRIVER`          | The camera that takes the photos, see [Camera](./camera.md).          |
 | Photos per run | `CAPTURE_IMAGES_PER_RUN` | Number of photos a guest takes in one run.                            |
 | Event name     | `CAPTURE_EVENT_NAME`     | Name of the event in the emails and the layouts.                      |
 | Port           | `SERVER_PORT`            | Port of the web interface, 8080 by default.                           |

@@ -16,66 +16,47 @@ type Limiter interface {
 	TooManyAttempts(ctx context.Context, key string, limit int) (bool, error)
 	// Hit counts a single attempt for a key and (re)sets its window.
 	Hit(ctx context.Context, key string, window time.Duration) error
-	// Reset removes all recorded attempts for a key.
-	Reset(ctx context.Context, key string) error
 
 	// Remaining returns the number of allowed attempts left in the current window.
 	// It returns 0 if the limit has been reached or exceeded.
 	Remaining(ctx context.Context, key string, limit int) (int, error)
-	// AvailableIn returns the seconds until the key's window resets, or 0 when unknown.
-	AvailableIn(ctx context.Context, key string) (retryAfter int64)
+	// AvailableIn returns the seconds until the key's window resets, or 0 when no window is open.
+	AvailableIn(ctx context.Context, key string) (retryAfter int64, err error)
+
+	// Reset removes all recorded attempts for a key.
+	Reset(ctx context.Context, key string) error
 }
 
-// Prunable is implemented by limiters whose expired entries must be removed by a periodic job.
+// Prunable is implemented by the drivers whose expired entries a periodic job has to remove.
 type Prunable interface {
 	// ClearExpired removes all entries that have expired.
 	ClearExpired(ctx context.Context) error
 }
 
-// Option configures a Limiter.
-type Option func(*options)
+// Option configures the Limiter that New creates.
+type Option func(*settings)
 
-// options holds the settings applied by the Option values.
-type options struct {
+// settings holds the values that the Option values set.
+type settings struct {
 	now func() time.Time
 }
 
-// WithClock sets the time source the windows are measured with.
+// WithClock sets the time source the windows are measured with. A nil clock is ignored.
 func WithClock(now func() time.Time) Option {
-	return func(o *options) {
+	return func(s *settings) {
 		if now != nil {
-			o.now = now
+			s.now = now
 		}
 	}
 }
 
 // New creates a Limiter that keeps its counters in process memory.
 func New(opts ...Option) (Limiter, error) {
-	o := options{
+	s := settings{
 		now: time.Now,
 	}
 	for _, opt := range opts {
-		opt(&o)
+		opt(&s)
 	}
-	return newMemoryLimiter(o.now), nil
-}
-
-// RunCleanup clears expired keys at an interval and returns once ctx is canceled.
-// For a limiter without expiring keys, it returns right away.
-func RunCleanup(ctx context.Context, limiter Limiter, interval time.Duration) {
-	prunable, ok := limiter.(Prunable)
-	if !ok {
-		return
-	}
-
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			_ = prunable.ClearExpired(ctx)
-		}
-	}
+	return newMemoryLimiter(s.now), nil
 }

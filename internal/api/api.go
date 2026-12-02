@@ -80,7 +80,7 @@ type Options struct {
 
 // CameraOptions holds the camera settings the API reads.
 type CameraOptions struct {
-	Source camera.Source
+	Driver camera.Driver
 	// OverlayPath is the storage path of the overlay composited onto every capture, empty for none.
 	OverlayPath string
 }

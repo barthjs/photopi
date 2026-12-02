@@ -45,7 +45,7 @@ func (m *memoryLimiter) Allow(_ context.Context, key string, limit int, window t
 	m.entries[key] = entry
 
 	if entry.hits > limit {
-		return false, secondsUntil(now, entry.expiresAt), nil
+		return false, ceilSeconds(entry.expiresAt.Sub(now)), nil
 	}
 
 	return true, 0, nil
@@ -96,17 +96,17 @@ func (m *memoryLimiter) Remaining(_ context.Context, key string, limit int) (int
 }
 
 // AvailableIn implements Limiter.
-func (m *memoryLimiter) AvailableIn(_ context.Context, key string) int64 {
+func (m *memoryLimiter) AvailableIn(_ context.Context, key string) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	now := m.now()
 	entry, ok := m.entries[key]
 	if !ok || !entry.alive(now) {
-		return 0
+		return 0, nil
 	}
 
-	return secondsUntil(now, entry.expiresAt)
+	return ceilSeconds(entry.expiresAt.Sub(now)), nil
 }
 
 // Reset implements Limiter.
@@ -137,11 +137,10 @@ func (e memoryEntry) alive(now time.Time) bool {
 	return now.Before(e.expiresAt)
 }
 
-// secondsUntil returns the whole seconds from now until t, rounded up so a client never retries too early.
-func secondsUntil(now, t time.Time) int64 {
-	remaining := t.Sub(now)
-	if remaining <= 0 {
+// ceilSeconds rounds a duration up to whole seconds, floored at 0, so a client never retries too early.
+func ceilSeconds(d time.Duration) int64 {
+	if d <= 0 {
 		return 0
 	}
-	return int64((remaining + time.Second - 1) / time.Second)
+	return int64((d + time.Second - 1) / time.Second)
 }

@@ -5,21 +5,21 @@ import (
 	"io"
 )
 
-// webcamCamera is the backend counterpart of the browser-webcam source.
+// webcamCamera is the backend counterpart of the browser-webcam driver.
 // The browser renders its own preview and takes its own stills via getUserMedia.
 type webcamCamera struct{}
 
-// newWebcamCamera creates a new webcamCamera instance.
+// newWebcamCamera creates a webcamCamera.
 func newWebcamCamera() *webcamCamera {
 	return &webcamCamera{}
 }
 
-// StreamPreview fails with ErrUnsupported, since the browser shows the webcam preview itself.
+// StreamPreview implements Camera. It fails with ErrUnsupported, since the browser shows the webcam preview itself.
 func (webcamCamera) StreamPreview(_ context.Context, _ io.Writer, _ string) error {
 	return ErrUnsupported
 }
 
-// Capture fails with ErrUnsupported, since the browser takes webcam pictures itself.
-func (webcamCamera) Capture(_ context.Context) (*[]byte, error) {
+// Capture implements Camera. It fails with ErrUnsupported, since the browser takes webcam pictures itself.
+func (webcamCamera) Capture(_ context.Context) ([]byte, error) {
 	return nil, ErrUnsupported
 }

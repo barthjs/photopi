@@ -33,9 +33,8 @@ func TestTemplates(t *testing.T) {
 	bundle, err := i18n.New()
 	require.NoError(t, err)
 	m, err := mailer.New(zerolog.Nop(), mailer.Options{
-		Driver:    mailer.DriverLog,
-		Transport: discardTransport{},
-	}, bundle)
+		Driver: mailer.DriverLog,
+	}, bundle, mailer.WithTransport(discardTransport{}))
 	require.NoError(t, err)
 
 	for _, name := range contentTemplates(t) {

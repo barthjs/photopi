@@ -245,8 +245,7 @@ func newTestMailer(t *testing.T, transport *fakeTransport) *mailer.Mailer {
 	require.NoError(t, err)
 	mail, err := mailer.New(zerolog.Nop(), mailer.Options{
 		FromAddress: apitest.Faker(t).Email(),
-		Transport:   transport,
-	}, bundle)
+	}, bundle, mailer.WithTransport(transport))
 	require.NoError(t, err)
 	return mail
 }

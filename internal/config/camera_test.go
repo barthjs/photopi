@@ -12,7 +12,7 @@ import (
 func TestValidateCamera(t *testing.T) {
 	t.Parallel()
 
-	t.Run("accepts the rpicam source", func(t *testing.T) {
+	t.Run("accepts the rpicam driver", func(t *testing.T) {
 		t.Parallel()
 
 		cfg := testConfig(t)
@@ -21,7 +21,7 @@ func TestValidateCamera(t *testing.T) {
 		err := Validate(&cfg)
 
 		require.NoError(t, err)
-		assert.Equal(t, camera.SourceRPiCam, cfg.Camera.Source)
+		assert.Equal(t, camera.DriverRPiCam, cfg.Camera.Driver)
 	})
 
 	t.Run("rejects invalid input", func(t *testing.T) {
@@ -29,9 +29,9 @@ func TestValidateCamera(t *testing.T) {
 
 		assertRejects(t, []rejection{
 			{
-				name:    "unknown source",
-				change:  func(c *Config) { c.Camera.Source = "film" },
-				wantErr: "camera.source",
+				name:    "unknown driver",
+				change:  func(c *Config) { c.Camera.Driver = "film" },
+				wantErr: "camera.driver",
 			},
 			{
 				name:    "rpicam without capture size",
@@ -126,11 +126,11 @@ func TestValidateCamera(t *testing.T) {
 		})
 	})
 
-	t.Run("ignores the image settings of other sources", func(t *testing.T) {
+	t.Run("ignores the image settings of other drivers", func(t *testing.T) {
 		t.Parallel()
 
 		cfg := testConfig(t)
-		cfg.Camera.Source = camera.SourceGphoto
+		cfg.Camera.Driver = camera.DriverGphoto
 		cfg.Camera.JPEGQuality = 0
 		cfg.Camera.AnalogueGain = 0.5
 
@@ -140,9 +140,9 @@ func TestValidateCamera(t *testing.T) {
 	})
 }
 
-// rpiCam selects the rpicam source with a capture and preview size of the same aspect ratio.
+// rpiCam selects the rpicam driver with a capture and preview size of the same aspect ratio.
 func rpiCam(c *Config) {
-	c.Camera.Source = camera.SourceRPiCam
+	c.Camera.Driver = camera.DriverRPiCam
 	c.Camera.CaptureWidth, c.Camera.CaptureHeight = 4000, 2400
 	c.Camera.PreviewWidth, c.Camera.PreviewHeight = 800, 480
 	c.Camera.PreviewFPS = 15

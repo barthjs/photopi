@@ -20,7 +20,7 @@ func TestWebcamCamera_StreamPreview(t *testing.T) {
 		t.Parallel()
 
 		cam, err := camera.New(zerolog.Nop(), camera.Options{
-			Source: camera.SourceWebcam,
+			Driver: camera.DriverWebcam,
 		})
 		require.NoError(t, err)
 		var out bytes.Buffer
@@ -41,7 +41,7 @@ func TestWebcamCamera_Capture(t *testing.T) {
 		t.Parallel()
 
 		cam, err := camera.New(zerolog.Nop(), camera.Options{
-			Source: camera.SourceWebcam,
+			Driver: camera.DriverWebcam,
 		})
 		require.NoError(t, err)
 

@@ -44,7 +44,7 @@ function emptyConfig(): ConfigSettings {
       compress: true,
     },
     camera: {
-      source: 'webcam',
+      driver: 'webcam',
       captureWidth: 0,
       captureHeight: 0,
       previewWidth: 0,
@@ -239,7 +239,7 @@ function createConfigForm() {
 
   // The rules repeat the required fields and maximum lengths the server checks, with its tags
   const { validate } = useFormValidation<ConfigSettings>((settings): FormRules<ConfigSettings> => {
-    const rpicamRequired = settings.camera.source === 'rpicam' ? 'required_if' : undefined;
+    const rpicamRequired = settings.camera.driver === 'rpicam' ? 'required_if' : undefined;
     const printRequired = settings.print.enabled ? 'required_if' : undefined;
     const nextcloudRequired =
       settings.share.cloud.driver === 'nextcloud' ? 'required_if' : undefined;

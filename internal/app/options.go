@@ -33,7 +33,7 @@ func apiOptions(cfg config.Config) api.Options {
 		},
 		SplashColor: splashColor,
 		Camera: api.CameraOptions{
-			Source:      cfg.Camera.Source,
+			Driver:      cfg.Camera.Driver,
 			OverlayPath: cfg.Camera.OverlayPath,
 		},
 		Capture: api.CaptureOptions{
@@ -58,7 +58,7 @@ func authOptions(cfg config.AppConfig) service.AuthOptions {
 // cameraOptions maps the camera settings onto the options of the camera package.
 func cameraOptions(cfg config.CameraConfig) camera.Options {
 	return camera.Options{
-		Source:               cfg.Source,
+		Driver:               cfg.Driver,
 		CaptureWidth:         cfg.CaptureWidth,
 		CaptureHeight:        cfg.CaptureHeight,
 		PreviewWidth:         cfg.PreviewWidth,
@@ -79,7 +79,7 @@ func cameraOptions(cfg config.CameraConfig) camera.Options {
 }
 
 // captureOptions maps the capture settings and the camera onto the capture service options.
-// Only the rpicam source has a configured capture size, the others deliver whatever size the camera takes.
+// Only the rpicam driver has a configured capture size, the others deliver whatever size the camera takes.
 func captureOptions(cfg config.CaptureConfig, cameraCfg config.CameraConfig) service.CaptureOptions {
 	options := service.CaptureOptions{
 		ImagesPerRun:  cfg.ImagesPerRun,
@@ -88,7 +88,7 @@ func captureOptions(cfg config.CaptureConfig, cameraCfg config.CameraConfig) ser
 		SaveOriginals: cfg.SaveOriginals,
 		OverlayPath:   cameraCfg.OverlayPath,
 	}
-	if cameraCfg.Source == camera.SourceRPiCam {
+	if cameraCfg.Driver == camera.DriverRPiCam {
 		options.CaptureWidth = cameraCfg.CaptureWidth
 		options.CaptureHeight = cameraCfg.CaptureHeight
 	}

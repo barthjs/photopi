@@ -38,7 +38,7 @@ func TestCaptureService_ListRunFiles(t *testing.T) {
 		svc, _ := newTestCaptureService(t, captureConfig(2), "")
 		run := startRun(t, svc)
 		capture := testJPEG(t, 8, 8, color.White)
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 		require.NoError(t, err)
 
 		paths, err := svc.ListRunFiles(t.Context(), run)
@@ -91,7 +91,7 @@ func TestCaptureService_Get(t *testing.T) {
 		svc, _ := newTestCaptureService(t, captureConfig(2), "")
 		run := startRun(t, svc)
 		capture := testJPEG(t, 8, 8, color.White)
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 		require.NoError(t, err)
 
 		data, err := svc.Get(t.Context(), run, 1)
@@ -130,7 +130,7 @@ func TestCaptureService_GetPreview(t *testing.T) {
 		svc, _ := newTestCaptureService(t, captureConfig(2), "")
 		run := startRun(t, svc)
 		capture := testJPEG(t, 1600, 960, color.White)
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 		require.NoError(t, err)
 
 		preview, err := svc.GetPreview(t.Context(), run, 1)
@@ -155,7 +155,7 @@ func TestCaptureService_GetPreview(t *testing.T) {
 		putFile(t, storage, "overlays/frame.png", testPNG(t, overlay))
 		run := startRun(t, svc)
 		capture := testJPEG(t, 80, 40, color.White)
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 		require.NoError(t, err)
 
 		preview, err := svc.GetPreview(t.Context(), run, 1)
@@ -174,7 +174,7 @@ func TestCaptureService_GetPreview(t *testing.T) {
 		preview, err := svc.GetPreview(t.Context(), 5, 1)
 
 		require.NoError(t, err)
-		assert.Equal(t, image.Rect(0, 0, 800, 480), decodeJPEG(t, preview).Bounds())
+		assert.Equal(t, image.Rect(0, 0, 1600, 960), decodeJPEG(t, preview).Bounds(), "no run told the size of its screen")
 	})
 
 	t.Run("rejects a stored capture above the pixel budget", func(t *testing.T) {
@@ -245,10 +245,10 @@ func TestCaptureService_Create(t *testing.T) {
 		svc, storage := newTestCaptureService(t, captureConfig(2), "")
 		jpegData := testJPEG(t, 8, 8, color.White)
 		run := startRun(t, svc)
-		first, err := svc.Create(t.Context(), run, &jpegData)
+		first, err := svc.Create(t.Context(), run, jpegData)
 		require.NoError(t, err)
 
-		second, err := svc.Create(t.Context(), run, &jpegData)
+		second, err := svc.Create(t.Context(), run, jpegData)
 
 		require.NoError(t, err)
 		assert.Equal(t, 1, first.ImageIndex)
@@ -277,7 +277,7 @@ func TestCaptureService_Create(t *testing.T) {
 		}, []byte("x"), nil))
 		jpegData := testJPEG(t, 8, 8, color.White)
 
-		_, err := svc.Create(t.Context(), run, &jpegData)
+		_, err := svc.Create(t.Context(), run, jpegData)
 
 		require.NoError(t, err)
 		svc.Wait()
@@ -292,11 +292,11 @@ func TestCaptureService_Create(t *testing.T) {
 		svc, storage := newTestCaptureService(t, captureConfig(2), "")
 		run := startRun(t, svc)
 		first := testJPEG(t, 1600, 1200, color.White)
-		_, err := svc.Create(t.Context(), run, &first)
+		_, err := svc.Create(t.Context(), run, first)
 		require.NoError(t, err)
 		second := testJPEG(t, 1600, 1200, color.White)
 
-		_, err = svc.Create(t.Context(), run, &second)
+		_, err = svc.Create(t.Context(), run, second)
 
 		require.NoError(t, err)
 		svc.Wait()
@@ -312,7 +312,7 @@ func TestCaptureService_Create(t *testing.T) {
 		svc, storage, run := withOverlay(t, false)
 		capture := testJPEG(t, 80, 40, color.White)
 
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 
 		require.NoError(t, err)
 		svc.Wait()
@@ -332,10 +332,10 @@ func TestCaptureService_Create(t *testing.T) {
 
 		svc, storage, run := withOverlay(t, false)
 		capture := testJPEG(t, 80, 40, color.White)
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 		require.NoError(t, err)
 
-		_, err = svc.Create(t.Context(), run, &capture)
+		_, err = svc.Create(t.Context(), run, capture)
 
 		require.NoError(t, err)
 		svc.Wait()
@@ -356,7 +356,7 @@ func TestCaptureService_Create(t *testing.T) {
 		plain := testJPEG(t, 8, 8, color.White)
 		capture := append(append(append([]byte{}, plain[:2]...), exif...), plain[2:]...)
 
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 
 		require.NoError(t, err)
 		svc.Wait()
@@ -373,7 +373,7 @@ func TestCaptureService_Create(t *testing.T) {
 		svc, storage, run := withOverlay(t, true)
 		capture := testJPEG(t, 80, 40, color.White)
 
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 
 		require.NoError(t, err)
 		svc.Wait()
@@ -392,7 +392,7 @@ func TestCaptureService_Create(t *testing.T) {
 		run := startRun(t, svc)
 		capture := testJPEG(t, 8, 8, color.White)
 
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 
 		require.NoError(t, err)
 		svc.Wait()
@@ -408,7 +408,7 @@ func TestCaptureService_Create(t *testing.T) {
 		run := startRun(t, svc)
 		capture := testJPEG(t, 8, 8, color.White)
 
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 
 		require.NoError(t, err)
 		svc.Wait()
@@ -428,13 +428,13 @@ func TestCaptureService_Create(t *testing.T) {
 		capture := testJPEG(t, 8, 8, color.White)
 		first, err := svc.CreateRun(t.Context(), runInput(owner))
 		require.NoError(t, err)
-		_, err = svc.Create(t.Context(), first.Run, &fake)
+		_, err = svc.Create(t.Context(), first.Run, fake)
 		require.NoError(t, err)
 		svc.Wait()
 		next, err := svc.CreateRun(t.Context(), runInput(owner))
 		require.NoError(t, err)
 
-		_, err = svc.Create(t.Context(), next.Run, &capture)
+		_, err = svc.Create(t.Context(), next.Run, capture)
 
 		assert.NoError(t, err, "a failed store does not carry over to the next run")
 	})
@@ -447,7 +447,7 @@ func TestCaptureService_Create(t *testing.T) {
 		truncated := testJPEG(t, 8, 8, color.White)
 		truncated = truncated[:len(truncated)-10]
 
-		_, err := svc.Create(t.Context(), run, &truncated)
+		_, err := svc.Create(t.Context(), run, truncated)
 
 		assert.ErrorIs(t, err, ErrCaptureCorrupt)
 		svc.Wait()
@@ -461,11 +461,11 @@ func TestCaptureService_Create(t *testing.T) {
 		run := startRun(t, svc)
 		truncated := testJPEG(t, 8, 8, color.White)
 		truncated = truncated[:len(truncated)-10]
-		_, err := svc.Create(t.Context(), run, &truncated)
+		_, err := svc.Create(t.Context(), run, truncated)
 		require.ErrorIs(t, err, ErrCaptureCorrupt)
 		valid := testJPEG(t, 8, 8, color.White)
 
-		saved, err := svc.Create(t.Context(), run, &valid)
+		saved, err := svc.Create(t.Context(), run, valid)
 
 		require.NoError(t, err)
 		assert.Equal(t, 1, saved.ImageIndex, "a rejected capture does not use up an image index")
@@ -477,7 +477,7 @@ func TestCaptureService_Create(t *testing.T) {
 		svc, _ := newTestCaptureService(t, captureConfig(1), "")
 		jpegData := testJPEG(t, 8, 8, color.White)
 
-		_, err := svc.Create(t.Context(), 1, &jpegData)
+		_, err := svc.Create(t.Context(), 1, jpegData)
 
 		assert.ErrorIs(t, err, ErrRunNotOpen)
 	})
@@ -488,7 +488,7 @@ func TestCaptureService_Create(t *testing.T) {
 		svc, _ := newTestCaptureService(t, captureConfig(1), "")
 		jpegData := testJPEG(t, 8, 8, color.White)
 
-		_, err := svc.Create(t.Context(), 0, &jpegData)
+		_, err := svc.Create(t.Context(), 0, jpegData)
 
 		assert.ErrorIs(t, err, ErrRunNotOpen, "no run is open, so the zero run is no open run either")
 	})
@@ -499,10 +499,10 @@ func TestCaptureService_Create(t *testing.T) {
 		svc, _ := newTestCaptureService(t, captureConfig(1), "")
 		jpegData := testJPEG(t, 8, 8, color.White)
 		run := startRun(t, svc)
-		_, err := svc.Create(t.Context(), run, &jpegData)
+		_, err := svc.Create(t.Context(), run, jpegData)
 		require.NoError(t, err)
 
-		_, err = svc.Create(t.Context(), run, &jpegData)
+		_, err = svc.Create(t.Context(), run, jpegData)
 
 		assert.ErrorIs(t, err, ErrRunNotOpen)
 	})
@@ -514,7 +514,7 @@ func TestCaptureService_Create(t *testing.T) {
 		run := startRun(t, svc)
 		capture := oversizedJPEG(t)
 
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 
 		require.NoError(t, err, "the capture is checked further while it is stored in the background")
 		svc.Wait()
@@ -528,10 +528,10 @@ func TestCaptureService_Create(t *testing.T) {
 		svc, storage, run := withOverlay(t, false)
 		fake := []byte{0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9}
 		capture := testJPEG(t, 80, 40, color.White)
-		_, err := svc.Create(t.Context(), run, &fake)
+		_, err := svc.Create(t.Context(), run, fake)
 		require.NoError(t, err, "the capture is checked further while it is stored in the background")
 
-		_, err = svc.Create(t.Context(), run, &capture)
+		_, err = svc.Create(t.Context(), run, capture)
 
 		assert.ErrorIs(t, err, ErrCaptureNotStored, "the run does not go on with a photo missing")
 		svc.Wait()
@@ -723,11 +723,55 @@ func TestCaptureService_CreateRun(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		_, err = svc.Create(t.Context(), start.Run, &capture)
+		_, err = svc.Create(t.Context(), start.Run, capture)
 		require.NoError(t, err)
 		preview, err := svc.GetPreview(t.Context(), start.Run, 1)
 		require.NoError(t, err)
 		assert.Equal(t, image.Rect(0, 0, 1066, 800), decodeJPEG(t, preview).Bounds())
+	})
+
+	t.Run("prepares the overlay for the screen of the run", func(t *testing.T) {
+		t.Parallel()
+
+		cfg := captureConfig(1)
+		cfg.CaptureWidth = 4000
+		cfg.CaptureHeight = 2400
+		svc, storage := newTestCaptureService(t, cfg, "overlays/frame.png")
+		putFile(t, storage, "overlays/frame.png", testPNG(t, image.NewRGBA(image.Rect(0, 0, 4, 2))))
+
+		_, err := svc.CreateRun(t.Context(), RunCreateInput{
+			Owner:        apitest.Faker(t).UUID(),
+			ScreenWidth:  1280,
+			ScreenHeight: 800,
+		})
+		svc.Wait()
+
+		require.NoError(t, err)
+		require.NotNil(t, svc.overlay)
+		assert.Contains(t, svc.overlay.scaled, image.Rect(0, 0, 1280, 768))
+	})
+
+	t.Run("prepares the overlay for the size of the last capture without a fixed capture size", func(t *testing.T) {
+		t.Parallel()
+
+		svc, storage := newTestCaptureService(t, captureConfig(1), "overlays/frame.png")
+		putFile(t, storage, "overlays/frame.png", testPNG(t, image.NewRGBA(image.Rect(0, 0, 4, 3))))
+		owner := apitest.Faker(t).UUID()
+		first, err := svc.CreateRun(t.Context(), runInput(owner))
+		require.NoError(t, err)
+		_, err = svc.Create(t.Context(), first.Run, testJPEG(t, 1600, 1200, color.White))
+		require.NoError(t, err)
+		svc.Wait()
+
+		_, err = svc.CreateRun(t.Context(), RunCreateInput{
+			Owner:        owner,
+			ScreenWidth:  1280,
+			ScreenHeight: 800,
+		})
+		svc.Wait()
+
+		require.NoError(t, err)
+		assert.Contains(t, svc.overlay.scaled, image.Rect(0, 0, 1066, 800))
 	})
 
 	t.Run("continues after the highest stored run of any event", func(t *testing.T) {
@@ -764,7 +808,7 @@ func TestCaptureService_CreateRun(t *testing.T) {
 		jpegData := testJPEG(t, 8, 8, color.White)
 		first, err := svc.CreateRun(t.Context(), runInput(owner))
 		require.NoError(t, err)
-		_, err = svc.Create(t.Context(), first.Run, &jpegData)
+		_, err = svc.Create(t.Context(), first.Run, jpegData)
 		require.NoError(t, err)
 
 		second, err := svc.CreateRun(t.Context(), runInput(owner))
@@ -782,12 +826,12 @@ func TestCaptureService_CreateRun(t *testing.T) {
 		jpegData := testJPEG(t, 8, 8, color.White)
 		first, err := svc.CreateRun(t.Context(), runInput(owner))
 		require.NoError(t, err)
-		_, err = svc.Create(t.Context(), first.Run, &jpegData)
+		_, err = svc.Create(t.Context(), first.Run, jpegData)
 		require.NoError(t, err)
 		_, err = svc.CreateRun(t.Context(), runInput(owner))
 		require.NoError(t, err)
 
-		_, err = svc.Create(t.Context(), first.Run, &jpegData)
+		_, err = svc.Create(t.Context(), first.Run, jpegData)
 
 		assert.ErrorIs(t, err, ErrRunNotOpen)
 	})
@@ -800,7 +844,7 @@ func TestCaptureService_CreateRun(t *testing.T) {
 		jpegData := testJPEG(t, 8, 8, color.White)
 		first, err := svc.CreateRun(t.Context(), runInput(owner))
 		require.NoError(t, err)
-		_, err = svc.Create(t.Context(), first.Run, &jpegData)
+		_, err = svc.Create(t.Context(), first.Run, jpegData)
 		require.NoError(t, err)
 
 		_, err = svc.CreateRun(t.Context(), runInput(owner))
@@ -859,12 +903,6 @@ func TestScreenBounds(t *testing.T) {
 			height: 2160,
 			want:   image.Pt(maxScreenEdge, 1080),
 		},
-		{
-			name:   "falls back to the default screen without a size",
-			width:  0,
-			height: 0,
-			want:   image.Pt(defaultScreenWidth, defaultScreenHeight),
-		},
 	}
 
 	for _, tt := range tests {
@@ -893,7 +931,7 @@ func TestCaptureService_AbortRun(t *testing.T) {
 		// Run 1 is stored already, so the aborted run is run 2
 		run := startRun(t, svc)
 		capture := testJPEG(t, 8, 8, color.White)
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 		require.NoError(t, err)
 		putFile(t, storage, "prints/summer-party/booth_"+pad(run)+"-collage-1_0a1b2c3d.jpg", []byte("x"))
 
@@ -911,7 +949,7 @@ func TestCaptureService_AbortRun(t *testing.T) {
 		svc, storage := newTestCaptureService(t, captureConfig(2), "")
 		run := startRun(t, svc)
 		capture := testJPEG(t, 8, 8, color.White)
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 		require.NoError(t, err)
 
 		err = svc.AbortRun(t.Context(), run)
@@ -927,11 +965,11 @@ func TestCaptureService_AbortRun(t *testing.T) {
 		svc, _ := newTestCaptureService(t, captureConfig(3), "")
 		run := startRun(t, svc)
 		capture := testJPEG(t, 8, 8, color.White)
-		_, err := svc.Create(t.Context(), run, &capture)
+		_, err := svc.Create(t.Context(), run, capture)
 		require.NoError(t, err)
 		require.NoError(t, svc.AbortRun(t.Context(), run))
 
-		_, err = svc.Create(t.Context(), run, &capture)
+		_, err = svc.Create(t.Context(), run, capture)
 
 		assert.ErrorIs(t, err, ErrRunNotOpen, "an aborted run accepts no further captures")
 	})
@@ -962,8 +1000,8 @@ func TestCaptureService_PrepareOverlay(t *testing.T) {
 		svc.PrepareOverlay(t.Context())
 
 		require.NotNil(t, svc.overlay)
-		assert.Contains(t, svc.overlay.scaled, image.Rect(0, 0, 4000, 2400), "the size of the captures")
-		assert.Contains(t, svc.overlay.scaled, image.Rect(0, 0, 800, 480), "the size of their screen versions")
+		assert.Len(t, svc.overlay.scaled, 1, "the screen versions get theirs when a run starts")
+		assert.Contains(t, svc.overlay.scaled, image.Rect(0, 0, 4000, 2400))
 	})
 
 	t.Run("prepares nothing without a fixed capture size", func(t *testing.T) {
@@ -1039,7 +1077,7 @@ func TestFitBounds(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			bounds := fitBounds(tt.bounds, defaultScreenWidth, defaultScreenHeight)
+			bounds := fitBounds(tt.bounds, 800, 480)
 
 			assert.Equal(t, tt.want, bounds)
 		})
@@ -1068,11 +1106,11 @@ func startRun(t *testing.T, svc *CaptureService) int {
 	return start.Run
 }
 
-// runInput returns the input of a run of owner on a screen of the default size.
+// runInput returns the input of a run of owner on the screen of the Raspberry Pi touch display.
 func runInput(owner string) RunCreateInput {
 	return RunCreateInput{
 		Owner:        owner,
-		ScreenWidth:  defaultScreenWidth,
-		ScreenHeight: defaultScreenHeight,
+		ScreenWidth:  800,
+		ScreenHeight: 480,
 	}
 }

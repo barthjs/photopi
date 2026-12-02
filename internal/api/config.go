@@ -87,12 +87,12 @@ type LogSettings struct {
 }
 
 type CameraSettings struct {
-	Source        string `json:"source" validate:"oneof=webcam rpicam gphoto2"`
-	CaptureWidth  int    `json:"captureWidth" validate:"required_if=Source rpicam,max=10000"`
-	CaptureHeight int    `json:"captureHeight" validate:"required_if=Source rpicam,max=10000"`
-	PreviewWidth  int    `json:"previewWidth" validate:"required_if=Source rpicam,max=4000"`
-	PreviewHeight int    `json:"previewHeight" validate:"required_if=Source rpicam,max=4000"`
-	PreviewFPS    int    `json:"previewFps" validate:"required_if=Source rpicam,max=120"`
+	Driver        string `json:"driver" validate:"oneof=webcam rpicam gphoto2"`
+	CaptureWidth  int    `json:"captureWidth" validate:"required_if=Driver rpicam,max=10000"`
+	CaptureHeight int    `json:"captureHeight" validate:"required_if=Driver rpicam,max=10000"`
+	PreviewWidth  int    `json:"previewWidth" validate:"required_if=Driver rpicam,max=4000"`
+	PreviewHeight int    `json:"previewHeight" validate:"required_if=Driver rpicam,max=4000"`
+	PreviewFPS    int    `json:"previewFps" validate:"required_if=Driver rpicam,max=120"`
 	OverlayPath   string `json:"overlayPath" validate:"max=1024"`
 
 	ExposureTime         string  `json:"exposureTime" validate:"oneof=auto 1/15 1/20 1/30 1/40 1/50 1/60 1/80 1/100 1/125 1/160 1/200 1/250 1/320 1/400 1/500"`
@@ -103,7 +103,7 @@ type CameraSettings struct {
 	HorizontalFlip       bool    `json:"horizontalFlip"`
 	VerticalFlip         bool    `json:"verticalFlip"`
 	Rotation             int     `json:"rotation" validate:"oneof=0 180"`
-	JPEGQuality          int     `json:"jpegQuality" validate:"required_if=Source rpicam,max=100"`
+	JPEGQuality          int     `json:"jpegQuality" validate:"required_if=Driver rpicam,max=100"`
 	AutofocusMode        string  `json:"autofocusMode" validate:"oneof=default manual auto continuous"`
 	Denoise              string  `json:"denoise" validate:"oneof=auto off cdn_off cdn_fast cdn_hq"`
 }
@@ -405,7 +405,7 @@ func toConfigSettings(cfg config.Config) ConfigSettings {
 			Compress:   cfg.Log.Compress,
 		},
 		Camera: CameraSettings{
-			Source:        string(cfg.Camera.Source),
+			Driver:        string(cfg.Camera.Driver),
 			CaptureWidth:  cfg.Camera.CaptureWidth,
 			CaptureHeight: cfg.Camera.CaptureHeight,
 			PreviewWidth:  cfg.Camera.PreviewWidth,
@@ -536,7 +536,7 @@ func (r ConfigSaveRequest) toConfig() config.Config {
 			Compress:   r.Log.Compress,
 		},
 		Camera: config.CameraConfig{
-			Source:        camera.Source(r.Camera.Source),
+			Driver:        camera.Driver(r.Camera.Driver),
 			CaptureWidth:  r.Camera.CaptureWidth,
 			CaptureHeight: r.Camera.CaptureHeight,
 			PreviewWidth:  r.Camera.PreviewWidth,

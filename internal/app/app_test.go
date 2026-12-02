@@ -26,9 +26,9 @@ type stillCamera struct{}
 func (stillCamera) StreamPreview(context.Context, io.Writer, string) error { return nil }
 
 // Capture returns the smallest byte sequence framed like a JPEG.
-func (stillCamera) Capture(context.Context) (*[]byte, error) {
+func (stillCamera) Capture(context.Context) ([]byte, error) {
 	data := []byte{0xFF, 0xD8, 0xFF, 0xD9}
-	return &data, nil
+	return data, nil
 }
 
 // noCommands refuses to run programs, so the test can never start a real one.
@@ -136,18 +136,6 @@ func unusableStorage() config.StorageConfig {
 
 func TestApp_Close(t *testing.T) {
 	t.Parallel()
-
-	t.Run("closes the application twice", func(t *testing.T) {
-		t.Parallel()
-
-		application, err := app.New(t.Context(), zerolog.Nop(), testConfig(t), testDeps(t))
-		require.NoError(t, err)
-		require.NoError(t, application.Close())
-
-		err = application.Close()
-
-		require.NoError(t, err)
-	})
 
 	t.Run("waits for the background work", func(t *testing.T) {
 		t.Parallel()

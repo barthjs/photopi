@@ -69,7 +69,9 @@ func TestMemoryLimiter_Allow(t *testing.T) {
 
 		_, _, _ = limiter.Allow(ctx, "client", 5, time.Minute)
 
-		assert.Equal(t, int64(10), limiter.AvailableIn(ctx, "client"))
+		availableIn, err := limiter.AvailableIn(ctx, "client")
+		require.NoError(t, err)
+		assert.Equal(t, int64(10), availableIn)
 	})
 
 	t.Run("is safe for concurrent use", func(t *testing.T) {
@@ -145,7 +147,9 @@ func TestMemoryLimiter_Hit(t *testing.T) {
 
 		require.NoError(t, limiter.Hit(ctx, "login", time.Hour))
 
-		assert.Equal(t, int64(3600), limiter.AvailableIn(ctx, "login"))
+		availableIn, err := limiter.AvailableIn(ctx, "login")
+		require.NoError(t, err)
+		assert.Equal(t, int64(3600), availableIn)
 	})
 }
 
@@ -161,8 +165,9 @@ func TestMemoryLimiter_AvailableIn(t *testing.T) {
 		require.NoError(t, limiter.Hit(ctx, "login", time.Minute))
 		clock.Advance(59*time.Second + 500*time.Millisecond)
 
-		availableIn := limiter.AvailableIn(ctx, "login")
+		availableIn, err := limiter.AvailableIn(ctx, "login")
 
+		require.NoError(t, err)
 		assert.Equal(t, int64(1), availableIn)
 	})
 }
@@ -203,10 +208,10 @@ type fakeClock struct {
 	now time.Time
 }
 
-// newFakeClock creates a fake clock set to a fixed time.
+// newFakeClock creates a fake clock set to the current time.
 func newFakeClock() *fakeClock {
 	return &fakeClock{
-		now: time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC),
+		now: time.Now().UTC(),
 	}
 }
 

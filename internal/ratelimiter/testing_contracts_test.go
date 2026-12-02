@@ -52,7 +52,9 @@ func runLimiterContract(t *testing.T, limiter ratelimiter.Limiter) {
 		tooMany, err = limiter.TooManyAttempts(ctx, key, 2)
 		require.NoError(t, err)
 		assert.True(t, tooMany)
-		assert.Positive(t, limiter.AvailableIn(ctx, key))
+		availableIn, err := limiter.AvailableIn(ctx, key)
+		require.NoError(t, err)
+		assert.Positive(t, availableIn)
 	})
 
 	t.Run("remaining counts down to zero", func(t *testing.T) {
@@ -79,6 +81,8 @@ func runLimiterContract(t *testing.T, limiter ratelimiter.Limiter) {
 		remaining, err := limiter.Remaining(ctx, key, 5)
 		require.NoError(t, err)
 		assert.Equal(t, 5, remaining)
-		assert.Equal(t, int64(0), limiter.AvailableIn(ctx, key))
+		availableIn, err := limiter.AvailableIn(ctx, key)
+		require.NoError(t, err)
+		assert.Equal(t, int64(0), availableIn)
 	})
 }

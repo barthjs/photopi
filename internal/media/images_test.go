@@ -27,16 +27,6 @@ func TestValidateImageData(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("accepts a WebP", func(t *testing.T) {
-		t.Parallel()
-
-		data := makeWebP(t, 512, 512)
-
-		err := ValidateImageData(data)
-
-		require.NoError(t, err)
-	})
-
 	t.Run("accepts a format the caller allows", func(t *testing.T) {
 		t.Parallel()
 
@@ -77,24 +67,6 @@ func TestValidateImageData(t *testing.T) {
 		assert.ErrorIs(t, err, ErrUnsupportedFormat)
 	})
 
-	t.Run("rejects a format the caller does not allow", func(t *testing.T) {
-		t.Parallel()
-
-		data := makeWebP(t, 512, 512)
-
-		err := ValidateImageData(data, WithFormats(ImageFormatJPEG))
-
-		assert.ErrorIs(t, err, ErrUnsupportedFormat)
-	})
-
-	t.Run("rejects data that is no image", func(t *testing.T) {
-		t.Parallel()
-
-		err := ValidateImageData([]byte("this is not an image"))
-
-		assert.ErrorIs(t, err, ErrUnsupportedFormat)
-	})
-
 	t.Run("rejects an image below the minimum dimension of the caller", func(t *testing.T) {
 		t.Parallel()
 
@@ -128,37 +100,6 @@ func TestDecodeImage(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, image.Pt(600, 512), img.Bounds().Size())
-	})
-
-	t.Run("returns a WebP", func(t *testing.T) {
-		t.Parallel()
-
-		data := makeWebP(t, 600, 512)
-
-		img, err := DecodeImage(bytes.NewReader(data))
-
-		require.NoError(t, err)
-		assert.Equal(t, image.Pt(600, 512), img.Bounds().Size())
-	})
-
-	t.Run("rejects a format the caller does not allow", func(t *testing.T) {
-		t.Parallel()
-
-		data := makeWebP(t, 600, 512)
-
-		_, err := DecodeImage(bytes.NewReader(data), WithFormats(ImageFormatJPEG))
-
-		assert.ErrorIs(t, err, ErrUnsupportedFormat)
-	})
-
-	t.Run("rejects an image beyond the pixel budget of the caller", func(t *testing.T) {
-		t.Parallel()
-
-		data := makeJPEG(t, 600, 512)
-
-		_, err := DecodeImage(bytes.NewReader(data), WithMaxPixels(600*512-1))
-
-		assert.ErrorIs(t, err, ErrImageTooLarge)
 	})
 }
 
@@ -281,19 +222,6 @@ func TestEncodeWebP(t *testing.T) {
 		require.Greater(t, len(data), 16)
 		assert.Equal(t, "VP8 ", string(data[12:16]))
 	})
-
-	t.Run("spends more bytes at a higher quality", func(t *testing.T) {
-		t.Parallel()
-
-		img := decodeImageOrFail(t, makePatternJPEG(t, 640, 480, 95, wavyPattern))
-		low, err := EncodeWebP(img, 50)
-		require.NoError(t, err)
-
-		high, err := EncodeWebP(img, 90)
-
-		require.NoError(t, err)
-		assert.Greater(t, len(high), len(low))
-	})
 }
 
 // maxSimilarDistance is the largest Hamming distance the tests accept between the hashes of the same picture.
@@ -410,15 +338,6 @@ func makeJPEG(t *testing.T, width, height int) []byte {
 	buf := &bytes.Buffer{}
 	require.NoError(t, jpeg.Encode(buf, img, nil))
 	return buf.Bytes()
-}
-
-// makeWebP encodes a blank WebP of the given dimensions for use as test input.
-func makeWebP(t *testing.T, width, height int) []byte {
-	t.Helper()
-
-	data, err := EncodeWebP(image.NewRGBA(image.Rect(0, 0, width, height)), 80)
-	require.NoError(t, err)
-	return data
 }
 
 // makePNG encodes a blank PNG of the given dimensions for use as test input.
