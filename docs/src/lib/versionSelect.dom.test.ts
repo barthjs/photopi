@@ -6,13 +6,13 @@ const root = new URL('https://example.com/docs/v1.2.0/');
 
 const index = {
   latest: 'v1.2.0',
-  versions: ['main', 'v1.2.0', 'v1.1.0'],
+  versions: ['v1.3.0-rc.1', 'v1.2.0', 'v1.1.0'],
 };
 
 describe('mountVersionSelect', () => {
   beforeEach(() => {
     document.body.innerHTML = `
-      <span data-docs-version="v1.2.0" data-label-development="dev" data-label-latest="latest">
+      <span data-docs-version="v1.2.0" data-label-latest="latest">
         <select hidden></select>
       </span>
     `;
@@ -34,7 +34,7 @@ describe('mountVersionSelect', () => {
     expect(select.hidden).toBe(false);
     expect(select.value).toBe('v1.2.0');
     expect([...select.options].map((option) => option.text)).toEqual([
-      'main (dev)',
+      'v1.3.0-rc.1',
       'v1.2.0 (latest)',
       'v1.1.0',
     ]);
@@ -69,13 +69,13 @@ describe('mountVersionSelect', () => {
     await mountVersionSelect(root);
 
     const select = selectElement();
-    select.value = 'main';
+    select.value = 'v1.3.0-rc.1';
     select.dispatchEvent(new Event('change'));
 
     await vi.waitFor(() => {
       expect(assign).toHaveBeenCalled();
     });
-    expect(assign).toHaveBeenCalledWith(new URL('https://example.com/docs/main/'));
+    expect(assign).toHaveBeenCalledWith(new URL('https://example.com/docs/v1.3.0-rc.1/'));
   });
 
   it('keeps the version as text without a version index', async () => {
@@ -85,7 +85,7 @@ describe('mountVersionSelect', () => {
       }),
       new Response('<!doctype html>'),
       Response.json({
-        versions: 'main',
+        versions: 'v1.2.0',
       }),
     ];
 

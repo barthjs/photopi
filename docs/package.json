@@ -10,6 +10,7 @@
     "build": "run-s \"build-only {@}\" type-check --",
     "preview": "astro preview",
     "build-only": "astro build && node scripts/postbuild.ts dist",
+    "api-reference": "node scripts/api-reference.ts",
     "type-check": "astro check",
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",

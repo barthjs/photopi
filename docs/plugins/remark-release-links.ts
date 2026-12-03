@@ -12,7 +12,7 @@ export type RemarkReleaseLinksOptions = {
 /**
  * Points the links to the latest release at the release the documentation is built for,
  * so the documentation of a version offers the downloads of that version. The pages link to the latest release,
- * which the repository and the documentation of main keep.
+ * which the repository and a build without a release version keep.
  */
 export function remarkReleaseLinks(options: RemarkReleaseLinksOptions) {
   return (tree: Root) => {

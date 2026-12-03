@@ -4,7 +4,7 @@ import { parseVersionIndex, versionLabel, versionUrl } from './versions.ts';
 
 const index = {
   latest: 'v1.2.0',
-  versions: ['main', 'v1.3.0-rc.1', 'v1.2.0', 'v1.1.0'],
+  versions: ['v1.3.0-rc.1', 'v1.2.0', 'v1.1.0'],
 };
 
 describe('parseVersionIndex', () => {
@@ -17,7 +17,7 @@ describe('parseVersionIndex', () => {
   it('accepts an index without a stable release', () => {
     const parsed = parseVersionIndex({
       latest: null,
-      versions: ['main'],
+      versions: ['v1.0.0-rc.1'],
     });
 
     expect(parsed?.latest).toBeNull();
@@ -26,14 +26,14 @@ describe('parseVersionIndex', () => {
   it('rejects anything that is not a version index', () => {
     const values = [
       null,
-      'main',
+      'v1.0.0',
       {
         latest: 1,
         versions: [],
       },
       {
         latest: 'v1.0.0',
-        versions: ['main', 2],
+        versions: ['v1.0.0', 2],
       },
     ];
 
@@ -44,15 +44,10 @@ describe('parseVersionIndex', () => {
 });
 
 describe('versionLabel', () => {
-  it('marks the main branch and the latest release with the translated labels', () => {
-    const labels = {
-      development: 'Entwicklung',
-      latest: 'aktuell',
-    };
+  it('marks the latest release with the translated label', () => {
+    const names = index.versions.map((version) => versionLabel(version, index, 'aktuell'));
 
-    const names = index.versions.map((version) => versionLabel(version, index, labels));
-
-    expect(names).toEqual(['main (Entwicklung)', 'v1.3.0-rc.1', 'v1.2.0 (aktuell)', 'v1.1.0']);
+    expect(names).toEqual(['v1.3.0-rc.1', 'v1.2.0 (aktuell)', 'v1.1.0']);
   });
 });
 
@@ -61,9 +56,9 @@ describe('versionUrl', () => {
     const page = new URL('https://example.com/docs/v1.2.0/guides/setup/#install');
     const root = new URL('https://example.com/docs/v1.2.0/');
 
-    const url = versionUrl(page, root, 'main');
+    const url = versionUrl(page, root, 'v1.1.0');
 
-    expect(url.href).toBe('https://example.com/docs/main/guides/setup/#install');
+    expect(url.href).toBe('https://example.com/docs/v1.1.0/guides/setup/#install');
   });
 
   it('returns the start page of the version for a page outside the root', () => {

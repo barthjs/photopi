@@ -30,16 +30,14 @@ A version tag such as `v1.2.3` starts the release workflow:
 
 ## Public documentation
 
-The docs workflow publishes the documentation to GitHub Pages after every release and after every change
-of the documentation on `main`. A deployment replaces the whole site, so the workflow:
+The docs workflow publishes the documentation to GitHub Pages after every release.
+A deployment replaces the whole site, so the workflow:
 
-1. builds `main` into the folder `main/`,
-2. unpacks the `photopi_docs.tar.gz` of every published release into a folder named after its tag,
-3. writes `versions.json` with all versions, a start page that leads to the newest stable release, and a 404 page,
-4. deploys the site.
+1. unpacks the `photopi_docs.tar.gz` of every published release into a folder named after its tag,
+2. writes `versions.json` with all versions, a start page that leads to the newest stable release, and a 404 page,
+3. deploys the site.
 
-A release without the archive, such as one from before the documentation, is left out. The workflow needs two settings
-of the repository:
+The workflow needs two settings of the repository:
 
 - GitHub Actions as the source of Pages.
 - A deployment rule of the `github-pages` environment that allows the tags `v*`, since a release deploys from its tag.

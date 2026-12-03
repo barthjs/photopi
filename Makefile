@@ -56,7 +56,7 @@ run:
 fmt:
 	@echo 'Formatting .go files...'
 	golangci-lint fmt
-	swag fmt ./...
+	go tool swag fmt ./...
 
 ## tidy: format all .go files and tidy module dependencies
 .PHONY: tidy
@@ -65,6 +65,11 @@ tidy: fmt
 	go mod tidy
 	@echo 'Verifying module dependencies...'
 	go mod verify
+
+## docs-api: generate the OpenAPI document of the API reference
+.PHONY: docs-api
+docs-api: fmt
+	cd docs && npm run api-reference
 
 ## test-lint: check formatting and modules without changing files
 .PHONY: test-lint
@@ -110,18 +115,6 @@ update:
 	go get -u -t ./...
 	@echo 'Tidying after update...'
 	go mod tidy
-
-# ==================================================================================== #
-# DOCUMENTATION
-# ==================================================================================== #
-
-## docs-api: generate the OpenAPI document of the API reference
-.PHONY: docs-api
-docs-api: fmt
-	swag init -g cmd/$(APP_NAME)/main.go --parseInternal --parseDependency --useStructName --outputTypes json --output docs/public
-	@# swag names generic types after the package path of their type arguments, even with --useStructName
-	sed 's/-internal_api_/-/g' docs/public/swagger.json > docs/public/api.json
-	rm docs/public/swagger.json
 
 # ==================================================================================== #
 # BUILD

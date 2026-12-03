@@ -34,14 +34,11 @@ export async function mountVersionSelect(root: URL): Promise<void> {
       continue;
     }
 
-    const labels = {
-      development: container.dataset.labelDevelopment ?? '',
-      latest: container.dataset.labelLatest ?? '',
-    };
+    const latestLabel = container.dataset.labelLatest ?? '';
     for (const version of index.versions) {
       const option = document.createElement('option');
       option.value = version;
-      option.text = versionLabel(version, index, labels);
+      option.text = versionLabel(version, index, latestLabel);
       option.selected = version === current;
       select.add(option);
     }

@@ -16,7 +16,6 @@ Contributions follow the [contributing guidelines](https://github.com/barthjs/ph
 | Node.js 24                                   | The web interface and the documentation.     |
 | Docker                                       | The development server of the web interface. |
 | [golangci-lint](https://golangci-lint.run) 2 | Formatting and linting of the Go code.       |
-| [swag](https://github.com/swaggo/swag)       | The OpenAPI document of the API reference.   |
 | [GoReleaser](https://goreleaser.com) 2       | Builds of the release artifacts.             |
 
 ## Repository

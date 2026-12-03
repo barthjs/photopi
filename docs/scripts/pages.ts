@@ -1,7 +1,7 @@
 import { readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { MAIN_VERSION, type VersionIndex } from '../src/lib/versions.ts';
+import type { VersionIndex } from '../src/lib/versions.ts';
 
 const RELEASE_VERSION = /^v(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/;
 
@@ -40,11 +40,10 @@ export function compareVersions(a: string, b: string): number {
   });
 }
 
-/** Lists the main branch and then the releases newest first, with the newest release without a prerelease suffix as the latest. */
+/** Lists the releases newest first, with the newest release without a prerelease suffix as the latest. */
 export function versionIndex(folders: string[]): VersionIndex {
-  const releases = folders.filter((folder) => RELEASE_VERSION.test(folder)).sort(compareVersions);
-  const latest = releases.find((release) => !release.includes('-')) ?? null;
-  const versions = folders.includes(MAIN_VERSION) ? [MAIN_VERSION, ...releases] : releases;
+  const versions = folders.filter((folder) => RELEASE_VERSION.test(folder)).sort(compareVersions);
+  const latest = versions.find((version) => !version.includes('-')) ?? null;
 
   return {
     latest,
@@ -70,8 +69,8 @@ export function redirectPage(title: string, url: string): string {
 }
 
 /**
- * Writes versions.json, the start page leading to the latest release or the main branch, and the 404 page
- * at the root of the public documentation.
+ * Writes versions.json, the start page leading to the latest release or before it to the newest prerelease,
+ * and the 404 page at the root of the public documentation.
  */
 export async function writeSiteIndex(site: string, basePath: string): Promise<VersionIndex> {
   const entries = await readdir(site, {

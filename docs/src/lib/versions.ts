@@ -1,6 +1,3 @@
-/** The version of the documentation built from the main branch. */
-export const MAIN_VERSION = 'main';
-
 /** Lists the versions of the public documentation, newest first, and the latest stable release. */
 export type VersionIndex = {
   latest: string | null;
@@ -27,19 +24,10 @@ export function parseVersionIndex(data: unknown): VersionIndex | undefined {
   };
 }
 
-/** Holds the translated marks of the main branch and of the latest release. */
-export type VersionLabels = {
-  development: string;
-  latest: string;
-};
-
-/** Returns the name of a version in the version select. */
-export function versionLabel(version: string, index: VersionIndex, labels: VersionLabels): string {
-  if (version === MAIN_VERSION) {
-    return `${version} (${labels.development})`;
-  }
+/** Returns the name of a version in the version select, with the translated mark of the latest release. */
+export function versionLabel(version: string, index: VersionIndex, latestLabel: string): string {
   if (version === index.latest) {
-    return `${version} (${labels.latest})`;
+    return `${version} (${latestLabel})`;
   }
 
   return version;

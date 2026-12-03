@@ -55,6 +55,11 @@ jobs:
       - name: Run tests
         run: make test
 
+      - name: Check API reference
+        run: |
+          npm run api-reference --prefix docs
+          git diff --exit-code docs/public/api.json
+
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -25,17 +25,17 @@ describe('compareVersions', () => {
 });
 
 describe('versionIndex', () => {
-  it('lists the main branch first and marks the newest stable release as latest', () => {
-    const index = versionIndex(['v1.0.0', 'main', 'v1.1.0-rc.1', 'v1.0.1']);
+  it('lists the releases newest first and marks the newest stable release as latest', () => {
+    const index = versionIndex(['v1.0.0', 'v1.1.0-rc.1', 'v1.0.1']);
 
     expect(index).toEqual({
       latest: 'v1.0.1',
-      versions: ['main', 'v1.1.0-rc.1', 'v1.0.1', 'v1.0.0'],
+      versions: ['v1.1.0-rc.1', 'v1.0.1', 'v1.0.0'],
     });
   });
 
   it('has no latest version before the first stable release', () => {
-    const index = versionIndex(['main', 'v1.0.0-rc.1']);
+    const index = versionIndex(['v1.0.0-rc.1']);
 
     expect(index.latest).toBeNull();
   });
@@ -43,7 +43,7 @@ describe('versionIndex', () => {
   it('leaves out folders that are no version', () => {
     const index = versionIndex(['main', 'assets', 'v1.0', 'v1.0.0']);
 
-    expect(index.versions).toEqual(['main', 'v1.0.0']);
+    expect(index.versions).toEqual(['v1.0.0']);
   });
 });
 
@@ -79,26 +79,26 @@ describe('writeSiteIndex', () => {
   }
 
   it('writes the index and leads to the latest release', async () => {
-    await addVersions('main', 'v1.0.0', 'v1.1.0');
+    await addVersions('v1.0.0', 'v1.1.0');
 
     await writeSiteIndex(site, '/docs');
 
     const versions: unknown = JSON.parse(await readFile(path.join(site, 'versions.json'), 'utf8'));
     expect(versions).toEqual({
       latest: 'v1.1.0',
-      versions: ['main', 'v1.1.0', 'v1.0.0'],
+      versions: ['v1.1.0', 'v1.0.0'],
     });
     expect(await readFile(path.join(site, 'index.html'), 'utf8')).toContain('url=./v1.1.0/');
     expect(await readFile(path.join(site, '404.html'), 'utf8')).toContain('url=/docs/v1.1.0/');
   });
 
-  it('leads to the main branch before the first release', async () => {
-    await addVersions('main');
+  it('leads to the newest prerelease before the first stable release', async () => {
+    await addVersions('v1.0.0-rc.1', 'v1.0.0-rc.2');
 
     await writeSiteIndex(site, '/');
 
-    expect(await readFile(path.join(site, 'index.html'), 'utf8')).toContain('url=./main/');
-    expect(await readFile(path.join(site, '404.html'), 'utf8')).toContain('url=/main/');
+    expect(await readFile(path.join(site, 'index.html'), 'utf8')).toContain('url=./v1.0.0-rc.2/');
+    expect(await readFile(path.join(site, '404.html'), 'utf8')).toContain('url=/v1.0.0-rc.2/');
   });
 
   it('rejects a site without any version', async () => {

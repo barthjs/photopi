@@ -52,8 +52,11 @@ English is the main language of the documentation. Every page is written in Engl
 
 ## API reference
 
-The API reference is a page with [Scalar](https://scalar.com) that reads `docs/public/api.json`. `make docs-api` generates
-this file from the annotations of the API handlers, so run it after changing a handler, a request, or a response.
+The API reference is a page with [Scalar](https://scalar.com) that reads `docs/public/api.json`.
+`npm run api-reference` in `docs/` generates this file from the annotations of the API handlers
+with [swag](https://github.com/swaggo/swag), which runs as a Go tool of the module and needs no installation.
+`make docs-api` formats the annotations first. Run one of them after changing a handler, a request, or a response,
+since the tests in CI fail when the file differs from the generated one.
 
 ## Building
 

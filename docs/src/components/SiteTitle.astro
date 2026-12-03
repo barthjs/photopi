@@ -10,7 +10,6 @@ const version = process.env.DOCS_VERSION ?? 'dev';
   <span
     class="docs-version"
     data-docs-version={version}
-    data-label-development={Astro.locals.t('versionSelect.development')}
     data-label-latest={Astro.locals.t('versionSelect.latest')}
   >
     <span class="docs-version-name">{version}</span>
