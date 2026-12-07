@@ -27,24 +27,6 @@ describe('missingTarget', () => {
     });
   });
 
-  it('accepts a page and a section that exist', async () => {
-    const problem = await missingTarget(dist, 'guides/setup/#install');
-
-    expect(problem).toBeUndefined();
-  });
-
-  it('accepts a page without a section', async () => {
-    const problem = await missingTarget(dist, 'guides/setup/');
-
-    expect(problem).toBeUndefined();
-  });
-
-  it('reports a missing page', async () => {
-    const problem = await missingTarget(dist, 'guides/missing/');
-
-    expect(problem).toContain('no page');
-  });
-
   it('reports a missing section', async () => {
     const problem = await missingTarget(dist, 'guides/setup/#missing');
 

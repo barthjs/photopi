@@ -49,7 +49,9 @@ func TestLogTransport_Send(t *testing.T) {
 			ListUnsubscribe: ListUnsubscribe{
 				Mailto: f.Email(),
 			},
-			Headers: map[string]string{"X-Campaign": f.Word()},
+			Headers: map[string]string{
+				"X-Campaign": f.Word(),
+			},
 		}
 
 		err := transport.Send(t.Context(), msg)
@@ -69,7 +71,9 @@ func TestLogTransport_Send(t *testing.T) {
 		assert.InDelta(t, 1, info["attachments"], 0)
 		assert.Equal(t, msg.MessageID, info["message_id"])
 		assert.Equal(t, "<mailto:"+msg.ListUnsubscribe.Mailto+">", info["list_unsubscribe"])
-		assert.Equal(t, map[string]any{"X-Campaign": msg.Headers["X-Campaign"]}, info["headers"])
+		assert.Equal(t, map[string]any{
+			"X-Campaign": msg.Headers["X-Campaign"],
+		}, info["headers"])
 		assert.Equal(t, []any{msg.Inline[0].Name, msg.Inline[1].Name}, info["inline_images"])
 		assert.NotContains(t, info, "body", "the body is only logged at debug level")
 		debug := entries[1]

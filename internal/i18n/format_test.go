@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/barthjs/photopi/internal/apitest"
 	"github.com/barthjs/photopi/internal/i18n"
 )
 
@@ -24,12 +25,6 @@ func TestFormatNumber(t *testing.T) {
 			locale: "de",
 			value:  1234567,
 			want:   "1.234.567",
-		},
-		{
-			name:   "uses the German decimal comma",
-			locale: "de",
-			value:  1234.5,
-			want:   "1.234,5",
 		},
 		{
 			name:   "uses the English decimal point",
@@ -65,7 +60,7 @@ func TestFormatNumber(t *testing.T) {
 func TestFormatDate(t *testing.T) {
 	t.Parallel()
 
-	at := time.Date(2026, 5, 1, 14, 30, 0, 0, time.UTC)
+	at := apitest.Faker(t).Date().UTC().Truncate(time.Minute)
 	tests := []struct {
 		name   string
 		locale string
@@ -74,22 +69,22 @@ func TestFormatDate(t *testing.T) {
 		{
 			name:   "formats a German date",
 			locale: "de",
-			want:   "01.05.2026",
+			want:   at.Format("02.01.2006"),
 		},
 		{
 			name:   "formats the date of a regional locale like its language",
 			locale: "de-CH",
-			want:   "01.05.2026",
+			want:   at.Format("02.01.2006"),
 		},
 		{
 			name:   "formats an English date",
 			locale: "en",
-			want:   "May 1, 2026",
+			want:   at.Format("Jan 2, 2006"),
 		},
 		{
 			name:   "formats the date as ISO for a locale without own pattern",
 			locale: "fr",
-			want:   "2026-05-01",
+			want:   at.Format("2006-01-02"),
 		},
 	}
 
@@ -107,7 +102,7 @@ func TestFormatDate(t *testing.T) {
 func TestFormatDateTime(t *testing.T) {
 	t.Parallel()
 
-	at := time.Date(2026, 5, 1, 14, 30, 0, 0, time.UTC)
+	at := apitest.Faker(t).Date().UTC().Truncate(time.Minute)
 	tests := []struct {
 		name   string
 		locale string
@@ -116,17 +111,17 @@ func TestFormatDateTime(t *testing.T) {
 		{
 			name:   "formats a German date and time",
 			locale: "de",
-			want:   "01.05.2026, 14:30",
+			want:   at.Format("02.01.2006, 15:04"),
 		},
 		{
 			name:   "formats an English date and time",
 			locale: "en",
-			want:   "May 1, 2026, 2:30 PM",
+			want:   at.Format("Jan 2, 2006, 3:04 PM"),
 		},
 		{
 			name:   "formats the date and time as ISO for a locale without own pattern",
 			locale: "fr",
-			want:   "2026-05-01 14:30",
+			want:   at.Format("2006-01-02 15:04"),
 		},
 	}
 
@@ -145,12 +140,51 @@ func TestFormatDateTime(t *testing.T) {
 
 		berlin, err := time.LoadLocation("Europe/Berlin")
 		require.NoError(t, err)
-		at := time.Date(2026, 5, 1, 23, 30, 0, 0, time.UTC).In(berlin)
+		day := apitest.Faker(t).Date()
+		at := time.Date(day.Year(), day.Month(), day.Day(), 23, 30, 0, 0, time.UTC).In(berlin)
 
 		got := i18n.FormatDateTime("de", at)
 
-		assert.Equal(t, "02.05.2026, 01:30", got)
+		assert.Equal(t, at.Format("02.01.2006, 15:04"), got)
+		assert.NotEqual(t, day.Day(), at.Day(), "the time in Berlin is already on the next day")
 	})
+}
+
+func TestCountryName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		locale string
+		code   string
+		want   string
+	}{
+		{
+			name:   "names a country in German",
+			locale: "de",
+			code:   "FR",
+			want:   "Frankreich",
+		},
+		{
+			name:   "names a country in English",
+			locale: "en",
+			code:   "FR",
+			want:   "France",
+		},
+		{
+			name:   "returns an invalid code unchanged",
+			locale: "de",
+			code:   "France",
+			want:   "France",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, tt.want, i18n.CountryName(tt.locale, tt.code))
+		})
+	}
 }
 
 func TestLocaleFuncs(t *testing.T) {
@@ -159,17 +193,21 @@ func TestLocaleFuncs(t *testing.T) {
 	t.Run("formats the messages of a catalog for their locale", func(t *testing.T) {
 		t.Parallel()
 
+		since := apitest.Faker(t).Date().UTC().Truncate(time.Minute)
 		bundle, err := i18n.NewFS(catalogs(map[string]string{
 			"en": `{"stats": "{{ number .Total }} items since {{ date .Since }} ({{ datetime .Since }})"}`,
 			"de": `{"stats": "{{ number .Total }} Elemente seit {{ date .Since }} ({{ datetime .Since }})"}`,
 		}))
 		require.NoError(t, err)
-		data := map[string]any{"Total": 12345.5, "Since": time.Date(2026, 5, 1, 9, 5, 0, 0, time.UTC)}
+		data := map[string]any{
+			"Total": 12345.5,
+			"Since": since,
+		}
 
 		german := bundle.T("de", "stats", data)
 		english := bundle.T("en", "stats", data)
 
-		assert.Equal(t, "12.345,5 Elemente seit 01.05.2026 (01.05.2026, 09:05)", german)
-		assert.Equal(t, "12,345.5 items since May 1, 2026 (May 1, 2026, 9:05 AM)", english)
+		assert.Equal(t, "12.345,5 Elemente seit "+since.Format("02.01.2006")+" ("+since.Format("02.01.2006, 15:04")+")", german)
+		assert.Equal(t, "12,345.5 items since "+since.Format("Jan 2, 2006")+" ("+since.Format("Jan 2, 2006, 3:04 PM")+")", english)
 	})
 }

@@ -22,7 +22,7 @@ export type PaginationParams = {
 /** The filters of a list query, which may hold lists of values. */
 export type ListFilters = Record<string, string | number | boolean | string[] | undefined>;
 
-/** Filter a list by the creation date of its records, both ends as 'YYYY-MM-DD'. */
+/** The filters of a list by the creation date of its records, both ends as 'YYYY-MM-DD'. */
 export type CreatedRangeFilters = {
   createdFrom?: string;
   createdTo?: string;

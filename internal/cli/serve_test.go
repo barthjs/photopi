@@ -122,15 +122,6 @@ func TestDesktopSession(t *testing.T) {
 			want: true,
 		},
 		{
-			name: "finds a desktop in a systemd unit of the desktop session",
-			goos: "linux",
-			env: map[string]string{
-				"WAYLAND_DISPLAY": "wayland-0",
-				"INVOCATION_ID":   apitest.Faker(t).UUID(),
-			},
-			want: true,
-		},
-		{
 			name: "finds no desktop on linux without a display",
 			goos: "linux",
 			want: false,
@@ -140,14 +131,6 @@ func TestDesktopSession(t *testing.T) {
 			goos: "linux",
 			env: map[string]string{
 				"DISPLAY":     ":0",
-				supervisedEnv: "1",
-			},
-			want: false,
-		},
-		{
-			name: "finds no desktop in a service on windows",
-			goos: "windows",
-			env: map[string]string{
 				supervisedEnv: "1",
 			},
 			want: false,

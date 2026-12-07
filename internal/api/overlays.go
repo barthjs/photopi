@@ -16,7 +16,9 @@ var (
 	allowedOverlayUploadTypes = []string{"image/png"}
 	// overlayUploadRules are the format and the resolution bounds of an uploaded overlay.
 	overlayUploadRules = imageRules{
-		Format:  media.ImageFormatPNG,
+		Formats: []media.ImageFormat{
+			media.ImageFormatPNG,
+		},
 		MaxEdge: service.MaxCaptureEdge,
 	}
 )

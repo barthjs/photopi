@@ -16,7 +16,7 @@ const props = defineProps<{
   highlight?: boolean;
   // Shows a longer text smaller and wrapped instead of cut off
   textValue?: boolean;
-  // A further line below the label, such as the parts the value stands for
+  // A further line below the label
   detail?: string;
 }>();
 
@@ -36,7 +36,7 @@ const link = computed(() => props.to ?? props.href);
 </script>
 
 <template>
-  <!-- Without a link the card renders in a plain element. A narrow card, such as one of three on a phone,
+  <!-- Without a link the card renders in a plain element. A narrow card
        puts the value beside a smaller icon and the label below both, and a wide card puts the icon
        beside the value and the label. -->
   <ULink

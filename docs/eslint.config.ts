@@ -87,7 +87,7 @@ export default defineConfig(
       // noUncheckedIndexedAccess makes every index access optional, so `items[0]!` after a length check is intended
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
-      // An empty text falls back like a missing one, such as an unset name
+      // An empty text falls back like a missing one
       '@typescript-eslint/prefer-nullish-coalescing': [
         'error',
         {

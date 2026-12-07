@@ -50,7 +50,7 @@ func Timeout(timeout time.Duration) func(http.Handler) http.Handler {
 			if timeout > 0 {
 				deadline = time.Now().Add(timeout)
 			}
-			// Writers that do not support deadlines, such as test recorders, keep only the context deadline
+			// Writers that do not support deadlines keep only the context deadline
 			_ = controller.SetReadDeadline(deadline)
 			_ = controller.SetWriteDeadline(deadline)
 

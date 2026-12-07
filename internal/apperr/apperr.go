@@ -22,8 +22,8 @@ var (
 
 // FieldError represents a single validation failure for a field.
 type FieldError struct {
-	Tag   string `json:"tag"`             // validation rule, such as "required" or "min"
-	Param string `json:"param,omitempty"` // rule parameter, such as "8"
+	Tag   string `json:"tag"`             // validation rule
+	Param string `json:"param,omitempty"` // rule parameter
 }
 
 // FieldErrors groups validation failures by field name.

@@ -38,7 +38,9 @@ func pluralForm(locale string, count int) string {
 func withCount(data any, count int) any {
 	switch value := data.(type) {
 	case nil:
-		return map[string]any{CountKey: count}
+		return map[string]any{
+			CountKey: count,
+		}
 	case map[string]any:
 		if _, ok := value[CountKey]; ok {
 			return value

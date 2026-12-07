@@ -19,12 +19,11 @@ A version tag such as `v1.2.3` starts the release workflow:
 | `checksums.txt`               | The checksums the update and the installation scripts verify.       |
 | `ghcr.io/barthjs/photopi`     | The container image, see [Container](../installation/container.md). |
 
-- Every build embeds the web interface and the documentation of its version, so an instance always serves
-  the documentation that matches it.
-- The build tools of the web interface and the documentation are listed under `dependencies` in their
-  `package.json`, because the release build installs the packages with `npm ci --omit=dev`.
-- The release attaches the built documentation as `photopi_docs.tar.gz`, which the public documentation
-  is built from.
+- Every build embeds the web interface and the documentation of its version,
+  so an instance always serves the documentation that matches it.
+- The build tools of the web interface and the documentation are listed under `dependencies` in their `package.json`,
+  because the release build installs the packages with `npm ci --omit=dev`.
+- The release attaches the built documentation as `photopi_docs.tar.gz`, which the public documentation is built from.
 - The changelog groups the commits by their prefix, so commit messages follow
   [Conventional Commits](https://www.conventionalcommits.org).
 

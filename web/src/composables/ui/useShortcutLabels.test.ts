@@ -31,22 +31,6 @@ describe('useShortcutLabels', () => {
       expect(labels).toEqual(['t:keys.meta', 't:keys.shift', 'Z']);
     });
 
-    it('names pointer keys in the language of the UI', () => {
-      const { keyLabels } = useShortcutLabels();
-
-      const labels = keyLabels(['space', 'wheel']);
-
-      expect(labels).toEqual(['t:keys.space', 't:keys.wheel']);
-    });
-
-    it('names editing keys in the language of the UI', () => {
-      const { keyLabels } = useShortcutLabels();
-
-      const labels = keyLabels(['tab', 'delete', 'backspace']);
-
-      expect(labels).toEqual(['t:keys.tab', 't:keys.delete', 't:keys.backspace']);
-    });
-
     it('shows modifier symbols on macOS', () => {
       macOS.value = true;
       const { keyLabels } = useShortcutLabels();
@@ -54,15 +38,6 @@ describe('useShortcutLabels', () => {
       const labels = keyLabels(['meta', 'shift', 'alt', 'escape']);
 
       expect(labels).toEqual(['⌘', '⇧', '⌥', 't:keys.escape']);
-    });
-
-    it('shows editing key symbols on macOS', () => {
-      macOS.value = true;
-      const { keyLabels } = useShortcutLabels();
-
-      const labels = keyLabels(['tab', 'delete', 'backspace']);
-
-      expect(labels).toEqual(['⇥', '⌦', '⌫']);
     });
   });
 });

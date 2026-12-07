@@ -10,6 +10,9 @@ import {
   timelineRows,
 } from '@/lib/gallery/timeline';
 
+// The weeks follow ISO 8601, which depends on the weekday of New Year. The tests use fixed dates of 2026,
+// whose week 1 starts in December 2025 and whose week 53 ends in January 2027, instead of rebuilding that rule.
+
 describe('periodKey', () => {
   const date = new Date(2026, 10, 5, 12);
 

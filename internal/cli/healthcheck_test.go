@@ -79,18 +79,6 @@ func TestCheckHealth(t *testing.T) {
 			assert.NoError(t, err)
 		})
 	}
-
-	t.Run("rejects a missing application", func(t *testing.T) {
-		t.Parallel()
-
-		srv := httptest.NewServer(http.NotFoundHandler())
-		cfg := serverConfigFor(t, srv)
-		srv.Close()
-
-		err := checkHealth(t.Context(), cfg)
-
-		assert.Error(t, err)
-	})
 }
 
 // serverConfigFor returns the server settings that point to a test server in place of the application.

@@ -480,7 +480,7 @@ func TestGalleryZipHandler(t *testing.T) {
 	t.Run("names the archive without an event for runs of several events", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t)
-		require.NoError(t, h.Storage.Put(t.Context(), "captures/other-event/x_000050-01_20260101-000000.jpg", bytes.NewReader(newJPEG(t, h.Faker)), -1))
+		require.NoError(t, h.Storage.Put(t.Context(), "captures/other-event/x_000050-01_"+h.Faker.Date().Format("20060102-150405")+".jpg", bytes.NewReader(newJPEG(t, h.Faker)), -1))
 		run := h.completeRun()
 
 		response := h.asAdmin().GET(fmt.Sprintf("/api/gallery/zip?filter[run]=50,%d", run))
@@ -861,7 +861,7 @@ func TestGalleryThumbnailGetHandler(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t)
 		photo := newJPEG(t, h.Faker)
-		require.NoError(t, h.Storage.Put(t.Context(), "captures/old-event/x_000050-01_20260101-000000.jpg", bytes.NewReader(photo), -1))
+		require.NoError(t, h.Storage.Put(t.Context(), "captures/old-event/x_000050-01_"+h.Faker.Date().Format("20060102-150405")+".jpg", bytes.NewReader(photo), -1))
 
 		response := h.asAdmin().GET(galleryPath(50) + "/thumbnail")
 

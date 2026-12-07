@@ -14,7 +14,7 @@ export type BackgroundImageOptions = {
   store: KeyValueStore<Blob>;
   // The kind of document an image belongs to, which prefixes its key
   keyPrefix: string;
-  // The prefix of the key the browser keeps the opacity under, such as "editor"
+  // The prefix of the key the browser keeps the opacity under
   storageKey: string;
   // The size of the content the image fills, to warn when it would be stretched.
   // Without it, the image is cropped to fit and never stretched.

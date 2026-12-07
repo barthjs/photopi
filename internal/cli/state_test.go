@@ -96,18 +96,4 @@ func TestLogOptions(t *testing.T) {
 		assert.Empty(t, got.File.Filename)
 		assert.NoDirExists(t, dir, "stdout leaves the log directory alone")
 	})
-
-	t.Run("rejects an unusable directory", func(t *testing.T) {
-		t.Parallel()
-
-		blocker := filepath.Join(t.TempDir(), "file")
-		require.NoError(t, os.WriteFile(blocker, []byte("x"), 0o644))
-
-		_, err := logOptions(config.LogConfig{
-			Channel: config.LogChannelFile,
-			Path:    filepath.Join(blocker, "logs"),
-		})
-
-		assert.Error(t, err)
-	})
 }

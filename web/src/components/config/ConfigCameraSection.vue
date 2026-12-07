@@ -271,26 +271,66 @@ function onOverlayFileChange(event: Event): void {
 
 <template>
   <UCard variant="subtle">
-    <div class="flex flex-col gap-4">
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <UFormField :label="t('fields.camera.driver')" name="camera.driver">
-          <template #hint>
-            <ConfigFieldHint
-              path="camera.driver"
-              :help="t('pages.config.camera.driverHint')"
-              :options="driverItems"
+    <!--
+      The overlay stands next to the camera, and the settings of rpicam follow below.
+      Width and height keep one row with their aspect ratio below, also on small screens.
+    -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <UFormField :label="t('fields.camera.driver')" name="camera.driver">
+        <template #hint>
+          <ConfigFieldHint
+            path="camera.driver"
+            :help="t('pages.config.camera.driverHint')"
+            :options="driverItems"
+          />
+        </template>
+        <USelect
+          v-model="state.camera.driver"
+          v-bind="fieldProps('camera.driver')"
+          :items="driverItems"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField :label="t('fields.camera.overlayPath')" name="camera.overlayPath">
+        <template #hint>
+          <ConfigFieldHint path="camera.overlayPath" />
+        </template>
+        <USelectMenu
+          v-model="state.camera.overlayPath"
+          v-bind="fieldProps('camera.overlayPath')"
+          value-key="path"
+          label-key="name"
+          :items="overlays"
+          :placeholder="t('pages.config.camera.overlayNone')"
+          class="w-full"
+        >
+          <template #leading>
+            <UButton
+              v-if="state.camera.overlayPath"
+              icon="i-lucide-x"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              :aria-label="t('pages.config.camera.overlayClear')"
+              @click.stop="clearOverlay"
             />
           </template>
-          <USelect
-            v-model="state.camera.driver"
-            v-bind="fieldProps('camera.driver')"
-            :items="driverItems"
-            class="w-full"
-          />
-        </UFormField>
-      </div>
+          <template #default="{ item, ui }">
+            <span
+              v-if="item?.name ?? overlayFileName"
+              data-slot="value"
+              :class="ui.value?.({ class: undefined })"
+            >
+              {{ item?.name ?? overlayFileName }}
+            </span>
+            <span v-else data-slot="placeholder" :class="ui.placeholder?.({ class: undefined })">
+              {{ t('pages.config.camera.overlayNone') }}
+            </span>
+          </template>
+        </USelectMenu>
+      </UFormField>
       <template v-if="state.camera.driver === 'rpicam'">
-        <div class="grid grid-cols-2 gap-4">
+        <div class="grid grid-cols-2 gap-4 sm:col-span-2">
           <UFormField :label="t('fields.camera.captureWidth')" name="camera.captureWidth" required>
             <template #hint>
               <ConfigFieldHint path="camera.captureWidth" />
@@ -334,6 +374,8 @@ function onOverlayFileChange(event: Event): void {
               {{ t('pages.config.camera.aspectRatioLabel', { ratio: captureRatioLabel }) }}
             </span>
           </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4 sm:col-span-2">
           <UFormField :label="t('fields.camera.previewWidth')" name="camera.previewWidth" required>
             <template #hint>
               <ConfigFieldHint path="camera.previewWidth" />
@@ -378,299 +420,251 @@ function onOverlayFileChange(event: Event): void {
             </span>
           </div>
         </div>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <UFormField :label="t('fields.camera.previewFps')" name="camera.previewFps" required>
-            <template #hint>
-              <ConfigFieldHint
-                path="camera.previewFps"
-                :help="t('pages.config.camera.previewFpsHint')"
-              />
-            </template>
-            <UInputNumber
-              v-model="state.camera.previewFps"
-              v-bind="fieldProps('camera.previewFps')"
-              :min="1"
-              :max="120"
-              class="w-full"
+        <UFormField :label="t('fields.camera.previewFps')" name="camera.previewFps" required>
+          <template #hint>
+            <ConfigFieldHint
+              path="camera.previewFps"
+              :help="t('pages.config.camera.previewFpsHint')"
             />
-          </UFormField>
-        </div>
-      </template>
-      <template v-if="state.camera.driver === 'rpicam'">
-        <h3 class="text-highlighted heading-card">{{ t('pages.config.camera.imageSettings') }}</h3>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <UFormField :label="t('fields.camera.exposureTime')" name="camera.exposureTime">
-            <template #hint>
-              <ConfigFieldHint
-                path="camera.exposureTime"
-                :help="t('pages.config.camera.exposureTimeHint')"
-                :options="exposureTimeItems"
-              />
-            </template>
-            <USelect
-              v-model="state.camera.exposureTime"
-              v-bind="fieldProps('camera.exposureTime')"
-              :items="exposureTimeItems"
-              class="w-full"
+          </template>
+          <UInputNumber
+            v-model="state.camera.previewFps"
+            v-bind="fieldProps('camera.previewFps')"
+            :min="1"
+            :max="120"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.jpegQuality')" name="camera.jpegQuality" required>
+          <template #hint>
+            <ConfigFieldHint path="camera.jpegQuality" />
+          </template>
+          <UInputNumber
+            v-model="state.camera.jpegQuality"
+            v-bind="fieldProps('camera.jpegQuality')"
+            :min="1"
+            :max="100"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.exposureTime')" name="camera.exposureTime">
+          <template #hint>
+            <ConfigFieldHint
+              path="camera.exposureTime"
+              :help="t('pages.config.camera.exposureTimeHint')"
+              :options="exposureTimeItems"
             />
-          </UFormField>
-          <UFormField :label="t('fields.camera.exposureMode')" name="camera.exposureMode">
-            <template #hint>
-              <ConfigFieldHint
-                path="camera.exposureMode"
-                :help="t('pages.config.camera.exposureModeHint')"
-                :options="exposureModeItems"
-              />
-            </template>
-            <USelect
-              v-model="state.camera.exposureMode"
-              v-bind="fieldProps('camera.exposureMode')"
-              :items="exposureModeItems"
-              :disabled="state.camera.exposureTime !== 'auto'"
-              class="w-full"
+          </template>
+          <USelect
+            v-model="state.camera.exposureTime"
+            v-bind="fieldProps('camera.exposureTime')"
+            :items="exposureTimeItems"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.exposureMode')" name="camera.exposureMode">
+          <template #hint>
+            <ConfigFieldHint
+              path="camera.exposureMode"
+              :help="t('pages.config.camera.exposureModeHint')"
+              :options="exposureModeItems"
             />
-          </UFormField>
-          <UFormField :label="t('fields.camera.analogueGain')" name="camera.analogueGain">
-            <template #hint>
-              <ConfigFieldHint
-                path="camera.analogueGain"
-                :help="t('pages.config.camera.analogueGainHint')"
-              />
-            </template>
-            <UInputNumber
-              v-model="state.camera.analogueGain"
-              v-bind="fieldProps('camera.analogueGain')"
-              :min="0"
-              :max="32"
-              :step="0.5"
-              class="w-full"
+          </template>
+          <USelect
+            v-model="state.camera.exposureMode"
+            v-bind="fieldProps('camera.exposureMode')"
+            :items="exposureModeItems"
+            :disabled="state.camera.exposureTime !== 'auto'"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.analogueGain')" name="camera.analogueGain">
+          <template #hint>
+            <ConfigFieldHint
+              path="camera.analogueGain"
+              :help="t('pages.config.camera.analogueGainHint')"
             />
-          </UFormField>
-          <UFormField
-            :label="t('fields.camera.exposureCompensation')"
-            name="camera.exposureCompensation"
-          >
-            <template #hint>
-              <ConfigFieldHint
-                path="camera.exposureCompensation"
-                :help="t('pages.config.camera.exposureCompensationHint')"
-              />
-            </template>
-            <UInputNumber
-              v-model="state.camera.exposureCompensation"
-              v-bind="fieldProps('camera.exposureCompensation')"
-              :min="-10"
-              :max="10"
-              :step="0.5"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField :label="t('fields.camera.whiteBalance')" name="camera.whiteBalance">
-            <template #hint>
-              <ConfigFieldHint path="camera.whiteBalance" :options="whiteBalanceItems" />
-            </template>
-            <USelect
-              v-model="state.camera.whiteBalance"
-              v-bind="fieldProps('camera.whiteBalance')"
-              :items="whiteBalanceItems"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField :label="t('fields.camera.denoise')" name="camera.denoise">
-            <template #hint>
-              <ConfigFieldHint
-                path="camera.denoise"
-                :help="t('pages.config.camera.denoiseHint')"
-                :options="denoiseItems"
-              />
-            </template>
-            <USelect
-              v-model="state.camera.denoise"
-              v-bind="fieldProps('camera.denoise')"
-              :items="denoiseItems"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField :label="t('fields.camera.autofocusMode')" name="camera.autofocusMode">
-            <template #hint>
-              <ConfigFieldHint
-                path="camera.autofocusMode"
-                :help="t('pages.config.camera.autofocusModeHint')"
-                :options="autofocusModeItems"
-              />
-            </template>
-            <USelect
-              v-model="state.camera.autofocusMode"
-              v-bind="fieldProps('camera.autofocusMode')"
-              :items="autofocusModeItems"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField :label="t('fields.camera.jpegQuality')" name="camera.jpegQuality" required>
-            <template #hint>
-              <ConfigFieldHint path="camera.jpegQuality" />
-            </template>
-            <UInputNumber
-              v-model="state.camera.jpegQuality"
-              v-bind="fieldProps('camera.jpegQuality')"
-              :min="1"
-              :max="100"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField :label="t('fields.camera.rotation')" name="camera.rotation">
-            <template #hint>
-              <ConfigFieldHint
-                path="camera.rotation"
-                :help="t('pages.config.camera.rotationHint')"
-                :options="rotationItems"
-              />
-            </template>
-            <USelect
-              v-model="state.camera.rotation"
-              v-bind="fieldProps('camera.rotation')"
-              :items="rotationItems"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField :label="t('fields.camera.horizontalFlip')" name="camera.horizontalFlip">
-            <template #label="{ label }">
-              <span class="inline-flex items-center gap-1.5">
-                {{ label }}
-                <ConfigFieldHint path="camera.horizontalFlip" />
-              </span>
-            </template>
-            <USwitch
-              v-model="state.camera.horizontalFlip"
-              v-bind="fieldProps('camera.horizontalFlip')"
-            />
-          </UFormField>
-          <UFormField :label="t('fields.camera.verticalFlip')" name="camera.verticalFlip">
-            <template #label="{ label }">
-              <span class="inline-flex items-center gap-1.5">
-                {{ label }}
-                <ConfigFieldHint path="camera.verticalFlip" />
-              </span>
-            </template>
-            <USwitch
-              v-model="state.camera.verticalFlip"
-              v-bind="fieldProps('camera.verticalFlip')"
-            />
-          </UFormField>
-        </div>
-      </template>
-      <UFormField :label="t('fields.camera.overlayPath')" name="camera.overlayPath">
-        <template #hint>
-          <ConfigFieldHint path="camera.overlayPath" />
-        </template>
-        <USelectMenu
-          v-model="state.camera.overlayPath"
-          v-bind="fieldProps('camera.overlayPath')"
-          value-key="path"
-          label-key="name"
-          :items="overlays"
-          :placeholder="t('pages.config.camera.overlayNone')"
-          class="w-full"
+          </template>
+          <UInputNumber
+            v-model="state.camera.analogueGain"
+            v-bind="fieldProps('camera.analogueGain')"
+            :min="0"
+            :max="32"
+            :step="0.5"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField
+          :label="t('fields.camera.exposureCompensation')"
+          name="camera.exposureCompensation"
         >
-          <template #leading>
+          <template #hint>
+            <ConfigFieldHint
+              path="camera.exposureCompensation"
+              :help="t('pages.config.camera.exposureCompensationHint')"
+            />
+          </template>
+          <UInputNumber
+            v-model="state.camera.exposureCompensation"
+            v-bind="fieldProps('camera.exposureCompensation')"
+            :min="-10"
+            :max="10"
+            :step="0.5"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.whiteBalance')" name="camera.whiteBalance">
+          <template #hint>
+            <ConfigFieldHint path="camera.whiteBalance" :options="whiteBalanceItems" />
+          </template>
+          <USelect
+            v-model="state.camera.whiteBalance"
+            v-bind="fieldProps('camera.whiteBalance')"
+            :items="whiteBalanceItems"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.denoise')" name="camera.denoise">
+          <template #hint>
+            <ConfigFieldHint
+              path="camera.denoise"
+              :help="t('pages.config.camera.denoiseHint')"
+              :options="denoiseItems"
+            />
+          </template>
+          <USelect
+            v-model="state.camera.denoise"
+            v-bind="fieldProps('camera.denoise')"
+            :items="denoiseItems"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.autofocusMode')" name="camera.autofocusMode">
+          <template #hint>
+            <ConfigFieldHint
+              path="camera.autofocusMode"
+              :help="t('pages.config.camera.autofocusModeHint')"
+              :options="autofocusModeItems"
+            />
+          </template>
+          <USelect
+            v-model="state.camera.autofocusMode"
+            v-bind="fieldProps('camera.autofocusMode')"
+            :items="autofocusModeItems"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.rotation')" name="camera.rotation">
+          <template #hint>
+            <ConfigFieldHint
+              path="camera.rotation"
+              :help="t('pages.config.camera.rotationHint')"
+              :options="rotationItems"
+            />
+          </template>
+          <USelect
+            v-model="state.camera.rotation"
+            v-bind="fieldProps('camera.rotation')"
+            :items="rotationItems"
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.horizontalFlip')" name="camera.horizontalFlip">
+          <template #label="{ label }">
+            <span class="inline-flex items-center gap-1.5">
+              {{ label }}
+              <ConfigFieldHint path="camera.horizontalFlip" />
+            </span>
+          </template>
+          <USwitch
+            v-model="state.camera.horizontalFlip"
+            v-bind="fieldProps('camera.horizontalFlip')"
+          />
+        </UFormField>
+        <UFormField :label="t('fields.camera.verticalFlip')" name="camera.verticalFlip">
+          <template #label="{ label }">
+            <span class="inline-flex items-center gap-1.5">
+              {{ label }}
+              <ConfigFieldHint path="camera.verticalFlip" />
+            </span>
+          </template>
+          <USwitch v-model="state.camera.verticalFlip" v-bind="fieldProps('camera.verticalFlip')" />
+        </UFormField>
+      </template>
+    </div>
+
+    <!-- The library is a group of the section, its overlays a list without a box of their own -->
+    <div class="mt-6 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <h3 class="text-highlighted heading-card">
+            {{ t('pages.config.camera.overlayLibrary') }}
+          </h3>
+        </div>
+        <UButton
+          :label="t('pages.config.camera.uploadOverlay')"
+          icon="i-lucide-upload"
+          size="sm"
+          color="neutral"
+          variant="outline"
+          :loading="uploading"
+          @click="fileInput?.click()"
+        />
+        <input
+          ref="fileInput"
+          type="file"
+          accept="image/png"
+          class="hidden"
+          @change="onOverlayFileChange"
+        />
+      </div>
+
+      <p v-if="!overlays.length" class="text-muted text-sm">
+        {{ t('pages.config.camera.overlayEmpty') }}
+      </p>
+      <ul v-else class="border-default divide-default divide-y rounded-md border">
+        <li
+          v-for="overlay in overlays"
+          :key="overlay.path"
+          class="flex items-center justify-between gap-2 px-3 py-2"
+        >
+          <span class="truncate text-sm">{{ overlay.name }}</span>
+          <div class="flex shrink-0 items-center gap-2">
+            <UBadge
+              v-if="state.camera.overlayPath === overlay.path"
+              color="primary"
+              variant="solid"
+            >
+              {{ t('pages.config.camera.overlayActive') }}
+            </UBadge>
             <UButton
-              v-if="state.camera.overlayPath"
-              icon="i-lucide-x"
+              v-else
+              :label="t('pages.config.camera.overlaySelect')"
+              size="xs"
+              color="neutral"
+              variant="outline"
+              @click="selectOverlay(overlay.path)"
+            />
+            <UButton
+              icon="i-lucide-download"
               size="xs"
               color="neutral"
               variant="ghost"
-              :aria-label="t('pages.config.camera.overlayClear')"
-              @click.stop="clearOverlay"
+              :to="overlayRepository.downloadUrl(overlay.name)"
+              target="_blank"
+              :aria-label="t('pages.config.camera.overlayDownload')"
             />
-          </template>
-          <template #default="{ item, ui }">
-            <span
-              v-if="item?.name ?? overlayFileName"
-              data-slot="value"
-              :class="ui.value?.({ class: undefined })"
-            >
-              {{ item?.name ?? overlayFileName }}
-            </span>
-            <span v-else data-slot="placeholder" :class="ui.placeholder?.({ class: undefined })">
-              {{ t('pages.config.camera.overlayNone') }}
-            </span>
-          </template>
-        </USelectMenu>
-      </UFormField>
-
-      <!-- The library is a group of the section, its overlays a list without a box of their own -->
-      <div class="flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5">
-            <h3 class="text-highlighted heading-card">
-              {{ t('pages.config.camera.overlayLibrary') }}
-            </h3>
+            <UButton
+              icon="i-lucide-trash-2"
+              size="xs"
+              color="error"
+              variant="ghost"
+              :aria-label="t('pages.config.camera.overlayDelete')"
+              @click="deleteOverlay(overlay.name)"
+            />
           </div>
-          <UButton
-            :label="t('pages.config.camera.uploadOverlay')"
-            icon="i-lucide-upload"
-            size="sm"
-            color="neutral"
-            variant="outline"
-            :loading="uploading"
-            @click="fileInput?.click()"
-          />
-          <input
-            ref="fileInput"
-            type="file"
-            accept="image/png"
-            class="hidden"
-            @change="onOverlayFileChange"
-          />
-        </div>
-
-        <p v-if="!overlays.length" class="text-muted text-sm">
-          {{ t('pages.config.camera.overlayEmpty') }}
-        </p>
-        <div v-else class="border-default divide-default divide-y rounded-md border">
-          <div
-            v-for="overlay in overlays"
-            :key="overlay.path"
-            class="flex items-center justify-between gap-2 px-3 py-2"
-          >
-            <span class="truncate text-sm">{{ overlay.name }}</span>
-            <div class="flex shrink-0 items-center gap-2">
-              <UBadge
-                v-if="state.camera.overlayPath === overlay.path"
-                color="primary"
-                variant="solid"
-              >
-                {{ t('pages.config.camera.overlayActive') }}
-              </UBadge>
-              <UButton
-                v-else
-                :label="t('pages.config.camera.overlaySelect')"
-                size="xs"
-                color="neutral"
-                variant="outline"
-                @click="selectOverlay(overlay.path)"
-              />
-              <UButton
-                icon="i-lucide-download"
-                size="xs"
-                color="neutral"
-                variant="ghost"
-                :to="overlayRepository.downloadUrl(overlay.name)"
-                target="_blank"
-                :aria-label="t('pages.config.camera.overlayDownload')"
-              />
-              <UButton
-                icon="i-lucide-trash-2"
-                size="xs"
-                color="error"
-                variant="ghost"
-                :aria-label="t('pages.config.camera.overlayDelete')"
-                @click="deleteOverlay(overlay.name)"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+        </li>
+      </ul>
     </div>
   </UCard>
 </template>

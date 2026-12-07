@@ -61,8 +61,8 @@ export const LAYOUT_LIMITS = {
 export const MIN_SIZE_FRACTION = 0.05;
 
 /**
- * The server accepts up to 500 mm, a larger page would need a canvas too big for a low-power device.
- * It only requires more than zero, the editor works in whole millimeters.
+ * The range of a paper dimension in whole millimeters, the unit the editor works in.
+ * The server caps it at 500 mm, since a larger page would need a canvas too big for a low-power device.
  */
 export const PAPER_MIN_MM = 1;
 export const PAPER_MAX_MM = 500;

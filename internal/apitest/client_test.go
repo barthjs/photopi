@@ -135,7 +135,9 @@ func TestClient_Do(t *testing.T) {
 
 		client := apitest.NewClient(t, http.HandlerFunc(echo))
 
-		response := client.Do(http.MethodPost, "/", map[string]int{"n": 1})
+		response := client.Do(http.MethodPost, "/", map[string]int{
+			"n": 1,
+		})
 
 		response.AssertJSONPath("contentType", "application/json").AssertJSONPath("body", `{"n":1}`)
 	})
@@ -155,7 +157,9 @@ func TestClient_Do(t *testing.T) {
 
 		client := apitest.NewClient(t, http.HandlerFunc(echo))
 		body := apitest.Multipart{
-			Fields: map[string]string{"name": "value"},
+			Fields: map[string]string{
+				"name": "value",
+			},
 			Files: []apitest.File{
 				{
 					Field:   "file",

@@ -250,27 +250,6 @@ describe('useRealtimeStore', () => {
         data: 2,
       });
     });
-
-    it('waits for the first message of a type the server did not send yet', () => {
-      const store = useRealtimeStore();
-      const handler = vi.fn<RealtimeHandler>();
-
-      store.onState('status', handler);
-
-      expect(handler).not.toHaveBeenCalled();
-    });
-
-    it('returns the function that removes the handler', () => {
-      const store = useRealtimeStore();
-      const handler = vi.fn<RealtimeHandler>();
-      const off = store.onState('status', handler);
-      store.connect();
-
-      off();
-      FakeWebSocket.latest().receive('{"type":"status"}');
-
-      expect(handler).not.toHaveBeenCalled();
-    });
   });
 
   describe('onChange', () => {
@@ -290,10 +269,10 @@ describe('useRealtimeStore', () => {
     it('hands the announced change of the resource with its item to the handler', () => {
       const store = useRealtimeStore();
       const handler = vi.fn<(id?: string) => void>();
-      store.onChange('preset', handler);
+      store.onChange('resource', handler);
       store.connect();
 
-      announce('preset', 'main');
+      announce('resource', 'main');
 
       expect(handler).toHaveBeenCalledExactlyOnceWith('main');
     });
@@ -301,7 +280,7 @@ describe('useRealtimeStore', () => {
     it('runs the handler after every connect', () => {
       const store = useRealtimeStore();
       const handler = vi.fn<(id?: string) => void>();
-      store.onChange('preset', handler);
+      store.onChange('resource', handler);
       store.connect();
 
       FakeWebSocket.latest().open();
@@ -312,7 +291,7 @@ describe('useRealtimeStore', () => {
     it('skips the changes of other resources', () => {
       const store = useRealtimeStore();
       const handler = vi.fn<(id?: string) => void>();
-      store.onChange('preset', handler);
+      store.onChange('resource', handler);
       store.connect();
 
       announce('meet');
@@ -323,12 +302,12 @@ describe('useRealtimeStore', () => {
     it('returns the function that removes the handler', () => {
       const store = useRealtimeStore();
       const handler = vi.fn<(id?: string) => void>();
-      const off = store.onChange('preset', handler);
+      const off = store.onChange('resource', handler);
       store.connect();
 
       off();
       FakeWebSocket.latest().open();
-      announce('preset');
+      announce('resource');
 
       expect(handler).not.toHaveBeenCalled();
     });

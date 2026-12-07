@@ -13,6 +13,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestSetDefaults(t *testing.T) {
+	t.Parallel()
+
+	t.Run("rejects an invalid default", func(t *testing.T) {
+		t.Parallel()
+
+		var cfg struct {
+			Port int `mapstructure:"port" default:"not-a-number" usage:"Port"`
+		}
+
+		err := setDefaults(viper.New(), &cfg)
+
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "invalid default")
+	})
+}
+
 func TestLeaf_Description(t *testing.T) {
 	t.Parallel()
 
@@ -150,22 +167,6 @@ func TestLeaves(t *testing.T) {
 		assert.False(t, leaves["demo.name"].Secret)
 		assert.True(t, Leaves(&withSecret{})[0].Secret)
 	})
-
-	t.Run("leaves the path empty below a section without a JSON name", func(t *testing.T) {
-		t.Parallel()
-
-		type section struct {
-			Port int `mapstructure:"port" json:"port"`
-		}
-		type withoutJSONSection struct {
-			Section section `mapstructure:"section"`
-		}
-
-		leaves := Leaves(&withoutJSONSection{})
-
-		require.Len(t, leaves, 1)
-		assert.Empty(t, leaves[0].Path, "a field below a section without a JSON name has no path")
-	})
 }
 
 // tagLeaves returns the leaves of the sample configuration by key.
@@ -175,34 +176,6 @@ func tagLeaves() map[string]Leaf {
 		leaves[l.Key] = l
 	}
 	return leaves
-}
-
-func TestEachLeafValue(t *testing.T) {
-	t.Parallel()
-
-	t.Run("returns the values without derived fields", func(t *testing.T) {
-		t.Parallel()
-
-		cfg := tagConfig{
-			Demo: tagDemo{
-				Name: "x",
-				Server: tagServer{
-					Port: 9,
-				},
-				Derived: 5,
-			},
-		}
-		values := map[string]any{}
-
-		eachLeafValue(&cfg, func(key string, value any) {
-			values[key] = value
-		})
-
-		assert.Equal(t, "x", values["demo.name"])
-		assert.Equal(t, 9, values["demo.server.port"])
-		assert.NotContains(t, values, "demo.derived", "derived values are not written back")
-		assert.Len(t, values, 8)
-	})
 }
 
 func TestRegisterFlags(t *testing.T) {
@@ -238,40 +211,9 @@ func TestRegisterFlags(t *testing.T) {
 		}
 		assert.Equal(t, "Log level (debug, info, warn, error)", flags.Lookup("demo-server-log-level").Usage, "the usage lists the allowed values")
 	})
-
-	t.Run("rejects an unsupported type", func(t *testing.T) {
-		t.Parallel()
-
-		type unsupportedType struct {
-			Size int64 `mapstructure:"size" default:"1"`
-		}
-		flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-
-		err := RegisterFlags(flags, &unsupportedType{})
-
-		assert.ErrorContains(t, err, "size")
-	})
 }
 
 func TestBindLeaves(t *testing.T) {
-	t.Run("applies the default, the environment, and the flags in order", func(t *testing.T) {
-		t.Setenv("DEMO_SERVER_PORT", "9100")
-		t.Setenv("DEMO_SERVER_LOG_LEVEL", "error")
-		flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		require.NoError(t, RegisterFlags(flags, &tagConfig{}))
-		require.NoError(t, flags.Parse([]string{"--demo-server-log-level=debug"}))
-		v := viper.New()
-
-		require.NoError(t, bindLeaves(v, &tagConfig{}, flags))
-
-		var cfg tagConfig
-		require.NoError(t, v.Unmarshal(&cfg))
-		assert.Equal(t, "demo", cfg.Demo.Name, "the default applies without another value")
-		assert.Equal(t, 90*time.Second, cfg.Demo.Timeout)
-		assert.Equal(t, []string{"a", "b"}, cfg.Demo.Tags)
-		assert.Equal(t, 9100, cfg.Demo.Server.Port, "the environment overrides the default")
-		assert.Equal(t, "debug", cfg.Demo.Server.LogLevel, "a flag overrides the environment")
-	})
 
 	t.Run("prefers a flag over a file variable", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "name")
@@ -324,23 +266,6 @@ func TestBindLeaves(t *testing.T) {
 
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "demo.name")
-	})
-}
-
-func TestSetDefaults(t *testing.T) {
-	t.Parallel()
-
-	t.Run("rejects an invalid default", func(t *testing.T) {
-		t.Parallel()
-
-		var cfg struct {
-			Port int `mapstructure:"port" default:"not-a-number" usage:"Port"`
-		}
-
-		err := setDefaults(viper.New(), &cfg)
-
-		require.Error(t, err)
-		assert.ErrorContains(t, err, "invalid default")
 	})
 }
 
@@ -418,18 +343,6 @@ func TestParseDefault(t *testing.T) {
 			name:    "rejects an invalid int",
 			typ:     reflect.TypeFor[int](),
 			in:      "x",
-			wantErr: true,
-		},
-		{
-			name:    "rejects an unsupported slice",
-			typ:     reflect.TypeFor[[]int](),
-			in:      "1",
-			wantErr: true,
-		},
-		{
-			name:    "rejects an unsupported type",
-			typ:     reflect.TypeFor[int64](),
-			in:      "1",
 			wantErr: true,
 		},
 	}

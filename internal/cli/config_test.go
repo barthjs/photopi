@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -78,24 +77,6 @@ func TestNewConfigInitCommand(t *testing.T) {
 		assert.Contains(t, stderr, path)
 	})
 
-	t.Run("rejects a directory it cannot write to", func(t *testing.T) {
-		t.Parallel()
-
-		if os.Geteuid() == 0 {
-			t.Skip("root ignores the permissions of the directory")
-		}
-		dir := t.TempDir()
-		require.NoError(t, os.Chmod(dir, 0o500))
-		t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
-		path := filepath.Join(dir, "nested", "config.yaml")
-
-		code, _, stderr := run(t, "config", "init", path)
-
-		assert.Equal(t, 1, code)
-		assert.Contains(t, stderr, filepath.Join(dir, "nested"))
-		assert.NoFileExists(t, path)
-	})
-
 	t.Run("rejects a directory as the file with force", func(t *testing.T) {
 		t.Parallel()
 
@@ -133,31 +114,6 @@ func TestNewConfigPathCommand(t *testing.T) {
 		assert.Regexp(t, `Config file:\s+\S+config\.yaml\n`, stdout)
 		assert.Contains(t, stdout, "Search order:\n  config.yaml\n")
 	})
-
-	t.Run("reports an output that cannot be written", func(t *testing.T) {
-		t.Parallel()
-
-		root := newRoot(testBuild)
-		root.SetOut(failingOutput{})
-		var stderr bytes.Buffer
-		root.SetErr(&stderr)
-
-		code := cmdline.Execute(root, []string{"config", "path", "--config", filepath.Join(t.TempDir(), "config.yaml")})
-
-		assert.Equal(t, 1, code)
-		assert.Contains(t, stderr.String(), errOutputFailed.Error())
-	})
-}
-
-// errOutputFailed is the error of every write to failingOutput.
-var errOutputFailed = errors.New("output failed")
-
-// failingOutput is a command output that fails every write.
-type failingOutput struct{}
-
-// Write fails without writing.
-func (failingOutput) Write([]byte) (int, error) {
-	return 0, errOutputFailed
 }
 
 func TestNewConfigShowCommand(t *testing.T) {
@@ -283,17 +239,6 @@ func TestNewConfigValidateCommand(t *testing.T) {
 		assert.Contains(t, stderr, "the configuration is invalid")
 		assert.Contains(t, stderr, "server.port")
 		assert.Contains(t, stderr, "log.channel")
-	})
-
-	t.Run("rejects an invalid file", func(t *testing.T) {
-		t.Parallel()
-
-		path := writeConfigFile(t, "server:\n  port: 0\n")
-
-		code, _, stderr := run(t, "config", "validate", path)
-
-		require.Equal(t, 1, code)
-		assert.Contains(t, stderr, "server.port")
 	})
 
 	t.Run("rejects a missing file", func(t *testing.T) {

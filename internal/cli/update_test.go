@@ -6,6 +6,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/barthjs/photopi/internal/cmdline"
+	"github.com/barthjs/photopi/internal/update"
 )
 
 func TestPrintUpdateCheck(t *testing.T) {
@@ -60,4 +63,20 @@ func TestPrintUpdateCheck(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNewUpdateApplyCommand(t *testing.T) {
+	t.Parallel()
+
+	t.Run("rejects an installation that cannot update itself", func(t *testing.T) {
+		t.Parallel()
+		cmd := newUpdateApplyCommand(cmdline.Build{
+			Version: "dev",
+		})
+		cmd.SetContext(t.Context())
+
+		err := cmd.RunE(cmd, nil)
+
+		require.ErrorIs(t, err, update.ErrDevelopmentBuild)
+	})
 }

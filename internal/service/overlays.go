@@ -33,10 +33,10 @@ type OverlayService struct {
 }
 
 // NewOverlayService creates an OverlayService.
-func NewOverlayService(options OverlayOptions, store *store.OverlayStore) *OverlayService {
+func NewOverlayService(options OverlayOptions, overlaies *store.OverlayStore) *OverlayService {
 	return &OverlayService{
 		options: options,
-		store:   store,
+		store:   overlaies,
 	}
 }
 
@@ -46,8 +46,8 @@ func (s *OverlayService) List(ctx context.Context) ([]domain.Overlay, error) {
 }
 
 // Get fetches the raw bytes of the overlay at a storage path, or apperr.ErrNotFound if it does not exist.
-func (s *OverlayService) Get(ctx context.Context, path string) ([]byte, error) {
-	return s.store.Get(ctx, path)
+func (s *OverlayService) Get(ctx context.Context, objectPath string) ([]byte, error) {
+	return s.store.Get(ctx, objectPath)
 }
 
 // Create stores data as an overlay under the sanitized filename of the upload with the .png extension,

@@ -99,7 +99,7 @@ function onPreviewError(): void {
 const videoEl = useTemplateRef<HTMLVideoElement>('videoEl');
 const previewImgEl = useTemplateRef<HTMLImageElement>('previewImgEl');
 let mediaStream: MediaStream | null = null;
-// Set on unmount, so work that finishes later, such as opening the webcam, releases what it got
+// Set on unmount, so work that finishes later releases what it got
 let unmounted = false;
 
 // The full-screen box the media and its overlay fit into without cropping.
@@ -446,9 +446,11 @@ function onStartPressed(): void {
       />
     </Transition>
 
-    <!-- The light uses literal white instead of a theme color, since it lights the guests in both modes. -->
     <Transition name="screen-light">
-      <div v-if="lighting" class="absolute inset-0 z-10 flex items-center justify-center bg-white">
+      <div
+        v-if="lighting"
+        class="bg-screen-light absolute inset-0 z-10 flex items-center justify-center"
+      >
         <div class="bg-elevated text-highlighted rounded-full px-8 py-4 text-3xl font-semibold">
           {{ t('pages.capture.smile') }}
         </div>

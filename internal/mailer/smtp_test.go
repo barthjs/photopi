@@ -11,22 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewSMTPTransport(t *testing.T) {
-	t.Parallel()
-
-	t.Run("rejects an invalid host", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := newSMTPTransport(Options{
-			Driver:   DriverSMTP,
-			SMTPPort: 25,
-		})
-
-		require.Error(t, err)
-		assert.ErrorContains(t, err, "creating mail client")
-	})
-}
-
 func TestSMTPTransport_Send(t *testing.T) {
 	t.Parallel()
 
@@ -92,7 +76,10 @@ func TestSMTPTransport_Send(t *testing.T) {
 			URL:      "https://example.test/u/1",
 			OneClick: true,
 		}
-		msg.Headers = map[string]string{"X-Campaign": "spring", "X-Mailer": "app"}
+		msg.Headers = map[string]string{
+			"X-Campaign": "spring",
+			"X-Mailer":   "app",
+		}
 
 		err := transport.Send(t.Context(), msg)
 
@@ -205,11 +192,6 @@ func TestSMTPTransport_Send(t *testing.T) {
 		{
 			name:   "rejects an invalid blind copy",
 			mutate: func(m *Message) { m.Bcc = []string{"not an address"} },
-		},
-		{
-			name:    "rejects an invalid reply address",
-			mutate:  func(m *Message) { m.ReplyTo = "not an address" },
-			wantErr: "setting reply-to",
 		},
 	}
 

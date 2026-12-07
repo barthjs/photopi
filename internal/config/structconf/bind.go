@@ -140,7 +140,7 @@ func bindLeaves(v *viper.Viper, cfg any, flags *pflag.FlagSet) error {
 		v.SetDefault(l.Key, value)
 
 		// Bind the exact environment variable for this key. This is deliberately explicit rather than AutomaticEnv,
-		// which would let a system variable that collides with a parent key (for example, MAIL) shadow a whole subtree.
+		// which would let a system variable that collides with a parent key shadow a whole subtree.
 		_ = v.BindEnv(l.Key, l.Env)
 
 		if err := bindFileValue(v, l, flags); err != nil {

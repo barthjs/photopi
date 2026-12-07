@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 	"golang.org/x/text/message"
 	"golang.org/x/text/number"
 )
@@ -45,6 +46,19 @@ func FormatDateTime(locale string, t time.Time) string {
 		return t.Format(layouts.dateTime)
 	}
 	return t.Format(isoDateTime)
+}
+
+// CountryName returns the name of the country with the ISO 3166-1 alpha-2 code in the language of the locale,
+// or the code itself for a code it does not know.
+func CountryName(locale, code string) string {
+	region, err := language.ParseRegion(code)
+	if err != nil {
+		return code
+	}
+	if name := display.Regions(tag(locale)).Name(region); name != "" {
+		return name
+	}
+	return code
 }
 
 // base returns the language of a locale without region or script.

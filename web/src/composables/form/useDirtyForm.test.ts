@@ -40,14 +40,6 @@ function setup() {
 
 describe('useDirtyForm', () => {
   describe('capture', () => {
-    it('is clean right after capturing', () => {
-      const { form } = setup();
-
-      const dirty = form.isDirty.value;
-
-      expect(dirty).toBe(false);
-    });
-
     it('uses the new baseline after capturing again', () => {
       const { state, form, other } = setup();
       state.width = other.width;

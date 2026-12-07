@@ -11,7 +11,7 @@ const (
 	JobPending JobStatus = "pending"
 	// JobPrinting is a print the printer queue holds and is printing or about to print.
 	JobPrinting JobStatus = "printing"
-	// JobWaiting is a print the printer queue keeps while it is stopped, for example without paper.
+	// JobWaiting is a print the printer queue keeps while it is stopped.
 	JobWaiting JobStatus = "waiting"
 	JobDone    JobStatus = "done"
 	JobFailed  JobStatus = "failed"

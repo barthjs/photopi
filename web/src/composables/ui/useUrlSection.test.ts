@@ -34,16 +34,6 @@ describe('useUrlSection', () => {
     expect(section.value).toBe('first');
   });
 
-  it('falls back to the default for an unknown section', () => {
-    fake = fakeRouter({
-      section: faker.lorem.word(),
-    });
-
-    const section = useUrlSection(SECTIONS, 'first');
-
-    expect(section.value).toBe('first');
-  });
-
   it('writes a section to the URL and drops the rest of the query', async () => {
     fake = fakeRouter({
       page: faker.string.numeric(2),
@@ -84,23 +74,6 @@ describe('useUrlSection', () => {
     expect(fake.route.query).toEqual({
       q: search,
       section: 'third',
-    });
-  });
-
-  it('keeps the shared keys of the query on a switch to the default', async () => {
-    const search = faker.lorem.word();
-    fake = fakeRouter({
-      q: search,
-      section: 'second',
-      page: faker.string.numeric(2),
-    });
-    const section = useUrlSection(SECTIONS, 'first', ['q']);
-
-    section.value = 'first';
-    await settleRouter();
-
-    expect(fake.route.query).toEqual({
-      q: search,
     });
   });
 

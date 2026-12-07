@@ -12,7 +12,7 @@
 // Every message can format with the functions number, date, and datetime,
 // which follow the conventions of the catalog's locale.
 //
-// WithMissingKeyHandler reports keys a locale does not translate, for example as a warning in development.
+// WithMissingKeyHandler reports keys a locale does not translate.
 package i18n
 
 import (

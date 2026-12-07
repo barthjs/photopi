@@ -11,7 +11,7 @@ import { applyThemeColors } from '@/lib/app/theme';
 import { syncThemeColor } from '@/lib/browser/themeColor';
 import { catchFatalErrors } from '@/lib/pwa/fatalError';
 import { registerServiceWorker } from '@/lib/pwa/serviceWorker';
-import { i18n, setLocaleFromBackend } from '@/i18n';
+import { i18n, setLocale } from '@/i18n';
 import { router } from '@/router';
 import { useAuthStore } from '@/stores/auth';
 import { useMetaStore } from '@/stores/meta';
@@ -50,7 +50,7 @@ useRealtimeStore().connect();
 void useMetaStore()
   .load()
   .then((meta) => {
-    setLocaleFromBackend(meta.language);
+    setLocale(meta.language);
     applyThemeColors(meta.theme);
   })
   .catch((err: unknown) => {

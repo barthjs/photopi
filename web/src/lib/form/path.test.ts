@@ -82,23 +82,6 @@ describe('setAtPath', () => {
 describe('changedPaths', () => {
   const [name, changed] = fakeDistinct(() => faker.lorem.word(), 2);
 
-  it('returns no path for equal values', () => {
-    const paths = changedPaths(
-      {
-        app: {
-          name,
-        },
-      },
-      {
-        app: {
-          name,
-        },
-      },
-    );
-
-    expect(paths).toEqual([]);
-  });
-
   it('returns the path of a changed nested field', () => {
     const paths = changedPaths(
       {

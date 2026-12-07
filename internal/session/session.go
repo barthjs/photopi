@@ -69,9 +69,8 @@ func New(options Options, opts ...Option) (*scs.SessionManager, error) {
 	sm.HashTokenInStore = true
 	sm.Cookie.HttpOnly = true
 	sm.Cookie.Persist = !s.rememberMe
-	// Lax (not Strict) so the session cookie is sent on top-level navigations from other sites into the app,
-	// such as a redirect back from a login provider. Lax still withholds the cookie from cross-site POST, PUT, and DELETE requests,
-	// which keeps the session safe from CSRF.
+	// Lax (not Strict) so the session cookie is sent on the redirect back from a login provider.
+	// Lax still withholds the cookie from cross-site POST, PUT, and DELETE requests, which keeps the session safe from CSRF.
 	sm.Cookie.SameSite = http.SameSiteLaxMode
 	sm.Cookie.Secure = options.SecureCookie
 	sm.Cookie.Name = options.CookieName

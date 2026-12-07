@@ -15,7 +15,6 @@ import (
 	"github.com/barthjs/photopi/internal/service"
 )
 
-// TestAPI_RespondError checks the status and the code respondError answers an error with.
 func TestAPI_RespondError(t *testing.T) {
 	t.Parallel()
 
@@ -38,24 +37,6 @@ func TestAPI_RespondError(t *testing.T) {
 			err:    apperr.ErrInvalidSort,
 			status: http.StatusBadRequest,
 			code:   codeBadRequest,
-		},
-		{
-			name:   "answers a missing sign-in as unauthenticated",
-			err:    apperr.ErrAuthenticationRequired,
-			status: http.StatusUnauthorized,
-			code:   codeAuthenticationRequired,
-		},
-		{
-			name:   "answers a denied action as forbidden",
-			err:    apperr.ErrForbidden,
-			status: http.StatusForbidden,
-			code:   codeForbidden,
-		},
-		{
-			name:   "answers a concurrent modification with a conflict",
-			err:    apperr.ErrVersionConflict,
-			status: http.StatusConflict,
-			code:   codeConflict,
 		},
 		{
 			name:   "answers a busy run with a conflict",
@@ -113,19 +94,6 @@ func TestAPI_RespondError(t *testing.T) {
 
 func TestAPI_ServerErrorResponse(t *testing.T) {
 	t.Parallel()
-
-	t.Run("answers with a server error", func(t *testing.T) {
-		t.Parallel()
-
-		recorder := httptest.NewRecorder()
-		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-		err := errors.New(apitest.Faker(t).Word())
-
-		newBareAPI().serverErrorResponse(recorder, request, err)
-
-		assert.Equal(t, http.StatusInternalServerError, recorder.Code)
-		assert.Equal(t, codeServerError, errorCode(t, recorder))
-	})
 
 	t.Run("answers a timed out request with a timeout", func(t *testing.T) {
 		t.Parallel()

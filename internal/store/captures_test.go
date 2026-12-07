@@ -33,50 +33,53 @@ func TestCaptureStore_ListByRun(t *testing.T) {
 	t.Run("returns the captures of the run ordered by index", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		storage := newTestStorage(t)
 		// The clock went back between the shots, the image index still decides the order
-		putFile(t, storage, "captures/a/x_000002-02_20260101-000000.jpg", []byte("x"))
-		putFile(t, storage, "captures/a/x_000002-01_20260101-120000.jpg", []byte("x"))
-		putFile(t, storage, "captures/b/x_000002-10_20260101-000000.jpg", []byte("x"))
-		putFile(t, storage, "captures/a/x_000003-01_20260101-000000.jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000002-02_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000002-01_"+captureStamp(day, 0, "120000")+".jpg", []byte("x"))
+		putFile(t, storage, "captures/b/x_000002-10_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000003-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
 
 		paths, err := newTestCaptureStore(storage).ListByRun(t.Context(), 2, false)
 
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"captures/a/x_000002-01_20260101-120000.jpg",
-			"captures/a/x_000002-02_20260101-000000.jpg",
-			"captures/b/x_000002-10_20260101-000000.jpg",
+			"captures/a/x_000002-01_" + captureStamp(day, 0, "120000") + ".jpg",
+			"captures/a/x_000002-02_" + captureStamp(day, 0, "000000") + ".jpg",
+			"captures/b/x_000002-10_" + captureStamp(day, 0, "000000") + ".jpg",
 		}, paths)
 	})
 
 	t.Run("returns the originals of the run", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		storage := newTestStorage(t)
-		putFile(t, storage, "captures/a/x_000002-01_20260101-000000.jpg", []byte("x"))
-		putFile(t, storage, "originals/a/x_000002-01_20260101-000000.jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000002-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
+		putFile(t, storage, "originals/a/x_000002-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
 
 		paths, err := newTestCaptureStore(storage).ListByRun(t.Context(), 2, true)
 
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"originals/a/x_000002-01_20260101-000000.jpg",
+			"originals/a/x_000002-01_" + captureStamp(day, 0, "000000") + ".jpg",
 		}, paths)
 	})
 
 	t.Run("skips files that are no capture", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		storage := newTestStorage(t)
-		putFile(t, storage, "captures/a/x_000002-01_20260101-000000.jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000002-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
 		putFile(t, storage, "captures/a/x_000002-collage-1_0a1b2c3d.jpg", []byte("x"))
 
 		paths, err := newTestCaptureStore(storage).ListByRun(t.Context(), 2, false)
 
 		require.NoError(t, err)
 		assert.Equal(t, []string{
-			"captures/a/x_000002-01_20260101-000000.jpg",
+			"captures/a/x_000002-01_" + captureStamp(day, 0, "000000") + ".jpg",
 		}, paths)
 	})
 }
@@ -87,15 +90,16 @@ func TestCaptureFileName(t *testing.T) {
 	t.Run("names the file after the run, the image, and the time it was taken", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		name := captureFileName(domain.Capture{
 			Event:      "party",
 			Prefix:     "Party",
 			Run:        11,
 			ImageIndex: 1,
-			TakenAt:    time.Date(2026, 9, 6, 14, 4, 23, 0, time.UTC),
+			TakenAt:    time.Date(day.Year(), day.Month(), day.Day(), 14, 4, 23, 0, time.UTC),
 		})
 
-		assert.Equal(t, "Party_000011-01_20260906-140423.jpg", name)
+		assert.Equal(t, "Party_000011-01_"+captureStamp(day, 0, "140423")+".jpg", name)
 	})
 }
 
@@ -105,11 +109,12 @@ func TestCaptureStore_Delete(t *testing.T) {
 	t.Run("removes the capture, its original, and its thumbnail from the storage and the listing", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		storage := newTestStorage(t)
-		putFile(t, storage, "captures/a/x_000004-01_20260101-000000.jpg", []byte("x"))
-		putFile(t, storage, "originals/a/x_000004-01_20260101-000000.jpg", []byte("x"))
-		putFile(t, storage, "thumbnails/a/x_000004-01_20260101-000000.jpg", []byte("x"))
-		putFile(t, storage, "captures/a/x_000004-02_20260101-000000.jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000004-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
+		putFile(t, storage, "originals/a/x_000004-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
+		putFile(t, storage, "thumbnails/a/x_000004-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000004-02_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
 		st := newTestCaptureStore(storage)
 		_, err := st.List(t.Context(), false)
 		require.NoError(t, err)
@@ -117,7 +122,7 @@ func TestCaptureStore_Delete(t *testing.T) {
 		err = st.Delete(t.Context(), 4, 1)
 
 		require.NoError(t, err)
-		assert.Equal(t, []string{"captures/a/x_000004-02_20260101-000000.jpg"}, listFiles(t, storage, "captures/"))
+		assert.Equal(t, []string{"captures/a/x_000004-02_" + captureStamp(day, 0, "000000") + ".jpg"}, listFiles(t, storage, "captures/"))
 		assert.Empty(t, listFiles(t, storage, "originals/"))
 		assert.Empty(t, listFiles(t, storage, "thumbnails/"))
 		captures, err := st.List(t.Context(), false)
@@ -143,9 +148,11 @@ func TestParseTakenAt(t *testing.T) {
 	t.Run("reads the time in the local time zone", func(t *testing.T) {
 		t.Parallel()
 
-		takenAt := parseTakenAt("20260906-140423")
+		day := newTestDay(t)
 
-		assert.Equal(t, time.Date(2026, 9, 6, 14, 4, 23, 0, time.Local), takenAt)
+		takenAt := parseTakenAt(captureStamp(day, 0, "140423"))
+
+		assert.Equal(t, time.Date(day.Year(), day.Month(), day.Day(), 14, 4, 23, 0, time.Local), takenAt)
 	})
 
 	t.Run("returns zero for a suffix that is no time", func(t *testing.T) {
@@ -187,4 +194,17 @@ func TestCaptureFolder(t *testing.T) {
 
 		assert.Equal(t, originalsFolder, folder)
 	})
+}
+
+// newTestDay returns the start of a random day in the local time zone.
+func newTestDay(t *testing.T) time.Time {
+	t.Helper()
+
+	day := apitest.Faker(t).Date()
+	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.Local)
+}
+
+// captureStamp returns the time a capture file name holds, the given days after day at the clock time hhmmss.
+func captureStamp(day time.Time, days int, clock string) string {
+	return day.AddDate(0, 0, days).Format("20060102") + "-" + clock
 }

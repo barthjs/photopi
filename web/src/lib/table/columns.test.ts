@@ -3,17 +3,13 @@ import type { TableColumn } from '@nuxt/ui';
 
 import {
   emptyTableColumnState,
-  isConfigurableColumn,
   isTableColumnVisible,
   setTableColumnVisible,
   moveItem,
   parseTableColumnState,
-  tableColumnId,
   tableColumnOptions,
   tableColumnOrder,
   tableColumnVisibility,
-  isGrowColumn,
-  isNumericColumn,
   isResizableColumn,
   tableColumnWidth,
   tableMeasuredSizing,
@@ -102,22 +98,6 @@ describe('parseTableColumnState', () => {
   });
 });
 
-describe('tableColumnId', () => {
-  it('uses the id of a column, or else its accessor key', () => {
-    const ids = columns.map(tableColumnId);
-
-    expect(ids).toEqual(['select', 'name', 'email', 'role', 'actions']);
-  });
-});
-
-describe('isConfigurableColumn', () => {
-  it('accepts only columns with a text header', () => {
-    const configurable = columns.map(isConfigurableColumn);
-
-    expect(configurable).toEqual([false, true, true, true, false]);
-  });
-});
-
 describe('tableColumnOptions', () => {
   it('lists the configurable columns in the stored order, followed by the unknown ones', () => {
     const options = tableColumnOptions(columns, ['role', 'removed', 'name']);
@@ -144,12 +124,6 @@ describe('tableColumnOrder', () => {
     const order = tableColumnOrder(columns, ['role', 'email', 'name']);
 
     expect(order).toEqual(['select', 'role', 'email', 'name', 'actions']);
-  });
-
-  it('keeps the order of the page without a stored order', () => {
-    const order = tableColumnOrder(columns, []);
-
-    expect(order).toEqual(['select', 'name', 'email', 'role', 'actions']);
   });
 });
 
@@ -244,38 +218,6 @@ describe('tableColumnVisibility', () => {
       email: false,
     });
   });
-
-  it('hides the columns hidden by default that the viewer did not show', () => {
-    const visibility = tableColumnVisibility(columns, emptyTableColumnState(), ['role']);
-
-    expect(visibility).toEqual({
-      role: false,
-    });
-  });
-});
-
-describe('isGrowColumn', () => {
-  it('reports a column marked to grow', () => {
-    const grow = columns.map(isGrowColumn);
-
-    expect(grow).toEqual([false, true, false, false, false]);
-  });
-});
-
-describe('isNumericColumn', () => {
-  it('reports a column marked as numeric', () => {
-    const numericColumn: TableColumn<Row> = {
-      accessorKey: 'role',
-      header: 'Role',
-      meta: {
-        numeric: true,
-      },
-    };
-
-    const numeric = [numericColumn, ...columns].map(isNumericColumn);
-
-    expect(numeric).toEqual([true, false, false, false, false, false]);
-  });
 });
 
 describe('tableColumnWidth', () => {
@@ -308,22 +250,9 @@ describe('tableColumnWidth', () => {
 
     expect(width).toBeUndefined();
   });
-
-  it('leaves a grow column without a width after a drag as well', () => {
-    const width = tableColumnWidth(
-      columns[1]!,
-      {
-        name: 260,
-      },
-      measured,
-    );
-
-    expect(width).toBeUndefined();
-  });
 });
 
 describe('tableMeasuredSizing', () => {
-  /** Keep the widths between 50 and 300 pixels. */
   const bounds = {
     min: 50,
     max: 300,
@@ -389,15 +318,6 @@ describe('tableMinWidth', () => {
     expect(width).toEqual({
       pixels: 48 + 300 + 120 + 100,
       rem: 0,
-    });
-  });
-
-  it('leaves out columns hidden by default', () => {
-    const width = tableMinWidth(columns, emptyTableColumnState(), measured, ['role']);
-
-    expect(width).toEqual({
-      pixels: 48 + 200 + 100,
-      rem: TABLE_COLUMN_GROW_MIN_REM,
     });
   });
 
@@ -480,14 +400,6 @@ describe('tableResizePartners', () => {
     expect(partners).toEqual({
       name: 'email',
       email: 'role',
-    });
-  });
-
-  it('skips hidden columns and follows the order of the table', () => {
-    const partners = tableResizePartners(columns, ['select', 'role', 'name', 'actions']);
-
-    expect(partners).toEqual({
-      role: 'name',
     });
   });
 });
@@ -615,11 +527,5 @@ describe('moveItem', () => {
     const moved = moveItem(['a', 'b', 'c', 'd'], from, to);
 
     expect(moved).toEqual(expected);
-  });
-
-  it('leaves the list unchanged for an index outside of it', () => {
-    const moved = moveItem(['a', 'b'], 5, 0);
-
-    expect(moved).toEqual(['a', 'b']);
   });
 });

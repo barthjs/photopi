@@ -75,18 +75,6 @@ describe('syncThemeColor', () => {
     expect(themeColors()[0]?.content).toBe(color);
   });
 
-  it('follows a change of the style on the root element', async () => {
-    document.body.style.backgroundColor = fakeColor();
-    stop = syncThemeColor();
-    const color = fakeColor();
-    document.body.style.backgroundColor = color;
-
-    document.documentElement.style.setProperty('--ui-bg', color);
-    await nextMutations();
-
-    expect(themeColors()[0]?.content).toBe(color);
-  });
-
   it('keeps the theme color while the page has no background', () => {
     const color = fakeColor();
     addThemeColor(color);

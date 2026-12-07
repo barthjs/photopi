@@ -124,7 +124,9 @@ func TestNewFS(t *testing.T) {
 	t.Run("ignores other files", func(t *testing.T) {
 		t.Parallel()
 
-		fsys := catalogs(map[string]string{"en": `{"a": "b"}`})
+		fsys := catalogs(map[string]string{
+			"en": `{"a": "b"}`,
+		})
 		fsys["locales/README.md"] = &fstest.MapFile{
 			Data: []byte("not a catalog"),
 		}
@@ -141,23 +143,31 @@ func TestNewFS(t *testing.T) {
 		wantErr string
 	}{
 		{
-			name:    "rejects a missing default locale",
-			fsys:    catalogs(map[string]string{"de": `{"a": "b"}`}),
+			name: "rejects a missing default locale",
+			fsys: catalogs(map[string]string{
+				"de": `{"a": "b"}`,
+			}),
 			wantErr: `default locale "en" catalog is missing`,
 		},
 		{
-			name:    "rejects invalid json",
-			fsys:    catalogs(map[string]string{"en": `{`}),
+			name: "rejects invalid json",
+			fsys: catalogs(map[string]string{
+				"en": `{`,
+			}),
 			wantErr: `parsing locale "en"`,
 		},
 		{
-			name:    "rejects a leaf that is no string",
-			fsys:    catalogs(map[string]string{"en": `{"a": {"b": 1}}`}),
+			name: "rejects a leaf that is no string",
+			fsys: catalogs(map[string]string{
+				"en": `{"a": {"b": 1}}`,
+			}),
 			wantErr: `key "a.b" must be a string or object`,
 		},
 		{
-			name:    "rejects an invalid placeholder",
-			fsys:    catalogs(map[string]string{"en": `{"a": "{{.Name"}`}),
+			name: "rejects an invalid placeholder",
+			fsys: catalogs(map[string]string{
+				"en": `{"a": "{{.Name"}`,
+			}),
 			wantErr: `locale "en" key "a"`,
 		},
 		{
@@ -181,7 +191,9 @@ func TestNewFS(t *testing.T) {
 	t.Run("rejects an invalid catalog with options", func(t *testing.T) {
 		t.Parallel()
 
-		files := catalogs(map[string]string{"en": `{"broken": "{{"}`})
+		files := catalogs(map[string]string{
+			"en": `{"broken": "{{"}`,
+		})
 
 		_, err := i18n.NewFS(files, i18n.WithMissingKeyHandler(func(string, string) {}))
 
@@ -222,8 +234,10 @@ func TestBundle_T(t *testing.T) {
 			name:   "renders placeholders",
 			locale: "de",
 			key:    "greeting",
-			data:   map[string]string{"Name": "Ada"},
-			want:   "Hallo Ada",
+			data: map[string]string{
+				"Name": "Ada",
+			},
+			want: "Hallo Ada",
 		},
 		{
 			name:   "flattens nested keys",
@@ -241,8 +255,10 @@ func TestBundle_T(t *testing.T) {
 			name:   "falls back for an unknown locale",
 			locale: "fr",
 			key:    "greeting",
-			data:   map[string]string{"Name": "Ada"},
-			want:   "Hello Ada",
+			data: map[string]string{
+				"Name": "Ada",
+			},
+			want: "Hello Ada",
 		},
 		{
 			name:   "returns the key when no translation exists",
@@ -254,8 +270,10 @@ func TestBundle_T(t *testing.T) {
 			name:   "returns the raw text when rendering fails",
 			locale: "en",
 			key:    "broken",
-			data:   map[string]string{"Name": "Ada"},
-			want:   "Value {{.Name.Missing}}",
+			data: map[string]string{
+				"Name": "Ada",
+			},
+			want: "Value {{.Name.Missing}}",
 		},
 	}
 

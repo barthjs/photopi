@@ -5,8 +5,7 @@ const alias = {
   '@': fileURLToPath(new URL('./src', import.meta.url)),
 };
 
-// Unit tests run in node. Only tests that need browser APIs, such as the document or the location,
-// carry the .dom.test.ts suffix and run in happy-dom.
+// Unit tests run in node. Only tests that need browser APIs carry the .dom.test.ts suffix and run in happy-dom.
 export default defineConfig({
   test: {
     coverage: {

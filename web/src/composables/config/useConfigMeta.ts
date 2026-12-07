@@ -10,7 +10,7 @@ export type ConfigMeta<T> = {
   file: ConfigFile;
 };
 
-/** Connect the explanations to the secrets and the changes of a configuration form. */
+/** The secrets and the changes of a configuration form, which the explanations of its settings read. */
 export type ConfigMetaOptions<T> = {
   // savedSecrets reports by path whether each secret is set on the server, so its keys are the secret paths
   savedSecrets: Ref<Record<string, boolean>>;

@@ -15,8 +15,8 @@ updates itself. The update downloads the release for the platform, verifies it a
 replaces the binary, and restarts PhotoPi. The web interface reloads once the new version answers.
 A service keeps running across the restart.
 
-`photopi update apply` installs the latest release from the command line. A running instance keeps the old version
-until its next restart.
+`photopi update apply` installs the latest release from the command line.
+A running instance keeps the old version until its next restart.
 
 ## Installations that update elsewhere
 

@@ -103,7 +103,7 @@ const { mutate: logout, pending: loggingOut } = useMutation(async () => authStor
     :home-to="{
       name: 'welcome',
     }"
-    storage-key="admin"
+    storage-key="app"
     :desktop-navbar="false"
   >
     <template #logo>
@@ -140,7 +140,11 @@ const { mutate: logout, pending: loggingOut } = useMutation(async () => authStor
           <UColorModeSwitch />
         </div>
         <div class="flex w-full items-center" :class="collapsed ? 'flex-col' : 'justify-between'">
-          <AppVersion v-if="!collapsed" :repository-url="REPOSITORY_URL" />
+          <AppVersion
+            v-if="!collapsed"
+            :repository-url="REPOSITORY_URL"
+            :updatable="authStore.authenticated === true"
+          />
           <FooterLinks :links="footerLinks" :class="collapsed ? 'flex-col' : ''" />
         </div>
       </div>

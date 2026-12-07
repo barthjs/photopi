@@ -14,14 +14,14 @@ export type TableQuickFilter<TFilters extends TableFilterValues = TableFilterVal
 
 /** Reports whether two sets of filters set the same filters to the same values. */
 export function sameTableFilters(a: TableFilterValues, b: TableFilterValues): boolean {
-  const left = setFilterValues(a);
-  const right = setFilterValues(b);
+  const left = tableFilterText(a);
+  const right = tableFilterText(b);
   const keys = Object.keys(left);
   return keys.length === Object.keys(right).length && keys.every((key) => left[key] === right[key]);
 }
 
 /** Returns the filters that have a value, each as the text the URL holds. */
-function setFilterValues(values: TableFilterValues): Record<string, string> {
+export function tableFilterText(values: TableFilterValues): Record<string, string> {
   const result: Record<string, string> = {};
   for (const [key, value] of Object.entries(values)) {
     if (value === undefined || value === '') continue;

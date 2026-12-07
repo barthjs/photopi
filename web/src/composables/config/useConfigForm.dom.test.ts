@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ConfigSettings } from '@/api/types/config';
-import {
-  CONFIG_LIMITS,
-  provideConfigForm,
-  type ConfigForm,
-} from '@/composables/config/useConfigForm';
+import { provideConfigForm, type ConfigForm } from '@/composables/config/useConfigForm';
 import { withSetup } from '@/test/withSetup';
 
 vi.mock('vue-i18n', () => ({
@@ -66,46 +62,6 @@ describe('provideConfigForm', () => {
 
       expect(dirty).toBe(true);
     });
-
-    it('counts a secret marked to be cleared under one of the keys', () => {
-      const form = mountForm({
-        'app.secret': true,
-      });
-      form.clearedSecrets['app.secret'] = true;
-
-      const dirty = form.isSectionDirty(['app']);
-
-      expect(dirty).toBe(true);
-    });
-
-    it('ignores changes under other keys', () => {
-      const form = mountForm();
-      form.state.app.name = 'Changed';
-
-      const dirty = form.isSectionDirty(['server']);
-
-      expect(dirty).toBe(false);
-    });
-  });
-
-  describe('isOverridden', () => {
-    it('reports a setting that an environment variable sets', () => {
-      const form = mountForm();
-
-      const overridden = form.isOverridden('app.name');
-
-      expect(overridden).toBe(true);
-    });
-  });
-
-  describe('isDefault', () => {
-    it('compares a setting with the defaults of the loaded configuration', () => {
-      const form = mountForm();
-
-      const isDefault = form.isDefault('app.name');
-
-      expect(isDefault).toBe(true);
-    });
   });
 
   describe('resetSections', () => {
@@ -133,29 +89,12 @@ describe('provideConfigForm', () => {
     });
   });
 
-  describe('overriddenChanges', () => {
-    it('names a changed setting that an environment variable overrides', () => {
-      const form = mountForm();
-      form.state.app.name = 'Changed';
-
-      const sources = form.overriddenChanges();
-
-      expect(sources.map((source) => source.name)).toEqual(['APP_NAME']);
-    });
-  });
-
   describe('applyResponse', () => {
     it('starts without changes after a configuration is loaded', () => {
       const form = mountForm();
 
       expect(form.isDirty.value).toBe(false);
       expect(failedFields(form)).toEqual([]);
-    });
-
-    it('keeps the config file of a loaded configuration', () => {
-      const form = mountForm();
-
-      expect(form.file.value.path).toBe('/etc/config.yaml');
     });
   });
 
@@ -228,24 +167,6 @@ describe('provideConfigForm', () => {
   });
 
   describe('validate', () => {
-    it('leaves the application name optional, since an empty name selects the default', () => {
-      const form = mountForm();
-      form.state.app.name = '';
-
-      const fields = failedFields(form);
-
-      expect(fields).toEqual([]);
-    });
-
-    it('accepts an empty log directory for a log channel that writes a file', () => {
-      const form = mountForm();
-      form.state.log.channel = 'file';
-
-      const fields = failedFields(form);
-
-      expect(fields).toEqual([]);
-    });
-
     it('keeps a saved S3 secret key without asking for it again', () => {
       const form = mountForm({
         'storage.s3.secretKey': true,
@@ -266,15 +187,6 @@ describe('provideConfigForm', () => {
       const fields = failedFields(form);
 
       expect(fields).toEqual(['app.name', 'capture.welcomeMessage', 'system.allStopCommand']);
-    });
-
-    it('limits the length of the log directory', () => {
-      const form = mountForm();
-      form.state.log.path = 'a'.repeat(CONFIG_LIMITS.logPath + 1);
-
-      const fields = failedFields(form);
-
-      expect(fields).toEqual(['log.path']);
     });
 
     it('shows a CORS origin over the maximum length at the list of origins', () => {

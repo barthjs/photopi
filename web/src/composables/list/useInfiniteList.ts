@@ -3,14 +3,13 @@ import { computed, ref, type Ref } from 'vue';
 import type { PaginatedResponse, PaginationParams } from '@/api/client/list';
 import { useApiError } from '@/composables/form/useApiError';
 
-/** Describe a list that grows by a page at a time. */
+/** Configures a list that grows by a page at a time. */
 export type UseInfiniteListOptions<T> = {
   pageSize: number;
   fetch: (page: PaginationParams) => Promise<PaginatedResponse<T>>;
-  // Runs for the records of every page before the page counts as loaded, such as to load what belongs to them
+  // Runs for the records of every page before the page counts as loaded
   onPage?: (items: T[]) => Promise<void>;
-  // Whether the list may load, such as once the user is known.
-  // A list that may not load stays as it is.
+  // Whether the list may load. A list that may not load stays as it is.
   enabled?: () => boolean;
 };
 

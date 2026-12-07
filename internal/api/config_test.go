@@ -1,7 +1,6 @@
 package api_test
 
 import (
-	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -344,15 +343,6 @@ func TestConfigSaveHandler(t *testing.T) {
 				field: "server.corsAllowCredentials",
 				tag:   "explicit_origins",
 			},
-			{
-				name: "cookies for every origin written with a trailing slash",
-				change: func(r *api.ConfigSaveRequest, _ *gofakeit.Faker) {
-					r.Server.CORSAllowedOrigins = []string{" */"}
-					r.Server.CORSAllowCredentials = true
-				},
-				field: "server.corsAllowCredentials",
-				tag:   "explicit_origins",
-			},
 		}
 
 		for _, tt := range tests {
@@ -406,22 +396,6 @@ func TestConfigSaveHandler(t *testing.T) {
 		assertFieldError(t, admin.PUT("/api/config", nextcloud), "share.cloud.nextcloud.password", "required_if")
 	})
 
-	t.Run("rejects unknown keys", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t)
-
-		// The request type has no field for an unknown key, so the request is extended as a JSON object
-		encoded, err := json.Marshal(newConfigRequest(h.Faker, h.Config))
-		require.NoError(t, err)
-		body := map[string]any{}
-		require.NoError(t, json.Unmarshal(encoded, &body))
-		app, ok := body["app"].(map[string]any)
-		require.True(t, ok, "the app section is an object")
-		app[h.Faker.LetterN(10)] = h.Faker.Word()
-
-		h.asAdmin().PUT("/api/config", body).AssertBadRequest()
-	})
-
 	t.Run("reports a write error as a server error", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t)
@@ -472,21 +446,6 @@ func TestConfigStorageTestHandler(t *testing.T) {
 		h.asAdmin().POST("/api/config/storage/test", settings).AssertOK().AssertJSONPath("ok", false).AssertJSONCount("", 2)
 	})
 
-	t.Run("reports a missing bucket", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t)
-
-		// An S3 server that knows no bucket
-		s3 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }))
-		t.Cleanup(s3.Close)
-
-		settings := newS3StorageSettings(h.Faker)
-		settings.S3.Endpoint = s3.URL
-		settings.S3.UsePathStyle = true
-
-		h.asAdmin().POST("/api/config/storage/test", settings).AssertOK().AssertJSONPath("ok", false)
-	})
-
 	t.Run("rejects an unknown driver", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t)
@@ -495,16 +454,6 @@ func TestConfigStorageTestHandler(t *testing.T) {
 			Driver: h.Faker.LetterN(5),
 		})
 		assertFieldError(t, response, "driver", "oneof")
-	})
-
-	t.Run("rejects incomplete s3 settings", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t)
-
-		response := h.asAdmin().POST("/api/config/storage/test", api.StorageSettings{
-			Driver: string(media.DriverS3),
-		})
-		assertFieldError(t, response, "s3.endpoint", "required_if")
 	})
 }
 

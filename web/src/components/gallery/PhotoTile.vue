@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A square photo of a timeline that fills its tile, with a caption on a shaded strip at the bottom that shows on hover
 // and badges in the top right corner. It leads to the page of the photo, or reports a click without one.
-// A dimmed photo appears desaturated, such as one whose subject is gone.
+// A dimmed photo appears desaturated.
 defineProps<{
   // The photo, null without one
   src: string | null;

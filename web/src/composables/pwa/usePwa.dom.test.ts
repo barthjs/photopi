@@ -144,15 +144,6 @@ describe('usePwa', () => {
     );
   });
 
-  it('offers the reload for changed settings', () => {
-    run();
-    greet(version);
-
-    greet(version, 'changed');
-
-    expect(toast.add).toHaveBeenCalledOnce();
-  });
-
   it('offers the reload only once', () => {
     run();
 

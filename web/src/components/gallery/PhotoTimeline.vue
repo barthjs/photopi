@@ -43,9 +43,9 @@ const props = defineProps<{
   ensureLoaded: (count: number) => Promise<void>;
   // Lets the photos be chosen for an action on several of them
   selectable?: boolean;
-  // Names the timeline in the session storage, so it returns to the same place, such as the address of the page
+  // Names the timeline in the session storage, so it returns to the same place
   restoreKey?: string;
-  // Fills the height of its parent, such as a side panel, instead of the height of a panel on a page
+  // Fills the height of its parent instead of the height of a panel on a page
   fill?: boolean;
 }>();
 
@@ -237,7 +237,7 @@ const SCALE_FORMATS: Record<TimelineZoom, Intl.DateTimeFormatOptions> = {
 };
 
 // The periods as marks of the scale, placed by the share of the photos before them,
-// with the short name of the larger period at its first mark, such as the year at its first month.
+// with the short name of the larger period at its first mark.
 const marks = computed(() => {
   const level = props.scale ?? 'month';
   const parentLevel = TIMELINE_ZOOMS[Math.max(TIMELINE_ZOOMS.indexOf(level) - 1, 0)] ?? 'year';
@@ -331,7 +331,7 @@ function onTilePointerDown(event: PointerEvent, item: T): void {
   }, LONG_PRESS_MS);
 }
 
-/** Ends a long press, whose click must not open the photo afterwards. */
+/** Ends a long press, whose click must not open the photo afterward. */
 function onTilePointerEnd(event: PointerEvent): void {
   clearTimeout(pressTimer);
   if (pressed) {

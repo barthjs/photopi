@@ -8,14 +8,14 @@ sidebar:
 This documentation is an [Astro](https://astro.build) site with [Starlight](https://starlight.astro.build) in `docs/`.
 Its pages are Markdown files, so they can be read in the repository as well.
 
-| Path                                | Content                                                                 |
-| ----------------------------------- | ----------------------------------------------------------------------- |
-| `docs/src/content/docs/`            | The English pages.                                                      |
-| `docs/src/content/docs/<language>/` | The translations, with the same paths as the English pages.             |
-| `docs/src/content/i18n/`            | The texts of the own components, such as the breadcrumbs, per language. |
-| `docs/src/components/`              | Components that replace parts of Starlight.                             |
-| `docs/public/api.json`              | The OpenAPI document of the API reference.                              |
-| `docs/astro.config.ts`              | The languages, the sidebar, and the plugins.                            |
+| Path                                | Content                                                     |
+| ----------------------------------- | ----------------------------------------------------------- |
+| `docs/src/content/docs/`            | The English pages.                                          |
+| `docs/src/content/docs/<language>/` | The translations, with the same paths as the English pages. |
+| `docs/src/content/i18n/`            | The texts of the own components per language.               |
+| `docs/src/components/`              | Components that replace parts of Starlight.                 |
+| `docs/public/api.json`              | The OpenAPI document of the API reference.                  |
+| `docs/astro.config.ts`              | The languages, the sidebar, and the plugins.                |
 
 ## Writing a page
 
@@ -31,19 +31,19 @@ sidebar:
 ```
 
 - The sidebar lists the directories in `astro.config.ts` and orders the pages of a directory by `sidebar.order`.
-- Links between pages point to the Markdown file, such as `../installation/linux.md#files`, so they work
-  in the repository and on the site.
-- A link to a path of the site that is not a page, such as the API reference, starts with `/`, such as `/api/`.
+- Links between pages point to the Markdown file, such as `../installation/linux.md#files`,
+  so they work in the repository and on the site.
+- A link to a path of the site that is not a page, such as the API reference, starts with `/`.
 - Downloads link to the latest release, such as `releases/latest/download/photopi_linux_amd64.tar.gz` on GitHub.
   The build of a release points them at that release, so every version offers its own downloads.
 - The build checks every link and anchor and fails on a broken one.
-- Pages for users and admins describe what PhotoPi does and how to use it, without implementation details such as
-  endpoints. Those only appear on the development pages and in the API reference.
+- Pages for users and admins describe what PhotoPi does and how to use it, without implementation details.
+  Those only appear on the development pages and in the API reference.
 
 ## Languages
 
-English is the main language of the documentation. Every page is written in English first, at the root of
-`docs/src/content/docs/`. A translation has the same path in the folder of its language, such as `de/`.
+English is the main language of the documentation. Every page is written in English first,
+at the root of `docs/src/content/docs/`. A translation has the same path in the folder of its language, such as `de/`.
 
 - A change to an English page is carried over to every translation of that page in the same change.
 - New texts of the own components go into the files of every language in `docs/src/content/i18n/`.

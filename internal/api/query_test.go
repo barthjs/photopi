@@ -24,7 +24,9 @@ func TestQueryParser_OptionalList(t *testing.T) {
 		f := apitest.Faker(t)
 		first := f.IntRange(1, 1000)
 		second := f.IntRange(1, 1000)
-		p := newQueryParser(queryRequest(t, url.Values{"key": {strconv.Itoa(first) + "," + strconv.Itoa(second)}}))
+		p := newQueryParser(queryRequest(t, url.Values{
+			"key": {strconv.Itoa(first) + "," + strconv.Itoa(second)},
+		}))
 
 		got := p.optionalList("key", strconv.Atoi)
 
@@ -44,7 +46,9 @@ func TestQueryParser_OptionalList(t *testing.T) {
 
 	t.Run("rejects a malformed value", func(t *testing.T) {
 		t.Parallel()
-		p := newQueryParser(queryRequest(t, url.Values{"key": {apitest.Faker(t).LetterN(8)}}))
+		p := newQueryParser(queryRequest(t, url.Values{
+			"key": {apitest.Faker(t).LetterN(8)},
+		}))
 
 		got := p.optionalList("key", strconv.Atoi)
 
@@ -59,7 +63,9 @@ func TestQueryParser_Optional(t *testing.T) {
 	t.Run("returns the trimmed value through the parse function", func(t *testing.T) {
 		t.Parallel()
 		value := apitest.Faker(t).IntRange(-1000, 1000)
-		p := newQueryParser(queryRequest(t, url.Values{"key": {" " + strconv.Itoa(value) + " "}}))
+		p := newQueryParser(queryRequest(t, url.Values{
+			"key": {" " + strconv.Itoa(value) + " "},
+		}))
 
 		got := p.optional("key", strconv.Atoi)
 
@@ -70,7 +76,9 @@ func TestQueryParser_Optional(t *testing.T) {
 
 	t.Run("returns nil for a missing or blank value", func(t *testing.T) {
 		t.Parallel()
-		p := newQueryParser(queryRequest(t, url.Values{"blank": {" "}}))
+		p := newQueryParser(queryRequest(t, url.Values{
+			"blank": {" "},
+		}))
 
 		missing := p.optional("missing", strconv.Atoi)
 		blank := p.optional("blank", strconv.Atoi)
@@ -82,7 +90,9 @@ func TestQueryParser_Optional(t *testing.T) {
 
 	t.Run("rejects a malformed value with the name of the parameter", func(t *testing.T) {
 		t.Parallel()
-		p := newQueryParser(queryRequest(t, url.Values{"key": {apitest.Faker(t).LetterN(8)}}))
+		p := newQueryParser(queryRequest(t, url.Values{
+			"key": {apitest.Faker(t).LetterN(8)},
+		}))
 
 		got := p.optional("key", strconv.Atoi)
 

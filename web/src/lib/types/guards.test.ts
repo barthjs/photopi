@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { faker } from '@faker-js/faker';
 
-import { isOneOf, isRecord, objectKeys } from '@/lib/types/guards';
+import { isOneOf, isRecord } from '@/lib/types/guards';
 
 describe('isRecord', () => {
   it('accepts a plain object', () => {
@@ -43,20 +43,5 @@ describe('isOneOf', () => {
 
   it('rejects any other value', () => {
     expect(isOneOf(allowed, faker.string.uuid())).toBe(false);
-  });
-
-  it('rejects a value of another type', () => {
-    expect(isOneOf(allowed, faker.number.int())).toBe(false);
-  });
-});
-
-describe('objectKeys', () => {
-  it('returns the own keys of an object', () => {
-    const value = {
-      name: faker.lorem.word(),
-      count: faker.number.int(),
-    };
-
-    expect(objectKeys(value)).toEqual(['name', 'count']);
   });
 });

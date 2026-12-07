@@ -501,8 +501,13 @@ func (f *fakeNextcloud) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.MarshalWrite(w, map[string]any{
 			"ocs": map[string]any{
-				"meta": map[string]any{"status": "ok", "statuscode": 200},
-				"data": map[string]any{"url": "https://cloud.example.test/s/abc"},
+				"meta": map[string]any{
+					"status":     "ok",
+					"statuscode": 200,
+				},
+				"data": map[string]any{
+					"url": "https://cloud.example.test/s/abc",
+				},
 			},
 		})
 	default:

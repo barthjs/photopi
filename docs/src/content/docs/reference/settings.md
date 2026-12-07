@@ -17,14 +17,14 @@ Each setting is taken from the first source that provides it:
 | 1        | Command-line flag    | Only when actually passed on the command line.                          |
 | 2        | Environment variable | Also populated from a `.env` file in the working directory, if present. |
 | 3        | Config file          | Optional. See below.                                                    |
-| 4        | Built-in default     | Default values.                                                         |
+| 4        | Built-in default     | The default of the setting in the tables below.                         |
 
 Every setting has one name in three forms:
 
 | Form                 | Rule                                         | Example              |
 | -------------------- | -------------------------------------------- | -------------------- |
-| Environment variable | Upper case, words joined by `_`              | `LOG_MAX_AGE_DAYS`   |
 | Command-line flag    | Lower case, words joined by `-`, `--` prefix | `--log-max-age-days` |
+| Environment variable | Upper case, words joined by `_`              | `LOG_MAX_AGE_DAYS`   |
 | Config-file key      | Lower case, nested by section                | `log.max_age_days`   |
 
 Every environment variable also has a `_FILE` variant that names a file holding the value, for example
@@ -47,8 +47,6 @@ or creates `config.yaml` in the first writable of these directories. Saved setti
 | `APP_LANGUAGE`       | `en`         | Language of the user interface and the emails (en, de).               |
 | `APP_SECRET`         |              | Password of the login, empty allows the login without a password.     |
 
-Secrets such as the password never appear in the logs or in the web interface.
-
 ## Log
 
 | Environment variable | Default  | Description                                                                        |
@@ -61,8 +59,8 @@ Secrets such as the password never appear in the logs or in the web interface.
 | `LOG_MAX_AGE_DAYS`   | `30`     | Days to keep rotated log files, -1 keeps them forever.                             |
 | `LOG_COMPRESS`       | `true`   | Compress rotated log files with gzip.                                              |
 
-The log file `photopi.log` rotates every day and when it reaches its maximum size. Without `LOG_PATH`,
-it is written to the first writable of these directories:
+The log file `photopi.log` rotates every day and when it reaches its maximum size.
+Without `LOG_PATH`, it is written to the first writable of these directories:
 
 | OS      | System-wide                  | User                                                                     |
 | ------- | ---------------------------- | ------------------------------------------------------------------------ |
@@ -96,8 +94,8 @@ to the journal, and the container keeps its log files in `/data/logs`.
 | `CAMERA_AUTOFOCUS_MODE`        | `default` | Autofocus mode of a rpicam camera with a focus motor, such as the Camera Module 3 (default, manual, auto, continuous). |
 | `CAMERA_DENOISE`               | `auto`    | Noise reduction of the rpicam driver (auto, off, cdn_off, cdn_fast, cdn_hq).                                           |
 
-The `rpicam` driver requires `rpicam-vid` and `rpicam-still`, and its capture and preview size must have the same
-aspect ratio. [Camera](../guides/camera.md) explains the image settings.
+The `rpicam` driver requires `rpicam-vid` and `rpicam-still`, and its capture and preview size
+must have the same aspect ratio. [Camera](../guides/camera.md) explains the image settings.
 
 ## Capture
 
@@ -121,7 +119,7 @@ aspect ratio. [Camera](../guides/camera.md) explains the image settings.
 | `MAIL_PASSWORD`          |         | SMTP password of the smtp driver.                                                                       |
 | `MAIL_FROM_ADDRESS`      |         | Sender email address.                                                                                   |
 | `MAIL_FROM_NAME`         |         | Sender display name.                                                                                    |
-| `MAIL_REPLY_TO`          |         | Reply-To address of every email, such as a support address next to a no-reply sender, empty for none.   |
+| `MAIL_REPLY_TO`          |         | Reply-To address of every email, empty for none.                                                        |
 | `MAIL_MESSAGE_ID_DOMAIN` |         | Domain of the Message-ID of every email, usually the sending domain, empty lets the SMTP client choose. |
 
 ## Print
@@ -168,8 +166,8 @@ explains HTTPS, the trusted proxies, and the CORS settings.
 | `SHARE_CLOUD_NEXTCLOUD_FOLDER`   |         | Nextcloud folder the nextcloud driver uploads into.                                                                    |
 | `SHARE_CLOUD_SELF_BASE_URL`      |         | Public base URL guests reach this server at, for the QR code link of the self driver, such as http://192.168.4.1:8080. |
 
-The `nextcloud` driver requires the URL, the username, the password, and the folder. The `self` driver requires
-the base URL. [Sharing](../guides/sharing.md) explains both.
+The `nextcloud` driver requires the URL, the username, the password, and the folder.
+The `self` driver requires the base URL. [Sharing](../guides/sharing.md) explains both.
 
 ## Storage
 
@@ -223,5 +221,3 @@ for a run without one.
 | `THEME_WARNING`      |         | Warning color (hex), empty for the built-in color.   |
 | `THEME_ERROR`        |         | Error color (hex), empty for the built-in color.     |
 | `THEME_NEUTRAL`      |         | Neutral color (hex), empty for the built-in color.   |
-
-The theme colors the web interface.

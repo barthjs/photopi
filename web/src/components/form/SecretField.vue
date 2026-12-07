@@ -51,22 +51,24 @@ watch(model, (value) => {
       :highlight="highlight || cleared"
       :maxlength="maxlength"
     />
-    <UTooltip v-if="saved && !model && !cleared" :text="t('common.removeSecret')">
-      <UButton
-        icon="i-lucide-trash-2"
-        color="neutral"
-        variant="ghost"
-        :aria-label="t('common.removeSecret')"
-        @click="cleared = true"
-      />
-    </UTooltip>
-    <UTooltip v-else-if="cleared" :text="t('common.keepSecret')">
+    <UTooltip v-if="cleared" :text="t('common.keepSecret')">
       <UButton
         icon="i-lucide-undo-2"
         color="neutral"
         variant="ghost"
         :aria-label="t('common.keepSecret')"
         @click="cleared = false"
+      />
+    </UTooltip>
+    <!-- The button stays without a saved secret, so every secret field keeps the same width -->
+    <UTooltip v-else :text="t('common.removeSecret')">
+      <UButton
+        icon="i-lucide-trash-2"
+        color="neutral"
+        variant="ghost"
+        :aria-label="t('common.removeSecret')"
+        :disabled="!saved || !!model"
+        @click="cleared = true"
       />
     </UTooltip>
   </div>

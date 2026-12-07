@@ -76,7 +76,9 @@ func TestWriteJSON(t *testing.T) {
 		},
 		{
 			name: "does not escape html",
-			data: map[string]string{"text": "<b>&</b>"},
+			data: map[string]string{
+				"text": "<b>&</b>",
+			},
 			body: `{"text":"<b>&</b>"}`,
 		},
 	}

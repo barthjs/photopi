@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { faker } from '@faker-js/faker';
 
 import { galleryRepository } from '@/api/repositories/gallery';
 import { jsonResponse, useFetchMock } from '@/test/fetchMock';
@@ -39,7 +40,7 @@ describe('galleryRepository', () => {
       const days = {
         days: [
           {
-            day: '2026-11-17',
+            day: faker.date.past().toISOString().slice(0, 10),
             count: 3,
           },
         ],

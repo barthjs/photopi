@@ -17,7 +17,7 @@ type MailConfig struct {
 	Password        string        `mapstructure:"password" json:"password" secret:"true" usage:"SMTP password of the smtp driver"`
 	FromAddress     string        `mapstructure:"from_address" json:"fromAddress" usage:"Sender email address"`
 	FromName        string        `mapstructure:"from_name" json:"fromName" usage:"Sender display name"`
-	ReplyTo         string        `mapstructure:"reply_to" json:"replyTo" usage:"Reply-To address of every email, such as a support address next to a no-reply sender, empty for none"`
+	ReplyTo         string        `mapstructure:"reply_to" json:"replyTo" usage:"Reply-To address of every email, empty for none"`
 	MessageIDDomain string        `mapstructure:"message_id_domain" json:"messageIdDomain" usage:"Domain of the Message-ID of every email, usually the sending domain, empty lets the SMTP client choose"`
 }
 

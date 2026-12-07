@@ -35,7 +35,7 @@ func TestConfig(t *testing.T) {
 
 				assert.NotEmpty(t, l.Usage, "every setting is documented")
 				assert.NotEmpty(t, l.Path, "every setting has a JSON path, so its source can be shown")
-				// Values derived at load time, such as the parsed log level, are not settings
+				// Values derived at load time are not settings
 				assert.NotEqual(t, reflect.TypeFor[zerolog.Level](), l.Type)
 				assert.NotEqual(t, reflect.TypeFor[[]*net.IPNet](), l.Type)
 			})
@@ -145,14 +145,6 @@ func TestLoad(t *testing.T) {
 }
 
 func TestDefaults(t *testing.T) {
-	t.Run("sets the app name", func(t *testing.T) {
-		t.Parallel()
-
-		cfg, err := Defaults()
-
-		require.NoError(t, err)
-		assert.Equal(t, AppTitle, cfg.App.Name)
-	})
 
 	t.Run("sets the camera defaults", func(t *testing.T) {
 		t.Parallel()

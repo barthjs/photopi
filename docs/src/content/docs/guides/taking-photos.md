@@ -17,7 +17,7 @@ of the event, which appears in the emails and the layouts and names the folder o
 - The booth serves one guest at a time. A run belongs to the browser that started it, and only that browser can take
   its photos, see them, and share them.
 - While a run takes photos, no other device can start one, until the run is complete or has been idle for two minutes.
-- A run left incomplete, for example after a reload of the page, is deleted when the next run starts.
+- A run left incomplete is deleted when the next run starts.
 - When the countdown ends, the kiosk screen turns white as the light of the photo in a dark booth, and then shows
   the photo for a moment while the live preview connects again.
 

@@ -6,9 +6,9 @@ sidebar:
 ---
 
 At an event, PhotoPi runs on the computer of the booth, and its screen shows the screens for the guests: the welcome
-screen, the countdown, the review, and the share screen. The admin pages are opened from another device
-in the network, such as a phone or a laptop. The screens for the guests work on touch screens from 800 x 480 pixels
-and grow with larger screens. The photo shown after each shot fits the screen, up to full HD.
+screen, the countdown, the review, and the share screen. The admin pages are opened from another device in the network.
+The screens for the guests work on touch screens from 800 x 480 pixels and grow with larger screens.
+The photo shown after each shot fits the screen, up to full HD.
 
 The kiosk browser shows PhotoPi in Chromium in full screen, without an address bar or other windows, so guests
 only see the booth. It opens `http://localhost:8080` and waits until PhotoPi answers, and it starts again
@@ -23,7 +23,7 @@ the booth starts on its own when the computer is switched on. On Raspberry Pi OS
 the automatic login under System Options.
 
 The kiosk browser needs Chromium and `curl`. The Debian package recommends both, so `apt` installs them with it.
-Otherwise install them, on Debian for example with:
+Otherwise, install them, on Debian with:
 
 ```sh
 sudo apt install chromium curl

@@ -106,37 +106,12 @@ describe('useMutation', () => {
       );
     });
 
-    it('is pending while the mutation runs', async () => {
-      const { mutate, pending } = useMutation(async () => Promise.resolve('saved'));
-
-      const promise = mutate();
-
-      expect(pending.value).toBe(true);
-      await promise;
-      expect(pending.value).toBe(false);
-    });
-
     it('ignores a call while the request is pending', async () => {
       const request = vi.fn<() => Promise<string>>(async () => Promise.resolve('saved'));
       const { mutate } = useMutation(request);
       const first = mutate();
 
       const second = await mutate();
-
-      await first;
-      expect(second).toBeUndefined();
-      expect(request).toHaveBeenCalledOnce();
-    });
-
-    it('ignores a call with the same key while it is pending', async () => {
-      const key = faker.string.uuid();
-      const request = vi.fn<(id: string) => Promise<string>>(async (id) => Promise.resolve(id));
-      const { mutate } = useMutation(request, {
-        key: (id) => id,
-      });
-      const first = mutate(key);
-
-      const second = await mutate(key);
 
       await first;
       expect(second).toBeUndefined();

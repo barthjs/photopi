@@ -95,7 +95,7 @@ func (s *CaptureStore) Get(ctx context.Context, run, imageIndex int, original bo
 	return data, nil
 }
 
-// FindThumbnail returns the thumbnail of a run, or else its first capture.
+// FindThumbnail returns the thumbnail of a run, or its first capture for a run without one.
 func (s *CaptureStore) FindThumbnail(ctx context.Context, run int) (domain.CaptureFile, error) {
 	thumbnail, err := s.findIn(ctx, thumbnailsFolder, run, thumbnailImageIndex)
 	if !errors.Is(err, apperr.ErrNotFound) {

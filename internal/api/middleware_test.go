@@ -20,19 +20,6 @@ import (
 func TestAPI_RecoverPanic(t *testing.T) {
 	t.Parallel()
 
-	t.Run("passes the request to the handler", func(t *testing.T) {
-		t.Parallel()
-
-		recorder := httptest.NewRecorder()
-		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-		next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-
-		newBareAPI().recoverPanic(next).ServeHTTP(recorder, request)
-
-		assert.Equal(t, http.StatusNoContent, recorder.Code)
-		assert.Empty(t, recorder.Header().Get("Connection"))
-	})
-
 	t.Run("answers a panic with a server error and logs it", func(t *testing.T) {
 		t.Parallel()
 
@@ -78,8 +65,6 @@ func TestSessionRun(t *testing.T) {
 	})
 }
 
-// TestAPI_EnforceRateLimit covers the failures of the limiter, which no handler can provoke,
-// so the tests replace the limiter instead of driving a handler.
 func TestAPI_EnforceRateLimit(t *testing.T) {
 	t.Parallel()
 

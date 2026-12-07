@@ -204,15 +204,15 @@
       "path": "Log directory"
     },
     "mail": {
-      "driver": "Mail driver",
-      "fromAddress": "From address",
-      "fromName": "From name",
+      "driver": "Delivery",
+      "fromAddress": "Sender address",
+      "fromName": "Sender name",
       "host": "SMTP host",
       "messageIdDomain": "Message-ID domain",
-      "password": "SMTP password",
-      "port": "SMTP port",
+      "password": "Password",
+      "port": "Port",
       "replyTo": "Reply-to address",
-      "username": "SMTP username"
+      "username": "Username"
     },
     "name": "Name",
     "paper": {
@@ -363,7 +363,6 @@
         "exposureModeShort": "Short",
         "exposureTimeAuto": "Automatic",
         "exposureTimeHint": "“Automatic” chooses exposure time and gain itself and in dim light exposes long enough to blur moving guests. A short fixed time such as 1/125 s keeps them sharp, but in a dark venue the image gets darker and noisier.",
-        "imageSettings": "Image",
         "overlayActive": "Active",
         "overlayClear": "Use no overlay",
         "overlayDelete": "Delete overlay",
@@ -396,7 +395,7 @@
         "missing": "The config file does not exist yet and is created on save.",
         "none": "No config file was found. Saving creates config.yaml in the first writable configuration directory."
       },
-      "loadError": "The configuration could not be loaded.",
+      "loadError": "Failed to load the configuration",
       "log": {
         "channelBoth": "Standard output and file",
         "channelFile": "File",
@@ -411,8 +410,9 @@
         "pathPlaceholder": "Log directory of the operating system"
       },
       "mail": {
+        "driverHint": "Without SMTP, emails are only written to the log.",
         "driverLog": "Log only",
-        "messageIdDomainPlaceholder": "Automatic"
+        "messageIdDomainHint": "The domain of the Message-ID header, chosen automatically when empty."
       },
       "print": {
         "cancelConfirmText": "Every waiting and running job of the queue “{printer}” is canceled. Guests have to print these photos again.",
@@ -458,19 +458,19 @@
       },
       "server": {
         "corsAllowCredentialsHint": "Lets the allowed domains send cookies. Requires explicit domains instead of *.",
-        "corsAllowedOriginsHint": "Domains whose web pages may call the API in the browser, one per line.",
+        "corsAllowedOriginsHint": "Domains whose web pages may call the API in the browser.",
         "corsAllowedOriginsPlaceholder": "https://example.com",
         "hostPlaceholder": "All interfaces",
         "sslCertFilePlaceholder": "Self-signed certificate",
         "sslEnabledHint": "Serves the interface over HTTPS. Without certificate files, a self-signed certificate is generated, which browsers warn about.",
-        "trustedProxiesHint": "Proxies whose information about the client address is trusted, as comma-separated IP addresses or CIDR ranges."
+        "trustedProxiesHint": "Proxies whose information about the client address is trusted, as IP addresses or CIDR ranges."
       },
       "share": {
         "cloudDriverHint": "Shows guests a QR code with a link to their photos. Nextcloud uploads the photos into a publicly shared folder, “Self-hosted” provides them through this server for seven days.",
         "cloudNone": "None",
         "cloudSelf": "Self-hosted",
         "cloudSelfBaseUrlHint": "Address of this server that a guest's phone can reach.",
-        "emailEnabledHint": "Lets guests send their photos to an email address on the share screen. Sending uses the settings of the “Mail” tab.",
+        "emailEnabledHint": "Lets guests send their photos to an email address on the share screen. Sending uses the settings of the “Mail” section.",
         "nextcloudFolderHint": "Folder the photos are uploaded into, with a subfolder per event and run.",
         "nextcloudPasswordHint": "An app password of the Nextcloud account."
       },
@@ -497,19 +497,13 @@
       "system": {
         "allCommandPlaceholder": "e.g. a wrapper script covering both",
         "commandPlaceholder": "e.g. systemctl --user restart photopi.service",
-        "hint": "Each command runs on the device as a shell command, exactly as entered here. Leave a field empty to disable its button on the System page.",
-        "sections": {
-          "both": "Both",
-          "kiosk": "Kiosk",
-          "server": "Application"
-        }
+        "hint": "Each command runs on the device as a shell command, exactly as entered here. Leave a field empty to disable its button on the System page."
       },
       "testConnection": "Test connection",
       "testConnectionFailure": "Connection test failed",
       "testConnectionSuccess": "Connection successful",
       "theme": {
-        "default": "Default",
-        "title": "Colors"
+        "default": "Default"
       },
       "title": "Config",
       "unsavedChanges": "Unsaved changes"
@@ -745,7 +739,7 @@
       "notConfigured": "No command set",
       "processExit": {
         "action": "Exit process",
-        "confirmText": "This exits the application process directly. Whether it starts again depends on how it is supervised, for example by a systemd service.",
+        "confirmText": "This exits the application process directly. Whether it starts again depends on how it is supervised.",
         "confirmTitle": "Exit the application process?",
         "success": "Exit triggered"
       },
@@ -837,7 +831,7 @@
   },
   "validation": {
     "email": "Please enter a valid email address.",
-    "excludesall": "{field} must not contain any of these characters: {param}",
+    "excludesall": "{field} must not contain the characters {param}.",
     "explicit_origins": "{field} requires explicit origins instead of *.",
     "gt": "{field} must be greater than {param}.",
     "gte": "{field} must be at least {param}.",
@@ -860,6 +854,8 @@
     "required_unless": "{field} is required.",
     "required_with": "{field} is required.",
     "resolution_too_high": "{field} must be at most {param} pixels.",
-    "rgbcolor": "{field} must be a color like #ff8800."
+    "rgbcolor": "{field} must be a color like #ff8800.",
+    "too_large": "{field} is too large.",
+    "unsupported_type": "{field} has an unsupported file type."
   }
 }

@@ -15,7 +15,7 @@ export type ShortcutKey =
   | 'wheel'
   | (string & {});
 
-/** macOS shows modifier and editing keys as symbols, the other platforms name them in the language of the UI. */
+/** The symbols macOS shows for the modifier and editing keys, which the other platforms name in the language of the UI. */
 const MAC_SYMBOLS: Record<string, string> = {
   meta: '⌘',
   shift: '⇧',

@@ -6,7 +6,7 @@ withDefaults(
     color?: 'warning';
     highlight?: boolean;
     placeholder?: string;
-    // Shows only the swatch, such as in a toolbar
+    // Shows only the swatch
     compact?: boolean;
     // The accessible name of the swatch, by default that of picking a color
     label?: string;

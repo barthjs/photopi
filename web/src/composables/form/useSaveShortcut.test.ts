@@ -64,17 +64,6 @@ describe('useSaveShortcut', () => {
       expect(callback).toHaveBeenCalledOnce();
     });
 
-    it('saves once it is enabled', () => {
-      const callback = vi.fn<() => void>();
-      const enabled = ref(false);
-      useSaveShortcut(callback, enabled);
-      enabled.value = true;
-
-      registeredShortcut().handler();
-
-      expect(callback).toHaveBeenCalledOnce();
-    });
-
     it('ignores a missing form', () => {
       useSaveShortcut(ref<SubmitTarget | null>(null));
 

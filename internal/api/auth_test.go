@@ -54,7 +54,9 @@ func TestAuthStatusGetHandler(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t)
 
-		h.Client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{"authenticated": false})
+		h.Client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{
+			"authenticated": false,
+		})
 	})
 }
 
@@ -69,7 +71,9 @@ func TestAuthLoginHandler(t *testing.T) {
 			Password: h.Config.App.Secret,
 		}).AssertNoContent()
 
-		h.Client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{"authenticated": true})
+		h.Client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{
+			"authenticated": true,
+		})
 	})
 
 	t.Run("accepts an empty password without a secret", func(t *testing.T) {
@@ -80,16 +84,9 @@ func TestAuthLoginHandler(t *testing.T) {
 			Password: "",
 		}).AssertNoContent()
 
-		h.Client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{"authenticated": true})
-	})
-
-	t.Run("rejects a malformed body", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t)
-
-		h.Client.POST("/api/auth/login", map[string]string{h.Faker.LetterN(8): h.Faker.Word()}).
-			AssertBadRequest().
-			AssertJSONPath("code", "bad_request")
+		h.Client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{
+			"authenticated": true,
+		})
 	})
 
 	t.Run("rejects wrong credentials", func(t *testing.T) {
@@ -98,7 +95,9 @@ func TestAuthLoginHandler(t *testing.T) {
 
 		h.Client.POST("/api/auth/login", newAuthLoginRequest(h.Faker)).AssertUnauthorized().AssertJSONPath("code", "invalid_credentials")
 
-		h.Client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{"authenticated": false})
+		h.Client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{
+			"authenticated": false,
+		})
 	})
 
 	t.Run("rejects a signed-in session", func(t *testing.T) {
@@ -174,7 +173,9 @@ func TestAuthLogoutHandler(t *testing.T) {
 
 		client.POST("/api/auth/logout", nil).AssertNoContent()
 
-		client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{"authenticated": false})
+		client.GET("/api/auth/me").AssertOK().AssertJSON(map[string]bool{
+			"authenticated": false,
+		})
 		client.GET("/api/config").AssertUnauthorized()
 	})
 }

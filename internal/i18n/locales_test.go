@@ -18,8 +18,6 @@ import (
 // placeholder matches a template field with or without spaces inside the braces.
 var placeholder = regexp.MustCompile(`{{\s*\.(\w+)\s*}}`)
 
-// TestLocales checks the catalogs: every key resolves, every locale has the same keys as the default locale,
-// and every translation uses the same placeholders, so no text falls back or loses data.
 func TestLocales(t *testing.T) {
 	t.Parallel()
 

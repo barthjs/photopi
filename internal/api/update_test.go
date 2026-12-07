@@ -3,11 +3,13 @@ package api_test
 import (
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/barthjs/photopi/internal/api"
+	"github.com/barthjs/photopi/internal/update"
 )
 
 func TestUpdateAccess(t *testing.T) {
@@ -80,6 +82,22 @@ func TestUpdateCheckHandler(t *testing.T) {
 		h := newHarness(t)
 
 		h.asAdmin().GET("/api/update").AssertOK().AssertJSONPath("latest", harnessVersion).AssertJSONPath("newer", false)
+	})
+
+	t.Run("fails when the releases cannot be read", func(t *testing.T) {
+		t.Parallel()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusBadGateway)
+		}))
+		t.Cleanup(srv.Close)
+		h := newHarness(t, withUpdater(update.New(update.Options{
+			Repository: "owner/app",
+			Binary:     "app",
+			Version:    harnessVersion,
+			APIURL:     srv.URL,
+		})))
+
+		h.asAdmin().GET("/api/update").AssertStatus(http.StatusInternalServerError)
 	})
 }
 

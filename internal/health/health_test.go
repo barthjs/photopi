@@ -44,28 +44,49 @@ func TestWithOptional(t *testing.T) {
 		wantChecks map[string]string
 	}{
 		{
-			name:       "reports reachable dependencies as ok",
-			required:   map[string]health.Pinger{"db": healthy()},
-			optional:   map[string]health.Pinger{"device": healthy()},
+			name: "reports reachable dependencies as ok",
+			required: map[string]health.Pinger{
+				"db": healthy(),
+			},
+			optional: map[string]health.Pinger{
+				"device": healthy(),
+			},
 			wantCode:   http.StatusOK,
 			wantStatus: health.StatusOK,
-			wantChecks: map[string]string{"db": health.CheckOK, "device": health.CheckOK},
+			wantChecks: map[string]string{
+				"db":     health.CheckOK,
+				"device": health.CheckOK,
+			},
 		},
 		{
-			name:       "degrades on an unreachable optional dependency",
-			required:   map[string]health.Pinger{"db": healthy()},
-			optional:   map[string]health.Pinger{"device": failing()},
+			name: "degrades on an unreachable optional dependency",
+			required: map[string]health.Pinger{
+				"db": healthy(),
+			},
+			optional: map[string]health.Pinger{
+				"device": failing(),
+			},
 			wantCode:   http.StatusOK,
 			wantStatus: health.StatusDegraded,
-			wantChecks: map[string]string{"db": health.CheckOK, "device": health.CheckUnreachable},
+			wantChecks: map[string]string{
+				"db":     health.CheckOK,
+				"device": health.CheckUnreachable,
+			},
 		},
 		{
-			name:       "reports unavailable over degraded",
-			required:   map[string]health.Pinger{"db": failing()},
-			optional:   map[string]health.Pinger{"device": failing()},
+			name: "reports unavailable over degraded",
+			required: map[string]health.Pinger{
+				"db": failing(),
+			},
+			optional: map[string]health.Pinger{
+				"device": failing(),
+			},
 			wantCode:   http.StatusServiceUnavailable,
 			wantStatus: health.StatusUnavailable,
-			wantChecks: map[string]string{"db": health.CheckUnreachable, "device": health.CheckUnreachable},
+			wantChecks: map[string]string{
+				"db":     health.CheckUnreachable,
+				"device": health.CheckUnreachable,
+			},
 		},
 	}
 
@@ -95,7 +116,9 @@ func TestNewChecker(t *testing.T) {
 		t.Parallel()
 
 		create := func() {
-			health.NewChecker("1.2.3", map[string]health.Pinger{"db": healthy()}, health.WithOptional("db", healthy()))
+			health.NewChecker("1.2.3", map[string]health.Pinger{
+				"db": healthy(),
+			}, health.WithOptional("db", healthy()))
 		}
 
 		assert.Panics(t, create)
@@ -127,11 +150,16 @@ func TestChecker_Checks(t *testing.T) {
 
 	t.Run("returns the state of every dependency", func(t *testing.T) {
 		t.Parallel()
-		checker := health.NewChecker("1.2.3", map[string]health.Pinger{"db": healthy()}, health.WithOptional("cache", failing()))
+		checker := health.NewChecker("1.2.3", map[string]health.Pinger{
+			"db": healthy(),
+		}, health.WithOptional("cache", failing()))
 
 		checks := checker.Checks(t.Context())
 
-		assert.Equal(t, map[string]string{"db": "ok", "cache": "unreachable"}, checks)
+		assert.Equal(t, map[string]string{
+			"db":    "ok",
+			"cache": "unreachable",
+		}, checks)
 	})
 }
 
@@ -181,11 +209,15 @@ func TestChecker_Refresh(t *testing.T) {
 
 	t.Run("keeps the states without a callback", func(t *testing.T) {
 		t.Parallel()
-		checker := health.NewChecker("1.2.3", map[string]health.Pinger{"db": healthy()})
+		checker := health.NewChecker("1.2.3", map[string]health.Pinger{
+			"db": healthy(),
+		})
 
 		checker.Refresh()
 
-		assert.Equal(t, map[string]string{"db": "ok"}, checker.Reported())
+		assert.Equal(t, map[string]string{
+			"db": "ok",
+		}, checker.Reported())
 	})
 }
 
@@ -203,7 +235,9 @@ func TestChecker_Reported(t *testing.T) {
 
 		checks := checker.Reported()
 
-		assert.Equal(t, map[string]string{"db": "ok"}, checks)
+		assert.Equal(t, map[string]string{
+			"db": "ok",
+		}, checks)
 		assert.Equal(t, 1, pings)
 	})
 }
@@ -211,7 +245,9 @@ func TestChecker_Reported(t *testing.T) {
 func TestChecker_Live(t *testing.T) {
 	t.Parallel()
 
-	checker := health.NewChecker("1.2.3", map[string]health.Pinger{"db": failing()})
+	checker := health.NewChecker("1.2.3", map[string]health.Pinger{
+		"db": failing(),
+	})
 
 	code, body := get(t, checker.Handler(), "/healthz")
 
@@ -233,25 +269,42 @@ func TestChecker_Ready(t *testing.T) {
 		wantChecks map[string]string
 	}{
 		{
-			name:       "returns ok when all dependencies are reachable",
-			pingers:    map[string]health.Pinger{"db": healthy(), "cache": healthy()},
+			name: "returns ok when all dependencies are reachable",
+			pingers: map[string]health.Pinger{
+				"db":    healthy(),
+				"cache": healthy(),
+			},
 			wantCode:   http.StatusOK,
 			wantStatus: "ok",
-			wantChecks: map[string]string{"db": "ok", "cache": "ok"},
+			wantChecks: map[string]string{
+				"db":    "ok",
+				"cache": "ok",
+			},
 		},
 		{
-			name:       "skips nil pingers",
-			pingers:    map[string]health.Pinger{"db": healthy(), "optional": nil},
+			name: "skips nil pingers",
+			pingers: map[string]health.Pinger{
+				"db":       healthy(),
+				"optional": nil,
+			},
 			wantCode:   http.StatusOK,
 			wantStatus: "ok",
-			wantChecks: map[string]string{"db": "ok"},
+			wantChecks: map[string]string{
+				"db": "ok",
+			},
 		},
 		{
-			name:       "returns unavailable when a dependency is unreachable",
-			pingers:    map[string]health.Pinger{"db": healthy(), "cache": failing()},
+			name: "returns unavailable when a dependency is unreachable",
+			pingers: map[string]health.Pinger{
+				"db":    healthy(),
+				"cache": failing(),
+			},
 			wantCode:   http.StatusServiceUnavailable,
 			wantStatus: "unavailable",
-			wantChecks: map[string]string{"db": "ok", "cache": "unreachable"},
+			wantChecks: map[string]string{
+				"db":    "ok",
+				"cache": "unreachable",
+			},
 		},
 	}
 
@@ -282,7 +335,9 @@ func TestChecker_Ready(t *testing.T) {
 			}
 			return nil
 		})
-		checker := health.NewChecker("1.2.3", map[string]health.Pinger{"slow": slow})
+		checker := health.NewChecker("1.2.3", map[string]health.Pinger{
+			"slow": slow,
+		})
 
 		code, _ := get(t, checker.Handler(), "/readyz")
 
@@ -309,7 +364,9 @@ func TestChecker_Ready(t *testing.T) {
 				return ctx.Err()
 			}
 		})
-		checker := health.NewChecker("1.2.3", map[string]health.Pinger{"db": waiting}, health.WithOptional("device", waiting))
+		checker := health.NewChecker("1.2.3", map[string]health.Pinger{
+			"db": waiting,
+		}, health.WithOptional("device", waiting))
 
 		code, body := get(t, checker.Handler(), "/readyz")
 
@@ -319,10 +376,6 @@ func TestChecker_Ready(t *testing.T) {
 			"device": health.CheckOK,
 		}, body.Checks)
 	})
-}
-
-func TestChecker_Handler(t *testing.T) {
-	t.Parallel()
 }
 
 // healthy returns a pinger that always succeeds.

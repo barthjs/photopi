@@ -3,8 +3,13 @@ package ratelimiter
 
 import (
 	"context"
+	"net/netip"
+	"strings"
 	"time"
 )
+
+// ipv6NetworkBits is the prefix length of the IPv6 network that AddressKey counts as one client.
+const ipv6NetworkBits = 64
 
 // Limiter counts attempts per key within a fixed time window, every attempt with Allow,
 // or only the failures with TooManyAttempts before, Hit after a failure, and Reset after a success.
@@ -59,4 +64,32 @@ func New(opts ...Option) (Limiter, error) {
 		opt(&s)
 	}
 	return newMemoryLimiter(s.now), nil
+}
+
+// AddressKey returns the part of a client address that a limit per address counts, an IPv4 address as it is
+// and an IPv6 address as its /64 network, since a single connection usually owns a whole /64
+// and could otherwise spread its attempts over countless addresses. A value that is no address is returned unchanged.
+func AddressKey(address string) string {
+	addr, err := netip.ParseAddr(address)
+	if err != nil {
+		return address
+	}
+	addr = addr.Unmap()
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr, ipv6NetworkBits).Masked().String()
+}
+
+// MailboxKey returns the part of an email address that a limit per mailbox counts, in lowercase and without
+// a subaddress after a plus sign, since every such variant of an address reaches the same mailbox.
+// A value without an at sign is returned in lowercase.
+func MailboxKey(email string) string {
+	email = strings.ToLower(strings.TrimSpace(email))
+	at := strings.LastIndex(email, "@")
+	if at < 0 {
+		return email
+	}
+	local, _, _ := strings.Cut(email[:at], "+")
+	return local + email[at:]
 }

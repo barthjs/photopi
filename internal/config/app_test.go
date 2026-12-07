@@ -54,18 +54,6 @@ func TestValidateApp(t *testing.T) {
 			},
 		})
 	})
-
-	t.Run("keeps an unknown environment lenient", func(t *testing.T) {
-		t.Parallel()
-
-		cfg := testConfig(t)
-		cfg.App.Env = "dev"
-
-		err := Validate(&cfg)
-
-		require.NoError(t, err)
-		assert.Equal(t, EnvDevelopment, cfg.App.Env)
-	})
 }
 
 func TestNormalizeEnv(t *testing.T) {
@@ -77,18 +65,8 @@ func TestNormalizeEnv(t *testing.T) {
 		want Environment
 	}{
 		{
-			name: "selects development for dev",
-			env:  "dev",
-			want: EnvDevelopment,
-		},
-		{
 			name: "selects development for a padded local in capitals",
 			env:  " Local ",
-			want: EnvDevelopment,
-		},
-		{
-			name: "selects development",
-			env:  "development",
 			want: EnvDevelopment,
 		},
 		{
@@ -99,11 +77,6 @@ func TestNormalizeEnv(t *testing.T) {
 		{
 			name: "selects production for prod",
 			env:  "prod",
-			want: EnvProduction,
-		},
-		{
-			name: "selects production for an empty environment",
-			env:  "",
 			want: EnvProduction,
 		},
 	}

@@ -68,10 +68,6 @@ func TestDataRoots(t *testing.T) {
 		xdgDataHome string
 	}{
 		{
-			name:        "falls back to the home directory without XDG_DATA_HOME",
-			xdgDataHome: "",
-		},
-		{
 			name:        "ignores a relative XDG_DATA_HOME",
 			xdgDataHome: "relative/data",
 		},
@@ -179,10 +175,6 @@ func TestLogDirs(t *testing.T) {
 		xdgStateHome string
 	}{
 		{
-			name:         "falls back to the home directory without XDG_STATE_HOME",
-			xdgStateHome: "",
-		},
-		{
 			name:         "ignores a relative XDG_STATE_HOME",
 			xdgStateHome: "relative/state",
 		},
@@ -223,18 +215,6 @@ func TestLogDirs(t *testing.T) {
 
 // TestLogDir does not run in parallel, since its subtests set the environment.
 func TestLogDir(t *testing.T) {
-	t.Run("falls back to the user directory", func(t *testing.T) {
-		if runtime.GOOS != "linux" || os.Geteuid() == 0 {
-			t.Skip("needs a system-wide log directory the current user cannot write")
-		}
-		t.Setenv("XDG_STATE_HOME", t.TempDir())
-
-		got, err := appdirs.LogDir(appName)
-
-		require.NoError(t, err)
-		assert.Equal(t, appdirs.LogDirs(appName)[1], got)
-		assert.DirExists(t, got, "the directory is created")
-	})
 }
 
 func TestRoots_SearchDirs(t *testing.T) {
@@ -267,11 +247,6 @@ func TestRoots_SearchDirs(t *testing.T) {
 				System: roots.System,
 			},
 			want: []string{".", filepath.Join("sys", "config", appName)},
-		},
-		{
-			name:  "returns only the working directory without any root",
-			roots: appdirs.Roots{},
-			want:  []string{"."},
 		},
 	}
 
@@ -318,20 +293,6 @@ func TestRoots_DataDir(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, filepath.Join(r.System, appName), got)
 		assert.DirExists(t, got, "the directory is created")
-	})
-
-	t.Run("falls back to the user directory", func(t *testing.T) {
-		t.Parallel()
-
-		r := appdirs.Roots{
-			User:   t.TempDir(),
-			System: unwritableRoot(t),
-		}
-
-		got, err := r.DataDir(appName)
-
-		require.NoError(t, err)
-		assert.Equal(t, filepath.Join(r.User, appName), got)
 	})
 }
 

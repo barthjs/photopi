@@ -20,6 +20,8 @@ export class ApiError extends Error {
   retryAfter?: number;
   // Matches the X-Request-ID header and the server's log lines of the request
   requestId?: string;
+  // The members of the error body beyond the common ones, which some routes add, such as the records in the way
+  details: Record<string, unknown>;
 
   constructor(params: {
     message: string;
@@ -28,6 +30,7 @@ export class ApiError extends Error {
     fields?: FieldErrors;
     retryAfter?: number;
     requestId?: string;
+    details?: Record<string, unknown>;
   }) {
     super(params.message);
     this.status = params.status;
@@ -35,6 +38,7 @@ export class ApiError extends Error {
     this.fields = params.fields;
     this.retryAfter = params.retryAfter;
     this.requestId = params.requestId;
+    this.details = params.details ?? {};
   }
 }
 

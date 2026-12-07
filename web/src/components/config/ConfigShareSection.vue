@@ -74,57 +74,71 @@ const cloudDriverDefaults = computed(() =>
 
 <template>
   <UCard variant="subtle">
-    <div class="flex flex-col gap-4">
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <UFormField :label="t('fields.share.email.enabled')" name="share.email.enabled">
-          <template #label="{ label }">
-            <span class="inline-flex items-center gap-1.5">
-              {{ label }}
-              <ConfigFieldHint
-                path="share.email.enabled"
-                :help="t('pages.config.share.emailEnabledHint')"
-              />
-            </span>
-          </template>
-          <USwitch v-model="state.share.email.enabled" v-bind="fieldProps('share.email.enabled')" />
-        </UFormField>
-        <UFormField :label="t('fields.share.email.subject')" name="share.email.subject">
-          <template #hint>
+    <!-- The address of the own server stands next to the cloud driver, and the settings of Nextcloud start a row below it -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <UFormField :label="t('fields.share.email.enabled')" name="share.email.enabled">
+        <template #label="{ label }">
+          <span class="inline-flex items-center gap-1.5">
+            {{ label }}
             <ConfigFieldHint
-              path="share.email.subject"
-              :count="countLabel(state.share.email.subject, CONFIG_LIMITS.shareEmailSubject)"
+              path="share.email.enabled"
+              :help="t('pages.config.share.emailEnabledHint')"
             />
-          </template>
-          <UInput
-            v-model="state.share.email.subject"
-            v-bind="fieldProps('share.email.subject')"
-            :maxlength="CONFIG_LIMITS.shareEmailSubject"
-            class="w-full"
+          </span>
+        </template>
+        <USwitch v-model="state.share.email.enabled" v-bind="fieldProps('share.email.enabled')" />
+      </UFormField>
+      <UFormField :label="t('fields.share.email.subject')" name="share.email.subject">
+        <template #hint>
+          <ConfigFieldHint
+            path="share.email.subject"
+            :count="countLabel(state.share.email.subject, CONFIG_LIMITS.shareEmailSubject)"
           />
-        </UFormField>
-      </div>
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <UFormField :label="t('fields.share.cloud.driver')" name="share.cloud.driver">
-          <template #hint>
-            <ConfigFieldHint
-              path="share.cloud.driver"
-              :help="t('pages.config.share.cloudDriverHint')"
-              :options="cloudDriverDefaults"
-            />
-          </template>
-          <USelect
-            v-model="cloudDriverSelection"
-            v-bind="fieldProps('share.cloud.driver')"
-            :items="cloudDriverItems"
-            class="w-full"
+        </template>
+        <UInput
+          v-model="state.share.email.subject"
+          v-bind="fieldProps('share.email.subject')"
+          :maxlength="CONFIG_LIMITS.shareEmailSubject"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField :label="t('fields.share.cloud.driver')" name="share.cloud.driver">
+        <template #hint>
+          <ConfigFieldHint
+            path="share.cloud.driver"
+            :help="t('pages.config.share.cloudDriverHint')"
+            :options="cloudDriverDefaults"
           />
-        </UFormField>
-      </div>
-      <div
-        v-if="state.share.cloud.driver === 'nextcloud'"
-        class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        </template>
+        <USelect
+          v-model="cloudDriverSelection"
+          v-bind="fieldProps('share.cloud.driver')"
+          :items="cloudDriverItems"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        v-if="state.share.cloud.driver === 'self'"
+        :label="t('fields.share.cloud.self.baseUrl')"
+        name="share.cloud.self.baseUrl"
+        required
       >
+        <template #hint>
+          <ConfigFieldHint
+            path="share.cloud.self.baseUrl"
+            :help="t('pages.config.share.cloudSelfBaseUrlHint')"
+          />
+        </template>
+        <UInput
+          v-model="state.share.cloud.self.baseUrl"
+          v-bind="fieldProps('share.cloud.self.baseUrl')"
+          placeholder="http://192.168.4.1:8080"
+          class="w-full"
+        />
+      </UFormField>
+      <template v-if="state.share.cloud.driver === 'nextcloud'">
         <UFormField
+          class="sm:col-start-1"
           :label="t('fields.share.cloud.nextcloud.url')"
           name="share.cloud.nextcloud.url"
           required
@@ -190,30 +204,8 @@ const cloudDriverDefaults = computed(() =>
             class="w-full"
           />
         </UFormField>
-      </div>
-
-      <div v-if="state.share.cloud.driver === 'self'" class="grid grid-cols-1 gap-4">
-        <UFormField
-          :label="t('fields.share.cloud.self.baseUrl')"
-          name="share.cloud.self.baseUrl"
-          required
-        >
-          <template #hint>
-            <ConfigFieldHint
-              path="share.cloud.self.baseUrl"
-              :help="t('pages.config.share.cloudSelfBaseUrlHint')"
-            />
-          </template>
-          <UInput
-            v-model="state.share.cloud.self.baseUrl"
-            v-bind="fieldProps('share.cloud.self.baseUrl')"
-            placeholder="http://192.168.4.1:8080"
-            class="w-full"
-          />
-        </UFormField>
-      </div>
-
-      <div class="flex items-center gap-1.5">
+      </template>
+      <div class="flex items-center gap-1.5 sm:col-span-2">
         <UButton
           :label="t('pages.config.testConnection')"
           icon="i-lucide-plug-zap"

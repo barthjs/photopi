@@ -1,0 +1,12 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+
+// The start page carries the name of the site as its title, which Starlight would repeat after the delimiter
+const { entry, siteTitle, head } = Astro.locals.starlightRoute;
+if (entry.data.title === siteTitle) {
+  const title = head.find((element) => element.tag === 'title');
+  if (title) title.content = siteTitle;
+}
+---
+
+<Default />

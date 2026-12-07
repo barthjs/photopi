@@ -21,8 +21,8 @@ const (
 
 // imageRules are the format and the resolution bounds an uploaded image must meet.
 type imageRules struct {
-	// Format is the only format the image may have.
-	Format media.ImageFormat
+	// Formats are the formats the image may have.
+	Formats []media.ImageFormat
 	// MaxEdge bounds the pixel count of the image to a square with this edge.
 	MaxEdge int
 	// MinEdge is the shortest length both edges of the image must reach, 0 accepts any size.
@@ -39,32 +39,38 @@ func (a *API) readImageUpload(w http.ResponseWriter, r *http.Request, maxSizeMB 
 
 	if err := media.ValidateImageData(
 		data,
-		media.WithFormats(rules.Format),
+		media.WithFormats(rules.Formats...),
 		media.WithMaxPixels(int64(rules.MaxEdge)*int64(rules.MaxEdge)),
 		media.WithMinDimension(rules.MinEdge),
 	); err != nil {
 		switch {
 		case errors.Is(err, media.ErrImageTooSmall):
-			a.failedValidationResponse(w, r, FieldErrors{"file": {
-				{
-					Tag:   "resolution_too_low",
-					Param: fmt.Sprintf("%dx%d", rules.MinEdge, rules.MinEdge),
+			a.failedValidationResponse(w, r, FieldErrors{
+				"file": {
+					{
+						Tag:   "resolution_too_low",
+						Param: fmt.Sprintf("%dx%d", rules.MinEdge, rules.MinEdge),
+					},
 				},
-			}})
+			})
 		case errors.Is(err, media.ErrImageTooLarge):
-			a.failedValidationResponse(w, r, FieldErrors{"file": {
-				{
-					Tag:   "resolution_too_high",
-					Param: fmt.Sprintf("%dx%d", rules.MaxEdge, rules.MaxEdge),
+			a.failedValidationResponse(w, r, FieldErrors{
+				"file": {
+					{
+						Tag:   "resolution_too_high",
+						Param: fmt.Sprintf("%dx%d", rules.MaxEdge, rules.MaxEdge),
+					},
 				},
-			}})
+			})
 		default:
-			a.failedValidationResponse(w, r, FieldErrors{"file": {
-				{
-					Tag:   "invalid_format",
-					Param: string(rules.Format),
+			a.failedValidationResponse(w, r, FieldErrors{
+				"file": {
+					{
+						Tag:   "invalid_format",
+						Param: imageFormatList(rules.Formats),
+					},
 				},
-			}})
+			})
 		}
 		return nil, "", false
 	}
@@ -85,11 +91,13 @@ func (a *API) readUpload(w http.ResponseWriter, r *http.Request, maxSizeMB int, 
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		a.failedValidationResponse(w, r, FieldErrors{"file": {
-			{
-				Tag: "required",
+		a.failedValidationResponse(w, r, FieldErrors{
+			"file": {
+				{
+					Tag: "required",
+				},
 			},
-		}})
+		})
 		return nil, "", false
 	}
 	defer func() { _ = file.Close() }()
@@ -100,19 +108,23 @@ func (a *API) readUpload(w http.ResponseWriter, r *http.Request, maxSizeMB int, 
 		return nil, "", false
 	}
 	if int64(len(data)) > maxFile {
-		a.failedValidationResponse(w, r, FieldErrors{"file": {
-			{
-				Tag: "too_large",
+		a.failedValidationResponse(w, r, FieldErrors{
+			"file": {
+				{
+					Tag: "too_large",
+				},
 			},
-		}})
+		})
 		return nil, "", false
 	}
 	if !uploadTypeAllowed(data, allowedTypes) {
-		a.failedValidationResponse(w, r, FieldErrors{"file": {
-			{
-				Tag: "unsupported_type",
+		a.failedValidationResponse(w, r, FieldErrors{
+			"file": {
+				{
+					Tag: "unsupported_type",
+				},
 			},
-		}})
+		})
 		return nil, "", false
 	}
 
@@ -128,16 +140,27 @@ func (a *API) parseMultipartForm(w http.ResponseWriter, r *http.Request, maxByte
 
 	_, bodyTooLarge := errors.AsType[*http.MaxBytesError](err)
 	if bodyTooLarge || errors.Is(err, multipart.ErrMessageTooLarge) {
-		a.failedValidationResponse(w, r, FieldErrors{field: {
-			{
-				Tag: "too_large",
+		a.failedValidationResponse(w, r, FieldErrors{
+			field: {
+				{
+					Tag: "too_large",
+				},
 			},
-		}})
+		})
 		return false
 	}
 
 	a.badRequestResponse(w, r, err)
 	return false
+}
+
+// imageFormatList joins image formats into the parameter of a validation error.
+func imageFormatList(formats []media.ImageFormat) string {
+	names := make([]string, 0, len(formats))
+	for _, format := range formats {
+		names = append(names, string(format))
+	}
+	return strings.Join(names, ",")
 }
 
 // uploadTypeAllowed reports whether the detected content type of data is in allowedTypes.

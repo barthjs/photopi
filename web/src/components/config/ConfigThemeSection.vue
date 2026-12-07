@@ -23,25 +23,22 @@ const { state, fieldProps } = useConfigForm();
 
 <template>
   <UCard variant="subtle">
-    <div class="flex flex-col gap-4">
-      <h3 class="text-highlighted heading-card">{{ t('pages.config.theme.title') }}</h3>
-      <div class="grid grid-cols-1 gap-6 sm:grid-cols-4">
-        <UFormField
-          v-for="key in THEME_COLOR_KEYS"
-          :key="key"
-          :label="t(`fields.theme.${key}`)"
-          :name="`theme.${key}`"
-        >
-          <template #hint>
-            <ConfigFieldHint :path="`theme.${key}`" />
-          </template>
-          <ColorField
-            v-model="state.theme[key]"
-            v-bind="fieldProps(`theme.${key}`)"
-            :placeholder="t('pages.config.theme.default')"
-          />
-        </UFormField>
-      </div>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <UFormField
+        v-for="key in THEME_COLOR_KEYS"
+        :key="key"
+        :label="t(`fields.theme.${key}`)"
+        :name="`theme.${key}`"
+      >
+        <template #hint>
+          <ConfigFieldHint :path="`theme.${key}`" />
+        </template>
+        <ColorField
+          v-model="state.theme[key]"
+          v-bind="fieldProps(`theme.${key}`)"
+          :placeholder="t('pages.config.theme.default')"
+        />
+      </UFormField>
     </div>
   </UCard>
 </template>

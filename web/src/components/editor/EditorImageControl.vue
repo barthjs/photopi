@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 // The background image of an editor in the toolbar. Without an image, the button opens the file picker.
 // With one, it opens a menu with the opacity, another image, and removing it.
 defineProps<{
-  // What the editor calls its image, such as a background image
+  // What the editor calls its image
   label: string;
   hasImage: boolean;
   // The key labels of the shortcut that picks an image

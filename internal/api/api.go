@@ -26,13 +26,13 @@ const MediaPath = "/media"
 type API struct {
 	// ctx ends with the application, so background work started by a request stops with it.
 	ctx     context.Context
-	hub     *ws.Hub
 	options Options
 	logger  zerolog.Logger
 	now     func() time.Time
 	wg      *sync.WaitGroup
 
 	health      *health.Checker
+	hub         *ws.Hub
 	rateLimiter ratelimiter.Limiter
 	sm          *scs.SessionManager
 
@@ -99,7 +99,8 @@ type Deps struct {
 	Logger  zerolog.Logger
 	// Now is the clock of the API, time.Now when nil.
 	Now func() time.Time
-	WG  *sync.WaitGroup
+	// WG tracks the background work of the requests, so the application waits for it before exiting.
+	WG *sync.WaitGroup
 
 	Health      *health.Checker
 	Hub         *ws.Hub
@@ -134,18 +135,18 @@ func New(ctx context.Context, d Deps) *API {
 
 	return &API{
 		ctx:     ctx,
-		hub:     d.Hub,
 		options: d.Options,
 		logger:  d.Logger,
 		now:     now,
 		wg:      d.WG,
 
-		health:       d.Health,
-		cameraHealth: d.CameraHealth,
-		rateLimiter:  d.RateLimiter,
-		sm:           d.Session,
+		health:      d.Health,
+		hub:         d.Hub,
+		rateLimiter: d.RateLimiter,
+		sm:          d.Session,
 
 		camera:       d.Camera,
+		cameraHealth: d.CameraHealth,
 		mailer:       d.Mailer,
 		mediaHandler: d.MediaHandler,
 

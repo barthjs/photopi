@@ -15,7 +15,7 @@ export type SystemAction = {
   run: () => Promise<void>;
 };
 
-// The actions on one target, such as the application or the kiosk, with the commands they run below their buttons
+// The actions on one target, with the commands they run below their buttons
 const props = defineProps<{
   title: string;
   actions: SystemAction[];

@@ -15,7 +15,7 @@ const (
 	testPlainLayout = `{{- define "basePlain" -}}{{ template "content_plain" . }}{{- end -}}`
 	testContent     = `{{ define "subject" }} {{ t .Locale "mail.subject" . }} {{ end }}
 {{ define "content_html" }}<p>{{ t .Locale "mail.greeting" . }}</p><p>{{ thtml .Locale "mail.markup" . }}</p>{{ end }}
-{{ define "content_plain" }}{{ t .Locale "mail.greeting" . }} {{ time .At }} {{ date .Locale .At }} {{ datetime .Locale .At }} {{ number .Locale 1234.5 }} {{ tn .Locale "mail.photos" 2 nil }} {{ year }}{{ end }}`
+{{ define "content_plain" }}{{ t .Locale "mail.greeting" . }} {{ time .At }} {{ date .Locale .At }} {{ datetime .Locale .At }} {{ number .Locale 1234.5 }} {{ tn .Locale "mail.items" 2 nil }} {{ year }}{{ end }}`
 )
 
 // renderData is the data the test templates render.
@@ -40,10 +40,10 @@ func testBundle(t *testing.T) *i18n.Bundle {
 
 	bundle, err := i18n.NewFS(fstest.MapFS{
 		"locales/en.json": {
-			Data: []byte(`{"mail": {"subject": "Hi {{.Name}}", "greeting": "Hello {{.Name}}", "markup": "<b>bold</b>", "photos": {"one": "{{.Count}} photo", "other": "{{.Count}} photos"}}}`),
+			Data: []byte(`{"mail": {"subject": "Hi {{.Name}}", "greeting": "Hello {{.Name}}", "markup": "<b>bold</b>", "items": {"one": "{{.Count}} item", "other": "{{.Count}} items"}}}`),
 		},
 		"locales/de.json": {
-			Data: []byte(`{"mail": {"subject": "Hallo {{.Name}}", "greeting": "Guten Tag {{.Name}}", "markup": "<b>fett</b>", "photos": {"one": "{{.Count}} Foto", "other": "{{.Count}} Fotos"}}}`),
+			Data: []byte(`{"mail": {"subject": "Hallo {{.Name}}", "greeting": "Guten Tag {{.Name}}", "markup": "<b>fett</b>", "items": {"one": "{{.Count}} Eintrag", "other": "{{.Count}} Einträge"}}}`),
 		},
 	})
 	require.NoError(t, err)

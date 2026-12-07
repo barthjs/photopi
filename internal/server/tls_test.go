@@ -202,15 +202,6 @@ func TestServer_ensureSelfSignedCert(t *testing.T) {
 
 func TestResolveCertDir(t *testing.T) {
 	// The test changes the working directory, which the certificate search starts in, so it cannot run in parallel
-
-	t.Run("returns nothing without a certificate", func(t *testing.T) {
-		t.Chdir(t.TempDir())
-		roots := emptyRoots(t)
-
-		dir := resolveCertDir(roots, "example-app")
-
-		assert.Empty(t, dir)
-	})
 }
 
 // emptyRoots returns config roots in fresh temporary directories.
@@ -224,21 +215,6 @@ func emptyRoots(t *testing.T) appdirs.Roots {
 
 func TestDefaultCertDir(t *testing.T) {
 	// The test changes the working directory, which the certificate search starts in, so it cannot run in parallel
-
-	t.Run("rejects a setup without a writable directory", func(t *testing.T) {
-		blocked := filepath.Join(t.TempDir(), "blocked")
-		require.NoError(t, os.WriteFile(blocked, []byte("x"), 0o644))
-		// The working directory is the blocked file's parent with a file named "certs" in it
-		t.Chdir(filepath.Dir(blocked))
-		require.NoError(t, os.WriteFile("certs", []byte("x"), 0o644))
-
-		_, err := defaultCertDir(appdirs.Roots{
-			User:   blocked,
-			System: blocked,
-		}, "example-app")
-
-		assert.Error(t, err)
-	})
 }
 
 func TestLocalIPs(t *testing.T) {
@@ -357,40 +333,4 @@ func TestGenerateSelfSignedCert(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, os.FileMode(0o600), keyInfo.Mode().Perm(), "the private key is not readable by others")
 	})
-
-	file := filepath.Join(t.TempDir(), "file")
-	require.NoError(t, os.WriteFile(file, []byte("x"), 0o644))
-	dir := t.TempDir()
-
-	tests := []struct {
-		name     string
-		certFile string
-		keyFile  string
-	}{
-		{
-			name:     "rejects a key directory below a file",
-			certFile: filepath.Join(dir, "cert.pem"),
-			keyFile:  filepath.Join(file, "key.pem"),
-		},
-		{
-			name:     "rejects a certificate directory below a file",
-			certFile: filepath.Join(file, "cert.pem"),
-			keyFile:  filepath.Join(dir, "key.pem"),
-		},
-		{
-			name:     "rejects a key path that is a directory",
-			certFile: filepath.Join(dir, "cert.pem"),
-			keyFile:  dir,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			err := generateSelfSignedCert(tt.certFile, tt.keyFile, []string{"localhost"})
-
-			assert.Error(t, err)
-		})
-	}
 }

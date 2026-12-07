@@ -14,8 +14,7 @@ photopi --help             # list all commands and flags
 photopi <command> --help   # show the flags and examples of one command
 ```
 
-Every [setting](./settings.md) is also a flag of every command, such as `--server-port`.
-`--config` sets the path of the config file.
+Every [setting](./settings.md) is also a flag of every command. `--config` sets the path of the config file.
 
 | Command                  | Description                                                                         |
 | ------------------------ | ----------------------------------------------------------------------------------- |

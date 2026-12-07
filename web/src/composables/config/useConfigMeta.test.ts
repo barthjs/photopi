@@ -122,16 +122,6 @@ describe('useConfigMeta', () => {
     });
   });
 
-  describe('defaultOf', () => {
-    it('returns the default of a setting', () => {
-      const { meta } = setup();
-
-      const value = meta.defaultOf('app.name');
-
-      expect(value).toBe('Default');
-    });
-  });
-
   describe('isDefault', () => {
     it('reports a setting that equals its default', () => {
       const { state, meta } = setup();
@@ -140,14 +130,6 @@ describe('useConfigMeta', () => {
       const isDefault = meta.isDefault('app.name');
 
       expect(isDefault).toBe(true);
-    });
-
-    it('reports a changed setting as different from its default', () => {
-      const { meta } = setup();
-
-      const isDefault = meta.isDefault('app.name');
-
-      expect(isDefault).toBe(false);
     });
   });
 

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/barthjs/photopi/internal/apitest"
 	"github.com/barthjs/photopi/internal/logging"
 )
 
@@ -42,6 +43,7 @@ func TestOpenFile(t *testing.T) {
 	t.Run("rotates a file left from an earlier day", func(t *testing.T) {
 		t.Parallel()
 
+		localTime := januaryOf(t)
 		dir := t.TempDir()
 		path := filepath.Join(dir, "app.log")
 		require.NoError(t, os.WriteFile(path, []byte("before the restart\n"), 0o600))
@@ -67,6 +69,7 @@ func TestOpenFile(t *testing.T) {
 	t.Run("stores rotated files as gzip", func(t *testing.T) {
 		t.Parallel()
 
+		localTime := januaryOf(t)
 		dir := t.TempDir()
 		clock := &fakeClock{
 			now: localTime(1, 23, 0),
@@ -97,6 +100,7 @@ func TestOpenFile(t *testing.T) {
 	t.Run("keeps rotated files with a negative maximum age", func(t *testing.T) {
 		t.Parallel()
 
+		localTime := januaryOf(t)
 		dir := t.TempDir()
 		clock := &fakeClock{
 			now: localTime(1, 23, 0),
@@ -123,6 +127,7 @@ func TestFile_Write(t *testing.T) {
 	t.Run("keeps the file within a day", func(t *testing.T) {
 		t.Parallel()
 
+		localTime := januaryOf(t)
 		dir := t.TempDir()
 		clock := &fakeClock{
 			now: localTime(1, 8, 0),
@@ -147,6 +152,7 @@ func TestFile_Write(t *testing.T) {
 	t.Run("rotates after midnight", func(t *testing.T) {
 		t.Parallel()
 
+		localTime := januaryOf(t)
 		dir := t.TempDir()
 		clock := &fakeClock{
 			now: localTime(1, 23, 0),
@@ -198,6 +204,7 @@ func TestFile_Write(t *testing.T) {
 	t.Run("falls back when the daily rotation fails", func(t *testing.T) {
 		t.Parallel()
 
+		localTime := januaryOf(t)
 		dir := t.TempDir()
 		blocker := filepath.Join(dir, "blocker")
 		require.NoError(t, os.WriteFile(blocker, nil, 0o600))
@@ -226,6 +233,7 @@ func TestFile_Write(t *testing.T) {
 			t.Skip("a read-only directory only blocks the rotation for an unprivileged user on Unix")
 		}
 
+		localTime := januaryOf(t)
 		dir := filepath.Join(t.TempDir(), "logs")
 		require.NoError(t, os.Mkdir(dir, 0o700))
 		clock := &fakeClock{
@@ -294,9 +302,13 @@ func TestFile_Write(t *testing.T) {
 	})
 }
 
-// localTime returns a local time on the given day of a fixed month.
-func localTime(day, hour, minute int) time.Time {
-	return time.Date(2026, time.May, day, hour, minute, 0, 0, time.Local)
+// januaryOf returns a function that builds a local time on a day of January of a random year,
+// a month without a change of the daylight saving time.
+func januaryOf(t *testing.T) func(day, hour, minute int) time.Time {
+	year := apitest.Faker(t).IntRange(2000, 2099)
+	return func(day, hour, minute int) time.Time {
+		return time.Date(year, time.January, day, hour, minute, 0, 0, time.Local)
+	}
 }
 
 // open opens a log file that is closed when the test ends.

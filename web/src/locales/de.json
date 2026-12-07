@@ -204,15 +204,15 @@
       "path": "Log-Verzeichnis"
     },
     "mail": {
-      "driver": "Mail-Treiber",
+      "driver": "Versand",
       "fromAddress": "Absenderadresse",
       "fromName": "Absendername",
       "host": "SMTP-Host",
       "messageIdDomain": "Domain der Message-ID",
-      "password": "SMTP-Passwort",
-      "port": "SMTP-Port",
+      "password": "Passwort",
+      "port": "Port",
       "replyTo": "Antwortadresse",
-      "username": "SMTP-Benutzername"
+      "username": "Benutzername"
     },
     "name": "Name",
     "paper": {
@@ -363,7 +363,6 @@
         "exposureModeShort": "Kurz",
         "exposureTimeAuto": "Automatisch",
         "exposureTimeHint": "„Automatisch“ wählt Belichtungszeit und Verstärkung selbst und belichtet bei wenig Licht so lange, dass sich bewegende Gäste unscharf werden. Eine feste kurze Zeit wie 1/125 s hält sie scharf, in einem dunklen Raum wird das Bild aber dunkler und rauscht stärker.",
-        "imageSettings": "Bild",
         "overlayActive": "Aktiv",
         "overlayClear": "Kein Overlay verwenden",
         "overlayDelete": "Overlay löschen",
@@ -396,7 +395,7 @@
         "missing": "Die Konfigurationsdatei existiert noch nicht und wird beim Speichern angelegt.",
         "none": "Es wurde keine Konfigurationsdatei gefunden. Beim Speichern wird config.yaml im ersten beschreibbaren Konfigurationsverzeichnis angelegt."
       },
-      "loadError": "Die Konfiguration konnte nicht geladen werden.",
+      "loadError": "Die Konfiguration konnte nicht geladen werden",
       "log": {
         "channelBoth": "Standardausgabe und Datei",
         "channelFile": "Datei",
@@ -411,8 +410,9 @@
         "pathPlaceholder": "Log-Verzeichnis des Betriebssystems"
       },
       "mail": {
+        "driverHint": "Ohne SMTP landen E-Mails nur im Log.",
         "driverLog": "Nur protokollieren",
-        "messageIdDomainPlaceholder": "Automatisch"
+        "messageIdDomainHint": "Die Domain im Header Message-ID, ohne Angabe automatisch gewählt."
       },
       "print": {
         "cancelConfirmText": "Alle wartenden und laufenden Aufträge der Warteschlange „{printer}“ werden abgebrochen. Die Gäste müssen diese Fotos erneut drucken.",
@@ -448,7 +448,7 @@
         "app": "Allgemein",
         "camera": "Kamera",
         "capture": "Aufnahme",
-        "mail": "Mail",
+        "mail": "E-Mail",
         "print": "Drucken",
         "server": "Server",
         "share": "Freigabe",
@@ -458,19 +458,19 @@
       },
       "server": {
         "corsAllowCredentialsHint": "Lässt die erlaubten Domains Cookies mitsenden. Erfordert konkrete Domains statt *.",
-        "corsAllowedOriginsHint": "Domains, deren Webseiten die API im Browser aufrufen dürfen, eine pro Zeile.",
+        "corsAllowedOriginsHint": "Domains, deren Webseiten die API im Browser aufrufen dürfen.",
         "corsAllowedOriginsPlaceholder": "https://example.com",
         "hostPlaceholder": "Alle Schnittstellen",
         "sslCertFilePlaceholder": "Selbstsigniertes Zertifikat",
         "sslEnabledHint": "Liefert die Oberfläche über HTTPS aus. Ohne Zertifikatsdateien wird ein selbstsigniertes Zertifikat erzeugt, vor dem Browser warnen.",
-        "trustedProxiesHint": "Proxys, deren Angaben zur Adresse des Aufrufers übernommen werden, als kommagetrennte IP-Adressen oder Netze in CIDR-Schreibweise."
+        "trustedProxiesHint": "Proxys, deren Angaben zur Adresse des Aufrufers übernommen werden, als IP-Adressen oder Netze in CIDR-Schreibweise."
       },
       "share": {
         "cloudDriverHint": "Zeigt Gästen einen QR-Code mit einem Link zu ihren Fotos. Nextcloud lädt die Fotos in einen öffentlich freigegebenen Ordner hoch, „Selbst gehostet“ stellt sie sieben Tage lang über diesen Server bereit.",
         "cloudNone": "Keine",
         "cloudSelf": "Selbst gehostet",
         "cloudSelfBaseUrlHint": "Adresse dieses Servers, die das Handy eines Gastes erreicht.",
-        "emailEnabledHint": "Erlaubt Gästen, ihre Fotos auf dem Teilen-Bildschirm an eine E-Mail-Adresse zu senden. Der Versand nutzt die Einstellungen im Reiter „Mail“.",
+        "emailEnabledHint": "Erlaubt Gästen, ihre Fotos auf dem Teilen-Bildschirm an eine E-Mail-Adresse zu senden. Der Versand nutzt die Einstellungen im Abschnitt „E-Mail“.",
         "nextcloudFolderHint": "Ordner, in den die Fotos hochgeladen werden, mit einem Unterordner je Veranstaltung und Durchgang.",
         "nextcloudPasswordHint": "Ein App-Passwort des Nextcloud-Kontos."
       },
@@ -497,19 +497,13 @@
       "system": {
         "allCommandPlaceholder": "z. B. ein Wrapper-Skript für beides",
         "commandPlaceholder": "z. B. systemctl --user restart photopi.service",
-        "hint": "Jeder Befehl wird genau so, wie er hier steht, als Shell-Befehl auf dem Gerät ausgeführt. Leer lassen, um den zugehörigen Button auf der Systemseite zu deaktivieren.",
-        "sections": {
-          "both": "Beide",
-          "kiosk": "Kiosk",
-          "server": "Anwendung"
-        }
+        "hint": "Jeder Befehl wird genau so, wie er hier steht, als Shell-Befehl auf dem Gerät ausgeführt. Leer lassen, um den zugehörigen Button auf der Systemseite zu deaktivieren."
       },
       "testConnection": "Verbindung testen",
       "testConnectionFailure": "Verbindungstest fehlgeschlagen",
       "testConnectionSuccess": "Verbindung erfolgreich",
       "theme": {
-        "default": "Standard",
-        "title": "Farben"
+        "default": "Standard"
       },
       "title": "Konfiguration",
       "unsavedChanges": "Ungespeicherte Änderungen"
@@ -745,7 +739,7 @@
       "notConfigured": "Kein Befehl eingetragen",
       "processExit": {
         "action": "Prozess beenden",
-        "confirmText": "Dies beendet den Anwendungsprozess direkt. Ob er wieder startet, hängt davon ab, wie er überwacht wird, zum Beispiel von einem systemd-Dienst.",
+        "confirmText": "Dies beendet den Anwendungsprozess direkt. Ob er wieder startet, hängt davon ab, wie er überwacht wird.",
         "confirmTitle": "Anwendungsprozess beenden?",
         "success": "Beenden ausgelöst"
       },
@@ -825,19 +819,19 @@
     "installing": "Das Update wird installiert…",
     "latest": "Die installierte Version ist aktuell.",
     "releaseNotes": "Versionshinweise",
-    "restartTimeout": "Die Anwendung hat sich nicht rechtzeitig mit der neuen Version zurückgemeldet. Den Server prüfen und die Seite neu laden.",
+    "restartTimeout": "Die Anwendung hat sich nicht rechtzeitig mit der neuen Version zurückgemeldet. Prüfe den Server und lade die Seite neu.",
     "restarting": "Neustart mit der neuen Version…",
     "title": "Updates",
     "unsupported": {
-      "container": "Die Anwendung läuft in einem Container. Zum Aktualisieren das neue Image laden.",
-      "development_build": "Dieser Build kann sich nicht selbst aktualisieren. Stattdessen ein Release installieren.",
-      "not_writable": "Die Anwendung kann ihre eigene Datei nicht ersetzen. Die neue Version manuell installieren.",
+      "container": "Die Anwendung läuft in einem Container. Lade zum Aktualisieren das neue Image.",
+      "development_build": "Dieser Build kann sich nicht selbst aktualisieren. Installiere stattdessen ein Release.",
+      "not_writable": "Die Anwendung kann ihre eigene Datei nicht ersetzen. Installiere die neue Version manuell.",
       "package_managed": "Die Anwendung wurde über die Paketverwaltung installiert und wird auch darüber aktualisiert."
     }
   },
   "validation": {
     "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
-    "excludesall": "{field} darf keines dieser Zeichen enthalten: {param}",
+    "excludesall": "{field} darf die Zeichen {param} nicht enthalten.",
     "explicit_origins": "{field} erfordert konkrete Domains statt *.",
     "gt": "{field} muss größer als {param} sein.",
     "gte": "{field} muss mindestens {param} sein.",
@@ -860,6 +854,8 @@
     "required_unless": "{field} wird benötigt.",
     "required_with": "{field} wird benötigt.",
     "resolution_too_high": "{field} darf höchstens {param} Pixel groß sein.",
-    "rgbcolor": "{field} muss eine Farbe wie #ff8800 sein."
+    "rgbcolor": "{field} muss eine Farbe wie #ff8800 sein.",
+    "too_large": "{field} ist zu groß.",
+    "unsupported_type": "{field} hat einen nicht unterstützten Dateityp."
   }
 }

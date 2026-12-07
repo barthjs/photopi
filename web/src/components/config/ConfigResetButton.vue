@@ -8,7 +8,7 @@ import { useConfigForm } from '@/composables/config/useConfigForm';
 // It only fills the form, so the reset takes effect once the configuration is saved.
 // Saved secrets are marked to be removed, since a secret has no default.
 const props = defineProps<{
-  // The top-level keys of the configuration the section edits, such as "app" and "log"
+  // The paths of the configuration the section edits
   sections?: string[];
   // The name of the section
   label?: string;

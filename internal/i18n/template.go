@@ -11,7 +11,9 @@ const missingFunc = "emptyIfMissing"
 // TemplateFuncs returns the functions a template needs before BlankMissing can rewrite it.
 // Register them with Funcs before parsing.
 func TemplateFuncs() map[string]any {
-	return map[string]any{missingFunc: emptyIfMissing}
+	return map[string]any{
+		missingFunc: emptyIfMissing,
+	}
 }
 
 // BlankMissing makes a parsed text or HTML template print nothing instead of "<no value>" for a missing value

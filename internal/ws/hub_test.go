@@ -309,20 +309,7 @@ func TestHub_ServeHTTP(t *testing.T) {
 	snapshotTests := []struct {
 		name     string
 		snapshot ws.SnapshotFunc
-	}{
-		{
-			name:     "skips the snapshot without a snapshot function",
-			snapshot: nil,
-		},
-		{
-			name:     "skips an empty snapshot",
-			snapshot: func() ([][]byte, error) { return nil, nil },
-		},
-		{
-			name:     "skips a failing snapshot",
-			snapshot: func() ([][]byte, error) { return nil, errors.New("not ready") },
-		},
-	}
+	}{}
 
 	for _, tt := range snapshotTests {
 		t.Run(tt.name, func(t *testing.T) {

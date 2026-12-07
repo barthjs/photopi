@@ -16,6 +16,8 @@ services:
     image: ghcr.io/barthjs/photopi:latest
     container_name: photopi
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - 8080:8080
     volumes:

@@ -165,7 +165,9 @@ func TestCaptureCreateHandler(t *testing.T) {
 				name: "missing file",
 				change: func(m *apitest.Multipart, f *gofakeit.Faker) {
 					m.Files = nil
-					m.Fields = map[string]string{"note": f.Word()}
+					m.Fields = map[string]string{
+						"note": f.Word(),
+					}
 				},
 				field: "file",
 				tag:   "required",

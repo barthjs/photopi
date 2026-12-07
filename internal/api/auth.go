@@ -3,6 +3,8 @@ package api
 import (
 	"net/http"
 	"time"
+
+	"github.com/barthjs/photopi/internal/ratelimiter"
 )
 
 const (
@@ -47,7 +49,7 @@ type AuthLoginRequest struct {
 //	@Failure		500	{object}	ErrorResponse
 //	@Router			/auth/login [post]
 func (a *API) authLoginHandler(w http.ResponseWriter, r *http.Request) {
-	rateKey := "auth:login:ip:" + r.RemoteAddr
+	rateKey := "auth:login:ip:" + addressKey(r)
 	// The attempt counts before the password check, so parallel requests cannot pass the limit together
 	if !a.enforceRateLimit(w, r, rateKey, loginFailedRateLimit, loginFailedRateLimitWindow) {
 		return
@@ -71,6 +73,11 @@ func (a *API) authLoginHandler(w http.ResponseWriter, r *http.Request) {
 	_ = a.rateLimiter.Reset(r.Context(), rateKey)
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// addressKey returns the part of the client address that the limits per address count.
+func addressKey(r *http.Request) string {
+	return ratelimiter.AddressKey(r.RemoteAddr)
 }
 
 // authLogoutHandler ends the current session.

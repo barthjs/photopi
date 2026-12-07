@@ -51,6 +51,11 @@ async function parseJSON<T>(response: Response): Promise<T | undefined> {
   }
 }
 
+/** Returns the URL of a path of the API, for a link the browser follows itself. */
+export function apiURL(path: string): string {
+  return baseURL + path;
+}
+
 /** Sends a request to the API and returns the parsed response, or the body as a blob, and throws an ApiError. */
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const {
@@ -125,6 +130,17 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 }
 
+/**
+ * Sends a JSON body to the API with the Beacon API, which the browser delivers in the background
+ * even while the page unloads, and reports whether the browser queued it. The response is never read.
+ */
+export function apiBeacon(path: string, body: Record<string, unknown>): boolean {
+  const blob = new Blob([JSON.stringify(body)], {
+    type: 'application/json',
+  });
+  return navigator.sendBeacon(`${baseURL}${path}`, blob);
+}
+
 /** Runs the request, reads its body, and turns a failed response into an ApiError. */
 async function send<T>(
   url: string,
@@ -135,24 +151,26 @@ async function send<T>(
   const response = await fetch(url, init);
 
   if (!response.ok) {
-    const data = (await parseJSON<ApiErrorResponse>(response)) ?? {
+    const data = (await parseJSON<ApiErrorResponse & Record<string, unknown>>(response)) ?? {
       code: 'server_error',
       message: 'request failed',
     };
+    const { code, message, errors, requestId, ...details } = data;
 
     // Only a missing or expired session leads to the login. A wrong password (invalid_credentials) is also a 401,
     // but is an expected outcome on the login form itself.
-    if (response.status === 401 && data.code === 'authentication_required' && !skipAuthRedirect) {
+    if (response.status === 401 && code === 'authentication_required' && !skipAuthRedirect) {
       onAuthenticationRequired?.();
     }
 
     throw new ApiError({
-      message: data.message,
+      message,
       status: response.status,
-      code: data.code,
-      fields: data.errors,
+      code,
+      fields: errors,
       retryAfter: parseRetryAfter(response.headers.get('Retry-After')),
-      requestId: data.requestId ?? response.headers.get('X-Request-ID') ?? undefined,
+      requestId: requestId ?? response.headers.get('X-Request-ID') ?? undefined,
+      details,
     });
   }
 

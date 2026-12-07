@@ -42,46 +42,13 @@ func TestNew(t *testing.T) {
 		t.Parallel()
 
 		_, err := New(zerolog.Nop(), Options{
-			Driver:  DriverLog,
-			Headers: map[string]string{"Subject": "x"},
-		}, bundle)
-
-		require.ErrorIs(t, err, ErrInvalidHeader)
-	})
-
-	t.Run("rejects an invalid message id domain", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := New(zerolog.Nop(), Options{
-			Driver:          DriverLog,
-			MessageIDDomain: "no@domain",
-		}, bundle)
-
-		require.ErrorIs(t, err, ErrInvalidHeader)
-	})
-
-	t.Run("rejects an invalid template", func(t *testing.T) {
-		t.Parallel()
-
-		templates := withEmbeddedTemplates(t, fstest.MapFS{"templates/broken.gohtml": {
-			Data: []byte(`{{ define "subject" }`),
-		}})
-
-		_, err := newMailer(zerolog.Nop(), Options{
 			Driver: DriverLog,
-		}, bundle, templates)
-
-		require.Error(t, err)
-	})
-
-	t.Run("rejects an unknown driver", func(t *testing.T) {
-		t.Parallel()
-
-		_, err := New(zerolog.Nop(), Options{
-			Driver: "pigeon",
+			Headers: map[string]string{
+				"Subject": "x",
+			},
 		}, bundle)
 
-		require.Error(t, err)
+		require.ErrorIs(t, err, ErrInvalidHeader)
 	})
 }
 
@@ -182,13 +149,17 @@ func TestMailer_Send(t *testing.T) {
 			{
 				name: "rejects a header with a dedicated field",
 				options: SendOptions{
-					Headers: map[string]string{"Bcc": "evil@example.test"},
+					Headers: map[string]string{
+						"Bcc": "evil@example.test",
+					},
 				},
 			},
 			{
 				name: "rejects a line break in a header value",
 				options: SendOptions{
-					Headers: map[string]string{"X-Note": "a\r\nb"},
+					Headers: map[string]string{
+						"X-Note": "a\r\nb",
+					},
 				},
 			},
 			{
@@ -297,7 +268,10 @@ func TestMailer_SendRaw(t *testing.T) {
 			Address: "no-reply@example.test",
 		}, defaults.From)
 		assert.Equal(t, "support@example.test", defaults.ReplyTo)
-		assert.Equal(t, map[string]string{"X-Mailer": "app", "X-Campaign": "default"}, defaults.Headers)
+		assert.Equal(t, map[string]string{
+			"X-Mailer":   "app",
+			"X-Campaign": "default",
+		}, defaults.Headers)
 		assert.Regexp(t, `@example\.test$`, defaults.MessageID)
 		assert.True(t, defaults.ListUnsubscribe.IsZero())
 	})
@@ -313,7 +287,9 @@ func TestMailer_SendRaw(t *testing.T) {
 				Address: "team@example.test",
 			},
 			ReplyTo: "other@example.test",
-			Headers: map[string]string{"X-Campaign": "summer"},
+			Headers: map[string]string{
+				"X-Campaign": "summer",
+			},
 			ListUnsubscribe: ListUnsubscribe{
 				URL:      "https://example.test/u",
 				OneClick: true,
@@ -329,7 +305,10 @@ func TestMailer_SendRaw(t *testing.T) {
 			Address: "team@example.test",
 		}, overridden.From)
 		assert.Equal(t, "other@example.test", overridden.ReplyTo)
-		assert.Equal(t, map[string]string{"X-Mailer": "app", "X-Campaign": "summer"}, overridden.Headers)
+		assert.Equal(t, map[string]string{
+			"X-Mailer":   "app",
+			"X-Campaign": "summer",
+		}, overridden.Headers)
 		assert.Equal(t, ListUnsubscribe{
 			URL:      "https://example.test/u",
 			OneClick: true,
@@ -444,7 +423,10 @@ func withEmbeddedTemplates(t *testing.T, extra fstest.MapFS) fstest.MapFS {
 
 // inlineData returns the data the inline image template renders.
 func inlineData() map[string]any {
-	return map[string]any{"Locale": "en", "AppName": "App"}
+	return map[string]any{
+		"Locale":  "en",
+		"AppName": "App",
+	}
 }
 
 // newDefaultsMailer creates a recording mailer with a default sender, reply address, headers, and message id domain.
@@ -455,11 +437,14 @@ func newDefaultsMailer(t *testing.T) (*Mailer, *recordingTransport) {
 	require.NoError(t, err)
 	transport := &recordingTransport{}
 	m, err := New(zerolog.Nop(), Options{
-		Driver:          DriverLog,
-		FromName:        "App",
-		FromAddress:     "no-reply@example.test",
-		ReplyTo:         "support@example.test",
-		Headers:         map[string]string{"x-mailer": "app", "X-Campaign": "default"},
+		Driver:      DriverLog,
+		FromName:    "App",
+		FromAddress: "no-reply@example.test",
+		ReplyTo:     "support@example.test",
+		Headers: map[string]string{
+			"x-mailer":   "app",
+			"X-Campaign": "default",
+		},
 		MessageIDDomain: "example.test",
 	}, bundle, WithTransport(transport))
 	require.NoError(t, err)

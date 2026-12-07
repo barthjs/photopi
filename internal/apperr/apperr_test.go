@@ -17,10 +17,12 @@ func TestNewValidationError(t *testing.T) {
 		err := apperr.NewValidationError("email", "required")
 
 		assert.EqualError(t, err, "validation failed")
-		assert.Equal(t, apperr.FieldErrors{"email": {
-			{
-				Tag: "required",
+		assert.Equal(t, apperr.FieldErrors{
+			"email": {
+				{
+					Tag: "required",
+				},
 			},
-		}}, err.Fields)
+		}, err.Fields)
 	})
 }

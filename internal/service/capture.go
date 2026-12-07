@@ -50,13 +50,11 @@ const (
 )
 
 var (
-	// ErrRunNotOpen is returned when a capture is submitted for a run that is not the currently open one,
-	// for example, after it was already completed, aborted, or never started.
+	// ErrRunNotOpen is returned when a capture is submitted for a run that is not the currently open one.
 	ErrRunNotOpen = errors.New("service: run is not open for capture")
 	// ErrRunBusy is returned when a client starts a run while another client's run is still open.
 	ErrRunBusy = errors.New("service: another run is open")
-	// ErrCaptureCorrupt is returned when a capture is not a well-formed JPEG,
-	// for example, a still truncated by a flaky camera driver. It is never stored.
+	// ErrCaptureCorrupt is returned when a capture is not a well-formed JPEG. It is never stored.
 	ErrCaptureCorrupt = errors.New("service: capture is not a usable image")
 	// ErrCaptureNotStored is returned for the capture after one that could not be stored,
 	// so the run does not go on with a photo missing.
@@ -576,7 +574,6 @@ func withExif(data, segments []byte) []byte {
 	return append(result, data[len(jpegSOI):]...)
 }
 
-// RunStart is returned when a new run is started.
 // RunCreateInput is the client that opens a run and the size of its screen in pixels,
 // which bounds the screen versions of the captures of the run.
 type RunCreateInput struct {

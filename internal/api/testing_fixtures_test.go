@@ -86,7 +86,7 @@ func newConfigRequest(f *gofakeit.Faker, cfg config.Config) api.ConfigSaveReques
 	}
 }
 
-// newS3StorageSettings returns storage settings of the s3 driver with every field the driver needs.
+// newS3StorageSettings returns the settings of an S3 storage with every required field.
 func newS3StorageSettings(f *gofakeit.Faker) api.StorageSettings {
 	return api.StorageSettings{
 		Driver: string(media.DriverS3),

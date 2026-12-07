@@ -7,7 +7,7 @@ import type { AxisTargets, SnapLine } from '@/lib/editor/snap';
 import { isRecord } from '@/lib/types/guards';
 
 export type EditorGuidesOptions = {
-  // The prefix of the keys the browser keeps the guides under, such as "editor"
+  // The prefix of the keys the browser keeps the guides under
   storageKey: string;
   // The document the guides belong to, or null for one that is not saved yet and keeps them in memory
   document: () => string | null;

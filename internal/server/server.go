@@ -121,7 +121,6 @@ func (s *Server) Run(ctx context.Context) error {
 		return err
 	}
 
-	// Wait for the shutdown goroutine to finish
 	<-shutdownDone
 
 	s.logger.Info().Str("addr", srv.Addr).Msg("stopped server")
@@ -142,10 +141,9 @@ func (s *Server) URL() string {
 	}
 
 	if ip := net.ParseIP(displayHost); ip != nil && ip.To4() == nil {
-		// IPv6
+		// An IPv6 address stands in brackets in a URL, so its colons do not read as the port
 		return fmt.Sprintf("%s://[%s]:%d", scheme, displayHost, s.options.Port)
 	}
-	// IPv4 or localhost
 	return fmt.Sprintf("%s://%s:%d", scheme, displayHost, s.options.Port)
 }
 

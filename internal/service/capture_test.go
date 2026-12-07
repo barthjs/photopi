@@ -23,13 +23,14 @@ func TestCaptureService_ListRunFiles(t *testing.T) {
 	t.Run("returns the files of the run", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		svc, storage := newTestCaptureService(t, captureConfig(3), "")
-		putFile(t, storage, "captures/a/x_000002-01_20260101-000000.jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000002-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
 
 		paths, err := svc.ListRunFiles(t.Context(), 2)
 
 		require.NoError(t, err)
-		assert.Equal(t, []string{"captures/a/x_000002-01_20260101-000000.jpg"}, paths)
+		assert.Equal(t, []string{"captures/a/x_000002-01_" + captureStamp(day, 0, "000000") + ".jpg"}, paths)
 	})
 
 	t.Run("waits for the capture being stored", func(t *testing.T) {
@@ -50,8 +51,9 @@ func TestCaptureService_ListRunFiles(t *testing.T) {
 	t.Run("returns no files for an unknown run", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		svc, storage := newTestCaptureService(t, captureConfig(3), "")
-		putFile(t, storage, "captures/a/x_000002-01_20260101-000000.jpg", []byte("x"))
+		putFile(t, storage, "captures/a/x_000002-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
 
 		paths, err := svc.ListRunFiles(t.Context(), 3)
 
@@ -63,14 +65,15 @@ func TestCaptureService_ListRunFiles(t *testing.T) {
 func TestCaptureService_Get(t *testing.T) {
 	t.Parallel()
 
+	day := newTestDay(t)
 	setup := func(t *testing.T) (*CaptureService, []byte) {
 		t.Helper()
 
 		f := apitest.Faker(t)
 		svc, storage := newTestCaptureService(t, captureConfig(3), "")
 		second := []byte(f.LoremIpsumSentence(6))
-		putFile(t, storage, "captures/old-event/booth_000005-01_20260101-120000.jpg", []byte(f.LoremIpsumSentence(6)))
-		putFile(t, storage, "captures/old-event/booth_000005-02_20260101-120005.jpg", second)
+		putFile(t, storage, "captures/old-event/booth_000005-01_"+captureStamp(day, 0, "120000")+".jpg", []byte(f.LoremIpsumSentence(6)))
+		putFile(t, storage, "captures/old-event/booth_000005-02_"+captureStamp(day, 0, "120005")+".jpg", second)
 		return svc, second
 	}
 
@@ -168,8 +171,9 @@ func TestCaptureService_GetPreview(t *testing.T) {
 	t.Run("renders the screen version of a stored capture without one in memory", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		svc, storage := newTestCaptureService(t, captureConfig(3), "")
-		putFile(t, storage, "captures/a/x_000005-01_20260101-000000.jpg", testJPEG(t, 1600, 960, color.White))
+		putFile(t, storage, "captures/a/x_000005-01_"+captureStamp(day, 0, "000000")+".jpg", testJPEG(t, 1600, 960, color.White))
 
 		preview, err := svc.GetPreview(t.Context(), 5, 1)
 
@@ -180,8 +184,9 @@ func TestCaptureService_GetPreview(t *testing.T) {
 	t.Run("rejects a stored capture above the pixel budget", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		svc, storage := newTestCaptureService(t, captureConfig(3), "")
-		putFile(t, storage, "captures/a/x_000005-01_20260101-000000.jpg", oversizedJPEG(t))
+		putFile(t, storage, "captures/a/x_000005-01_"+captureStamp(day, 0, "000000")+".jpg", oversizedJPEG(t))
 
 		_, err := svc.GetPreview(t.Context(), 5, 1)
 
@@ -191,8 +196,9 @@ func TestCaptureService_GetPreview(t *testing.T) {
 	t.Run("returns not found for an unknown capture", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		svc, storage := newTestCaptureService(t, captureConfig(3), "")
-		putFile(t, storage, "captures/a/x_000005-01_20260101-000000.jpg", testJPEG(t, 1600, 960, color.White))
+		putFile(t, storage, "captures/a/x_000005-01_"+captureStamp(day, 0, "000000")+".jpg", testJPEG(t, 1600, 960, color.White))
 
 		_, err := svc.GetPreview(t.Context(), 5, 2)
 
@@ -273,7 +279,7 @@ func TestCaptureService_Create(t *testing.T) {
 			Prefix:     "booth",
 			Run:        run,
 			ImageIndex: 1,
-			TakenAt:    time.Date(2020, 1, 1, 0, 0, 0, 0, time.Local),
+			TakenAt:    time.Now().AddDate(-1, 0, 0),
 		}, []byte("x"), nil))
 		jpegData := testJPEG(t, 8, 8, color.White)
 
@@ -777,8 +783,9 @@ func TestCaptureService_CreateRun(t *testing.T) {
 	t.Run("continues after the highest stored run of any event", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		svc, storage := newTestCaptureService(t, captureConfig(3), "")
-		putFile(t, storage, "captures/earlier-event/x_000041-01_20260101-000000.jpg", []byte("x"))
+		putFile(t, storage, "captures/earlier-event/x_000041-01_"+captureStamp(day, 0, "000000")+".jpg", []byte("x"))
 
 		start, err := svc.CreateRun(t.Context(), runInput(apitest.Faker(t).UUID()))
 
@@ -922,11 +929,12 @@ func TestCaptureService_AbortRun(t *testing.T) {
 	t.Run("removes the run", func(t *testing.T) {
 		t.Parallel()
 
+		day := newTestDay(t)
 		cfg := captureConfig(3)
 		cfg.SaveOriginals = true
 		svc, storage := newTestCaptureService(t, cfg, "overlays/frame.png")
 		putFile(t, storage, "overlays/frame.png", testPNG(t, image.NewRGBA(image.Rect(0, 0, 2, 2))))
-		kept := "captures/summer-party/kept_000001-01_20260101-000000.jpg"
+		kept := "captures/summer-party/kept_000001-01_" + captureStamp(day, 0, "000000") + ".jpg"
 		putFile(t, storage, kept, []byte("x"))
 		// Run 1 is stored already, so the aborted run is run 2
 		run := startRun(t, svc)

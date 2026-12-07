@@ -16,8 +16,6 @@ import (
 	"github.com/barthjs/photopi/internal/domain"
 )
 
-// TestRealtimeAccess checks the status of the WebSocket route for each kind of client. Every client may connect,
-// so a request without a WebSocket upgrade fails alike for all of them.
 func TestRealtimeAccess(t *testing.T) {
 	t.Parallel()
 
@@ -33,7 +31,6 @@ func TestRealtimeAccess(t *testing.T) {
 	})
 }
 
-// TestRealtimeConnectHandler checks the WebSocket connection of a client over a real server.
 func TestRealtimeConnectHandler(t *testing.T) {
 	t.Parallel()
 

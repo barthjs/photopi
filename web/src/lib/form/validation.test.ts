@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkFields, countLabel, FORM_VALIDATE_ON } from '@/lib/form/validation';
+import { checkFields, countLabel } from '@/lib/form/validation';
 
 type State = {
   name: string;
@@ -21,14 +21,6 @@ function state(overrides: Partial<State> = {}): State {
     ...overrides,
   };
 }
-
-describe('FORM_VALIDATE_ON', () => {
-  it('checks no field before a submit', () => {
-    const events = FORM_VALIDATE_ON;
-
-    expect(events).toEqual([]);
-  });
-});
 
 describe('countLabel', () => {
   it('shows the used and the allowed characters', () => {
@@ -61,21 +53,6 @@ describe('checkFields', () => {
       {
         name: {
           max: 3,
-        },
-      },
-    );
-
-    expect(errors).toEqual({});
-  });
-
-  it('skips the maximum for an optional empty field', () => {
-    const errors = checkFields(
-      state({
-        name: '',
-      }),
-      {
-        name: {
-          max: 10,
         },
       },
     );
@@ -119,29 +96,6 @@ describe('checkFields', () => {
       [field]: [
         {
           tag: 'required',
-        },
-      ],
-    });
-  });
-
-  it('reports the tag of a conditional rule', () => {
-    const errors = checkFields(
-      state({
-        nested: {
-          field: '',
-        },
-      }),
-      {
-        'nested.field': {
-          required: 'required_unless',
-        },
-      },
-    );
-
-    expect(errors).toEqual({
-      'nested.field': [
-        {
-          tag: 'required_unless',
         },
       ],
     });

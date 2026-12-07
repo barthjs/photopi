@@ -39,10 +39,11 @@ type ErrorResponse struct {
 }
 
 type ValidationErrorResponse struct {
-	Code      string      `json:"code"`
-	Message   string      `json:"message"`
-	Errors    FieldErrors `json:"errors"`
-	RequestID string      `json:"requestId,omitempty"`
+	Code    string      `json:"code"`
+	Message string      `json:"message"`
+	Errors  FieldErrors `json:"errors"`
+	// RequestID matches the X-Request-ID header and the log lines of the request.
+	RequestID string `json:"requestId,omitempty"`
 }
 
 // respondError is the single place that maps a shared domain/service error to its canonical HTTP response.
@@ -184,12 +185,13 @@ func (a *API) timeoutResponse(w http.ResponseWriter, r *http.Request) {
 }
 
 // logRequestFields adds the standard per-request fields to a zerolog event.
+// The path goes without the query, which can carry codes and tokens.
 // The caller starts the event at the desired level and terminates it with Msg.
 func logRequestFields(e *zerolog.Event, r *http.Request) *zerolog.Event {
 	return e.
 		Str("proto", r.Proto).
 		Str("method", r.Method).
-		Str("uri", r.URL.RequestURI()).
+		Str("path", r.URL.Path).
 		Str("ip", r.RemoteAddr).
 		Str("user-agent", r.UserAgent()).
 		Str("request_id", server.RequestIDFromContext(r.Context()))

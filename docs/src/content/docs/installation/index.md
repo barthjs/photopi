@@ -18,5 +18,5 @@ Debian packages, and checksums to verify the downloads.
 | [Debian package](./debian.md)   | Debian and Ubuntu with a system service.                        |
 | [Container](./container.md)     | Docker or another container runtime.                            |
 
-After the installation, the web interface is reachable on port 8080. [Updates](./updates.md) describes how each
-installation gets a new release.
+After the installation, the web interface is reachable on port 8080.
+[Updates](./updates.md) describes how each installation gets a new release.

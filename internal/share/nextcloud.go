@@ -136,9 +136,9 @@ func (p *nextcloudProvider) Upload(ctx context.Context, remoteFolder string, fil
 }
 
 // mkcol ensures a folder exists with a WebDAV MKCOL request, which answers 405 for an existing one.
-func (p *nextcloudProvider) mkcol(ctx context.Context, url string) error {
+func (p *nextcloudProvider) mkcol(ctx context.Context, target string) error {
 	// Any other failure is reported, since the uploads would otherwise fail with a status that does not name the folder
-	req, err := http.NewRequestWithContext(ctx, "MKCOL", url, nil)
+	req, err := http.NewRequestWithContext(ctx, "MKCOL", target, nil)
 	if err != nil {
 		return err
 	}
@@ -157,8 +157,8 @@ func (p *nextcloudProvider) mkcol(ctx context.Context, url string) error {
 }
 
 // put uploads data to a single WebDAV path.
-func (p *nextcloudProvider) put(ctx context.Context, url string, data []byte) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(data))
+func (p *nextcloudProvider) put(ctx context.Context, target string, data []byte) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target, bytes.NewReader(data))
 	if err != nil {
 		return err
 	}

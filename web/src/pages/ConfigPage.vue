@@ -32,6 +32,7 @@ import type { FormErrorTarget } from '@/composables/form/useFormValidation';
 import { useMutation } from '@/composables/form/useMutation';
 import { useSaveShortcut, type SubmitTarget } from '@/composables/form/useSaveShortcut';
 import { useUnloadGuard } from '@/composables/ui/useUnloadGuard';
+import type { Paths } from '@/lib/form/path';
 import { FORM_VALIDATE_ON } from '@/lib/form/validation';
 
 const { t } = useI18n();
@@ -93,8 +94,8 @@ const { mutate: save, pending: saving } = useMutation(
       restartNoticeOpen.value = true;
     },
     onError: (err) => {
-      // A configuration the server rejects as a whole, such as an invalid list of origins,
-      // is reported with the reason of the server, since no single field shows it.
+      // A configuration the server rejects as a whole is reported with the reason of the server,
+      // since no single field shows it.
       if (!(err instanceof ApiError) || err.code !== 'bad_request') return false;
       toast.add({
         title: t('pages.config.saveError'),
@@ -126,7 +127,7 @@ const { confirmDiscard } = useDiscardGuard(config.isDirty);
 
 onBeforeRouteLeave(async () => confirmDiscard());
 
-/** A section of the configuration page, the log settings are part of the app section. */
+/** A section of the configuration page. */
 type ConfigSection =
   | 'app'
   | 'camera'
@@ -139,8 +140,25 @@ type ConfigSection =
   | 'system'
   | 'theme';
 
-/** The groups of the navigation in their order, the photo booth before the general settings. */
-const SECTION_GROUPS = ['booth', 'general'] as const;
+/**
+ * The groups of the navigation in their order: the app with its log first,
+ * then the settings of the photo booth, then the general ones.
+ */
+const SECTION_GROUPS = ['app', 'booth', 'general'] as const;
+
+/** The paths of the configuration each section edits. The log settings are part of the app section. */
+const SECTION_PATHS: Record<ConfigSection, Paths<ConfigSettings>[]> = {
+  app: ['app', 'log'],
+  camera: ['camera'],
+  capture: ['capture'],
+  mail: ['mail'],
+  print: ['print'],
+  server: ['server'],
+  share: ['share'],
+  storage: ['storage'],
+  system: ['system'],
+  theme: ['theme'],
+};
 
 // Computed, since the language can change after the page is set up. The sections are sorted by their key,
 // the navigation orders them by their group.
@@ -149,7 +167,7 @@ const sections = computed(() => [
     value: 'app' as const,
     label: t('pages.config.sections.app'),
     icon: 'i-lucide-info',
-    group: 'general' as const,
+    group: 'app' as const,
     docsPage: 'configApp' as const,
   },
   {
@@ -221,7 +239,7 @@ const sectionValues = computed<ConfigSection[]>(() =>
   sections.value.map((section) => section.value),
 );
 // The section in view, which the URL keeps, so a link opens the page at a section
-const activeSection = useUrlSection(sectionValues, 'camera');
+const activeSection = useUrlSection(sectionValues, 'app');
 
 const sectionsContainer = useTemplateRef<HTMLElement>('sections');
 const { scrollTo } = useScrollSpy(
@@ -287,22 +305,18 @@ const navSections = computed(() =>
       .filter((section) => section.group === group)
       .map((section) => ({
         ...section,
-        changed: config.isSectionDirty(sectionKeys(section.value)),
+        changed: config.isSectionDirty(SECTION_PATHS[section.value]),
         errors: sectionErrors.value[section.value],
       })),
   ),
 );
 
-/** Returns the top-level keys of the configuration a section edits, the log settings belong to the app. */
-function sectionKeys(section: ConfigSection): (keyof ConfigSettings)[] {
-  return section === 'app' ? ['app', 'log'] : [section];
-}
-
-/** Returns the section of a field by the top-level key of its name. */
+/** Returns the section of a field by the paths of the sections. */
 function sectionOf(name: string | undefined): ConfigSection | undefined {
-  const key = name?.split('.')[0];
-  const section = key === 'log' ? 'app' : key;
-  return sectionValues.value.find((value) => value === section);
+  if (!name) return undefined;
+  return sectionValues.value.find((section) =>
+    SECTION_PATHS[section].some((path) => name === path || name.startsWith(`${path}.`)),
+  );
 }
 </script>
 
@@ -418,7 +432,7 @@ function sectionOf(name: string | undefined): ConfigSection | undefined {
             </h2>
             <DocsLink :page="section.docsPage" />
             <ConfigResetButton
-              :sections="sectionKeys(section.value)"
+              :sections="SECTION_PATHS[section.value]"
               :label="section.label"
               class="ms-auto"
             />

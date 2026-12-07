@@ -1,4 +1,4 @@
-/** Bound the zoom of an element. */
+/** Configures the bounds of the zoom of an element. */
 export type ZoomPanOptions = {
   maxScale?: number;
   // The scale a double tap or double click toggles to

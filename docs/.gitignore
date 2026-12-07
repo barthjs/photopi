@@ -1,4 +1,5 @@
 .astro
+coverage
 dist
 node_modules
 .eslintcache

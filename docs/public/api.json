@@ -3498,11 +3498,11 @@
             "type": "object",
             "properties": {
                 "param": {
-                    "description": "rule parameter, such as \"8\"",
+                    "description": "rule parameter",
                     "type": "string"
                 },
                 "tag": {
-                    "description": "validation rule, such as \"required\" or \"min\"",
+                    "description": "validation rule",
                     "type": "string"
                 }
             }
@@ -3903,17 +3903,21 @@
                     ]
                 },
                 "fromAddress": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "fromName": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "host": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "messageIdDomain": {
-                    "description": "MessageIDDomain mirrors the rule of the mail section of the config package: a bare domain name.",
-                    "type": "string"
+                    "description": "MessageIDDomain is a bare domain name.",
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "password": {
                     "type": "string"
@@ -3924,10 +3928,12 @@
                     "minimum": 1
                 },
                 "replyTo": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 },
                 "username": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255
                 }
             }
         },
@@ -4564,6 +4570,7 @@
                     "type": "string"
                 },
                 "requestId": {
+                    "description": "RequestID matches the X-Request-ID header and the log lines of the request.",
                     "type": "string"
                 }
             }

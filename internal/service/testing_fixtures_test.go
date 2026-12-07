@@ -14,6 +14,7 @@ import (
 	"image/png"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
@@ -248,4 +249,17 @@ func newTestMailer(t *testing.T, transport *fakeTransport) *mailer.Mailer {
 	}, bundle, mailer.WithTransport(transport))
 	require.NoError(t, err)
 	return mail
+}
+
+// newTestDay returns the start of a random day in the local time zone.
+func newTestDay(t *testing.T) time.Time {
+	t.Helper()
+
+	day := apitest.Faker(t).Date()
+	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.Local)
+}
+
+// captureStamp returns the time a capture file name holds, the given days after day at the clock time hhmmss.
+func captureStamp(day time.Time, days int, clock string) string {
+	return day.AddDate(0, 0, days).Format("20060102") + "-" + clock
 }

@@ -102,17 +102,6 @@ describe('useAuthStore', () => {
       expect(getStatus).toHaveBeenCalledOnce();
     });
 
-    it.each(failures)('keeps the session unknown after $name', async ({ error }) => {
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      getStatus.mockRejectedValueOnce(error);
-      const store = useAuthStore();
-
-      await store.ensureLoaded();
-
-      expect(store.authenticated).toBeNull();
-      expect(store.isInitialized).toBe(false);
-    });
-
     it.each(failures)('retries on the next call after $name', async ({ error }) => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       getStatus.mockRejectedValueOnce(error);

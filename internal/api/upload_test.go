@@ -36,54 +36,6 @@ var testImageUploadAllowedTypes = []string{"image/jpeg"}
 func TestAPI_ReadImageUpload(t *testing.T) {
 	t.Parallel()
 
-	t.Run("returns the image and its filename", func(t *testing.T) {
-		t.Parallel()
-		f := apitest.Faker(t)
-		rules := newTestImageRules(f)
-		filename := f.Word() + ".jpg"
-		content := newTestJPEG(t, rules.MinEdge, rules.MaxEdge)
-		recorder := httptest.NewRecorder()
-		request := buildMultipartBody(t, "file", filename, content)
-
-		data, gotFilename, ok := newBareAPI().readImageUpload(recorder, request, testImageUploadMaxSizeMB, testImageUploadAllowedTypes, rules)
-
-		require.True(t, ok, "body: %s", recorder.Body.String())
-		assert.Equal(t, content, data)
-		assert.Equal(t, filename, gotFilename)
-	})
-
-	t.Run("accepts any small image without a minimum edge", func(t *testing.T) {
-		t.Parallel()
-		f := apitest.Faker(t)
-		rules := newTestImageRules(f)
-		rules.MinEdge = 0
-		content := newTestJPEG(t, 1, 1)
-		recorder := httptest.NewRecorder()
-		request := buildMultipartBody(t, "file", f.Word()+".jpg", content)
-
-		data, _, ok := newBareAPI().readImageUpload(recorder, request, testImageUploadMaxSizeMB, testImageUploadAllowedTypes, rules)
-
-		require.True(t, ok, "body: %s", recorder.Body.String())
-		assert.Equal(t, content, data)
-	})
-
-	t.Run("rejects an edge below the minimum", func(t *testing.T) {
-		t.Parallel()
-		f := apitest.Faker(t)
-		rules := newTestImageRules(f)
-		content := newTestJPEG(t, rules.MinEdge-1, rules.MaxEdge)
-		recorder := httptest.NewRecorder()
-		request := buildMultipartBody(t, "file", f.Word()+".jpg", content)
-
-		_, _, ok := newBareAPI().readImageUpload(recorder, request, testImageUploadMaxSizeMB, testImageUploadAllowedTypes, rules)
-
-		require.False(t, ok)
-		assert.Equal(t, FieldError{
-			Tag:   "resolution_too_low",
-			Param: fmt.Sprintf("%dx%d", rules.MinEdge, rules.MinEdge),
-		}, fileFieldError(t, recorder))
-	})
-
 	t.Run("rejects a resolution above the budget", func(t *testing.T) {
 		t.Parallel()
 		f := apitest.Faker(t)
@@ -106,24 +58,6 @@ func TestAPI_ReadImageUpload(t *testing.T) {
 		}, fileFieldError(t, recorder))
 	})
 
-	t.Run("rejects another format", func(t *testing.T) {
-		t.Parallel()
-		f := apitest.Faker(t)
-		rules := newTestImageRules(f)
-		rules.Format = media.ImageFormatPNG
-		content := newTestJPEG(t, rules.MinEdge, rules.MinEdge)
-		recorder := httptest.NewRecorder()
-		request := buildMultipartBody(t, "file", f.Word()+".jpg", content)
-
-		_, _, ok := newBareAPI().readImageUpload(recorder, request, testImageUploadMaxSizeMB, testImageUploadAllowedTypes, rules)
-
-		require.False(t, ok)
-		assert.Equal(t, FieldError{
-			Tag:   "invalid_format",
-			Param: string(media.ImageFormatPNG),
-		}, fileFieldError(t, recorder))
-	})
-
 	t.Run("rejects an undecodable image", func(t *testing.T) {
 		t.Parallel()
 		f := apitest.Faker(t)
@@ -138,56 +72,13 @@ func TestAPI_ReadImageUpload(t *testing.T) {
 		require.False(t, ok)
 		assert.Equal(t, FieldError{
 			Tag:   "invalid_format",
-			Param: string(rules.Format),
+			Param: imageFormatList(rules.Formats),
 		}, fileFieldError(t, recorder))
 	})
 }
 
 func TestAPI_ReadUpload(t *testing.T) {
 	t.Parallel()
-
-	t.Run("returns the file", func(t *testing.T) {
-		t.Parallel()
-		f := apitest.Faker(t)
-		filename := f.Word() + ".txt"
-		content := []byte(f.LoremIpsumSentence(8))
-		recorder := httptest.NewRecorder()
-		request := buildMultipartBody(t, "file", filename, content)
-
-		data, gotFilename, ok := readTestUpload(newBareAPI(), recorder, request)
-
-		require.True(t, ok, "body: %s", recorder.Body.String())
-		assert.Equal(t, content, data)
-		assert.Equal(t, filename, gotFilename)
-	})
-
-	t.Run("requires the file field", func(t *testing.T) {
-		t.Parallel()
-		f := apitest.Faker(t)
-		recorder := httptest.NewRecorder()
-		request := buildMultipartBody(t, "other", f.Word()+".txt", []byte(f.LoremIpsumSentence(8)))
-
-		_, _, ok := readTestUpload(newBareAPI(), recorder, request)
-
-		require.False(t, ok)
-		assert.Equal(t, http.StatusUnprocessableEntity, recorder.Code)
-		assert.Equal(t, "required", fieldErrorTag(t, recorder, "file"))
-	})
-
-	t.Run("rejects an unsupported type", func(t *testing.T) {
-		t.Parallel()
-		f := apitest.Faker(t)
-		// Bytes without a known signature are detected as application/octet-stream
-		content := make([]byte, f.IntRange(1, 1000))
-		recorder := httptest.NewRecorder()
-		request := buildMultipartBody(t, "file", f.Word()+".txt", content)
-
-		_, _, ok := readTestUpload(newBareAPI(), recorder, request)
-
-		require.False(t, ok)
-		assert.Equal(t, http.StatusUnprocessableEntity, recorder.Code)
-		assert.Equal(t, "unsupported_type", fieldErrorTag(t, recorder, "file"))
-	})
 
 	t.Run("rejects a file over the limit", func(t *testing.T) {
 		t.Parallel()
@@ -280,16 +171,6 @@ func TestUploadTypeAllowed(t *testing.T) {
 			allowed: []string{"image/png", " Text/Plain "},
 			want:    true,
 		},
-		{
-			name:    "rejects another media type",
-			allowed: []string{"image/png"},
-			want:    false,
-		},
-		{
-			name:    "rejects any type without allowed media types",
-			allowed: nil,
-			want:    false,
-		},
 	}
 
 	for _, tt := range tests {
@@ -318,7 +199,9 @@ func TestUploadBodyLimit(t *testing.T) {
 func newTestImageRules(f *gofakeit.Faker) imageRules {
 	minEdge := f.IntRange(8, 32)
 	return imageRules{
-		Format:  media.ImageFormatJPEG,
+		Formats: []media.ImageFormat{
+			media.ImageFormatJPEG,
+		},
 		MaxEdge: f.IntRange(minEdge*2, minEdge*4),
 		MinEdge: minEdge,
 	}

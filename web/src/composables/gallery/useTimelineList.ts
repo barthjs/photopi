@@ -4,12 +4,12 @@ import type { PaginatedResponse, PaginationParams } from '@/api/client/list';
 import { useInfiniteList } from '@/composables/list/useInfiniteList';
 import type { TimelinePeriod } from '@/lib/gallery/timeline';
 
-/** Describe the photos of a timeline, which load page by page, and the periods of its scale. */
+/** Configures the photos of a timeline, which load page by page, and the periods of its scale. */
 export type UseTimelineListOptions<T> = {
   pageSize: number;
   fetch: (page: PaginationParams) => Promise<PaginatedResponse<T>>;
   fetchPeriods: () => Promise<TimelinePeriod[]>;
-  // Whether the list may load, such as once the user is known
+  // Whether the list may load
   enabled?: () => boolean;
 };
 
@@ -40,7 +40,7 @@ export function useTimelineList<T>(options: UseTimelineListOptions<T>) {
     while (list.items.value.length < count && list.hasMore.value && !list.errorMessage.value) {
       const before = list.items.value.length;
       await list.loadMore();
-      // A page that brings nothing ends the loading, such as a request that another one replaced
+      // A page that brings nothing ends the loading
       if (list.items.value.length === before) return;
     }
   }

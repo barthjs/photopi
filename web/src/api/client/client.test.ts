@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { faker } from '@faker-js/faker';
 
 import {
+  apiBeacon,
   apiFetch,
   setAuthenticationRequiredHandler,
   setRequestLanguage,
@@ -254,6 +255,26 @@ describe('apiFetch', () => {
     });
   });
 
+  it('carries the further members of the error body as details', async () => {
+    const records = [faker.lorem.word(), faker.lorem.word()];
+    fetchMock.mockResolvedValue(
+      jsonResponse(409, {
+        code: 'conflict',
+        message: faker.lorem.sentence(),
+        records,
+      }),
+    );
+
+    const error = await apiFetch(fakePath()).catch((err: unknown) => err);
+
+    expect(error).toMatchObject({
+      status: 409,
+      details: {
+        records,
+      },
+    });
+  });
+
   it('carries the wait and the request id of a rate-limited request', async () => {
     const requestId = faker.string.uuid();
     const retryAfter = faker.number.int({
@@ -445,6 +466,31 @@ describe('apiFetch', () => {
     const error = await request;
     expect(error).toBeInstanceOf(DOMException);
     expect((error as DOMException).name).toBe('AbortError');
+  });
+});
+
+describe('apiBeacon', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('queues the body as JSON for the path below /api and reports whether the browser took it', async () => {
+    const sendBeacon = vi.fn<(url: string, data: Blob) => boolean>(() => true);
+    vi.stubGlobal('navigator', {
+      sendBeacon,
+    });
+    const path = fakePath();
+    const body = {
+      name: faker.lorem.word(),
+    };
+
+    const queued = apiBeacon(path, body);
+
+    expect(queued).toBe(true);
+    const [url, data] = sendBeacon.mock.calls[0] ?? [];
+    expect(url).toBe(`/api${path}`);
+    expect(data?.type).toBe('application/json');
+    expect(JSON.parse((await data?.text()) ?? '')).toEqual(body);
   });
 });
 

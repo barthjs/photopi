@@ -40,7 +40,9 @@ func TestBlankMissing(t *testing.T) {
 	}{
 		{
 			name: "blanks missing map keys",
-			data: map[string]any{"Set": "x"},
+			data: map[string]any{
+				"Set": "x",
+			},
 			want: "[][][][][][][][x]",
 		},
 		// A field of a nil struct field still fails, as text/template cannot tell it from a typo,
@@ -88,7 +90,11 @@ func TestBlankMissing(t *testing.T) {
 		}
 
 		var buf bytes.Buffer
-		data := map[string]any{"Name": "<b>", "Markup": htmltemplate.HTML("<i>ok</i>"), "Set": "x"}
+		data := map[string]any{
+			"Name":   "<b>",
+			"Markup": htmltemplate.HTML("<i>ok</i>"),
+			"Set":    "x",
+		}
 		require.NoError(t, tmpl.Execute(&buf, data))
 		want := "[&lt;b&gt;][][][][][&lt;b&gt;][][x][<i>ok</i>]"
 		assert.Equal(t, want, buf.String(), "values stay escaped, trusted HTML stays raw")

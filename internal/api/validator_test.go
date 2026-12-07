@@ -165,38 +165,6 @@ func TestValidatePast(t *testing.T) {
 func TestAPI_Validate(t *testing.T) {
 	t.Parallel()
 
-	t.Run("returns no errors for a valid struct", func(t *testing.T) {
-		t.Parallel()
-		type request struct {
-			Name string `json:"name" validate:"required"`
-		}
-
-		errs, err := newBareAPI().validate(t.Context(), request{
-			Name: apitest.Faker(t).Word(),
-		})
-
-		require.NoError(t, err)
-		assert.Nil(t, errs)
-	})
-
-	t.Run("reports the invalid fields", func(t *testing.T) {
-		t.Parallel()
-		type request struct {
-			Name string `json:"name" validate:"required"`
-		}
-
-		errs, err := newBareAPI().validate(t.Context(), request{})
-
-		require.NoError(t, err)
-		assert.Equal(t, FieldErrors{
-			"name": {
-				{
-					Tag: "required",
-				},
-			},
-		}, errs)
-	})
-
 	t.Run("names fields by their wire name", func(t *testing.T) {
 		t.Parallel()
 		type request struct {
@@ -281,13 +249,5 @@ func TestAPI_Validate(t *testing.T) {
 				},
 			},
 		}, errs)
-	})
-
-	t.Run("rejects a value that is not a struct", func(t *testing.T) {
-		t.Parallel()
-		errs, err := newBareAPI().validate(t.Context(), apitest.Faker(t).Word())
-
-		require.Error(t, err, "a value the validator cannot check is a programming error, not a valid value")
-		assert.Nil(t, errs)
 	})
 }

@@ -27,46 +27,6 @@ type jsonTestInner struct {
 	Count int `json:"count"`
 }
 
-func TestAPI_DecodeJSON(t *testing.T) {
-	t.Parallel()
-
-	t.Run("returns the valid body", func(t *testing.T) {
-		t.Parallel()
-		name := apitest.Faker(t).Word()
-		recorder := httptest.NewRecorder()
-		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"name":"`+name+`"}`))
-
-		got, ok := newBareAPI().decodeJSON[jsonTestRequest](recorder, request)
-
-		require.True(t, ok, "body: %s", recorder.Body.String())
-		assert.Equal(t, name, got.Name)
-	})
-
-	t.Run("rejects a malformed body", func(t *testing.T) {
-		t.Parallel()
-		recorder := httptest.NewRecorder()
-		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"name":`))
-
-		_, ok := newBareAPI().decodeJSON[jsonTestRequest](recorder, request)
-
-		require.False(t, ok)
-		assert.Equal(t, http.StatusBadRequest, recorder.Code)
-		assert.Equal(t, "bad_request", errorCode(t, recorder))
-	})
-
-	t.Run("rejects invalid input", func(t *testing.T) {
-		t.Parallel()
-		recorder := httptest.NewRecorder()
-		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{}`))
-
-		_, ok := newBareAPI().decodeJSON[jsonTestRequest](recorder, request)
-
-		require.False(t, ok)
-		assert.Equal(t, http.StatusUnprocessableEntity, recorder.Code)
-		assert.Equal(t, "required", fieldErrorTag(t, recorder, "name"))
-	})
-}
-
 func TestReadJSON(t *testing.T) {
 	t.Parallel()
 

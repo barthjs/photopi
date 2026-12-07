@@ -221,8 +221,8 @@ func (f *jsonFiles[T]) read(ctx context.Context, name string) (*T, error) {
 
 // filePath returns the storage path of the file that keeps the item with the given name in folder,
 // or ErrInvalidName for a name that does not address a file directly inside the folder, since fileName only finds those.
-// A name that Windows or Linux refuses as a file name is rejected as well, and so is one that would exceed
-// maxFileNameBytes, since the file could not be written.
+// A name that Windows or Linux refuses as a file name is rejected as well, and so is one that would exceed maxFileNameBytes,
+// since the file could not be written.
 func filePath(folder, name, extension string) (string, error) {
 	if strings.TrimSpace(name) == "" || name == "." || name == ".." {
 		return "", ErrInvalidName

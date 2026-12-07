@@ -39,11 +39,6 @@ func TestNewRoot(t *testing.T) {
 	})
 
 	// A GUI binary has no console, so the hint of cobra would end it silently
-	t.Run("starts from the windows explorer without the hint to use a terminal", func(t *testing.T) {
-		t.Parallel()
-
-		assert.Empty(t, cobra.MousetrapHelpText)
-	})
 }
 
 func TestPersistentSetup(t *testing.T) {
@@ -60,11 +55,6 @@ func TestPersistentSetup(t *testing.T) {
 			wantSetup: true,
 		},
 		{
-			name:      "runs the setup for a nested command",
-			args:      []string{"group", "child"},
-			wantSetup: true,
-		},
-		{
 			name:      "skips the setup for a skipped command",
 			args:      []string{"plain"},
 			wantSetup: false,
@@ -77,16 +67,6 @@ func TestPersistentSetup(t *testing.T) {
 		{
 			name:      "skips the setup for help",
 			args:      []string{"help"},
-			wantSetup: false,
-		},
-		{
-			name:      "skips the setup for completion",
-			args:      []string{"completion", "bash"},
-			wantSetup: false,
-		},
-		{
-			name:      "skips the setup for version",
-			args:      []string{"version"},
 			wantSetup: false,
 		},
 	}

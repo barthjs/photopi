@@ -254,7 +254,7 @@ func (s *GalleryService) GetCapture(ctx context.Context, run, imageIndex int, or
 	return s.captures.Find(ctx, run, imageIndex, original)
 }
 
-// GetThumbnail returns the thumbnail of a run, or its first capture for a run stored before thumbnails existed.
+// GetThumbnail returns the thumbnail of a run, or its first capture for a run whose thumbnail could not be stored.
 // It returns apperr.ErrNotFound if the run does not exist.
 func (s *GalleryService) GetThumbnail(ctx context.Context, run int) (domain.CaptureFile, error) {
 	if err := s.captureService.awaitStore(ctx); err != nil {

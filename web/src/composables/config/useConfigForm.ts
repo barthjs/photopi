@@ -4,16 +4,23 @@ import type { ConfigResponse, ConfigSaveRequest, ConfigSettings } from '@/api/ty
 import { useConfigMeta } from '@/composables/config/useConfigMeta';
 import { useDirtyForm } from '@/composables/form/useDirtyForm';
 import { useFormValidation } from '@/composables/form/useFormValidation';
+import type { Paths } from '@/lib/form/path';
 import type { FormRules } from '@/lib/form/validation';
 
 /** The maximum lengths the server accepts for the text fields of the configuration. */
 export const CONFIG_LIMITS = {
   appName: 100,
-  logPath: 1024,
   cameraOverlayPath: 1024,
   captureFilePrefix: 100,
   captureEventName: 100,
   captureWelcomeMessage: 70,
+  logPath: 1024,
+  mailHost: 255,
+  mailUsername: 255,
+  mailFromAddress: 255,
+  mailFromName: 255,
+  mailReplyTo: 255,
+  mailMessageIdDomain: 255,
   printLayoutId: 100,
   serverCorsAllowedOrigin: 255,
   serverSslCertFile: 1024,
@@ -171,12 +178,12 @@ function createConfigForm() {
 
   const isDirty = computed(() => dirtyForm.isDirty.value || clearSecrets.value.length > 0);
 
-  /** Reports whether a setting under one of the top-level keys changed, cleared secrets included. */
-  function isSectionDirty(keys: (keyof ConfigSettings)[]): boolean {
-    return keys.some(
-      (key) =>
-        dirtyForm.isFieldDirty(key) ||
-        clearSecrets.value.some((path) => path.startsWith(`${key}.`)),
+  /** Reports whether a setting under one of the paths changed, cleared secrets included. */
+  function isSectionDirty(paths: Paths<ConfigSettings>[]): boolean {
+    return paths.some(
+      (path) =>
+        dirtyForm.isFieldDirty(path) ||
+        clearSecrets.value.some((secret) => secret.startsWith(`${path}.`)),
     );
   }
 
@@ -292,6 +299,22 @@ function createConfigForm() {
       },
       'mail.host': {
         required: settings.mail.driver === 'smtp' ? 'required_if' : undefined,
+        max: CONFIG_LIMITS.mailHost,
+      },
+      'mail.username': {
+        max: CONFIG_LIMITS.mailUsername,
+      },
+      'mail.fromAddress': {
+        max: CONFIG_LIMITS.mailFromAddress,
+      },
+      'mail.fromName': {
+        max: CONFIG_LIMITS.mailFromName,
+      },
+      'mail.replyTo': {
+        max: CONFIG_LIMITS.mailReplyTo,
+      },
+      'mail.messageIdDomain': {
+        max: CONFIG_LIMITS.mailMessageIdDomain,
       },
       'server.corsAllowedOrigins': {
         entryMax: CONFIG_LIMITS.serverCorsAllowedOrigin,

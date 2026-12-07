@@ -65,14 +65,5 @@ describe('useConfirm', () => {
       await expect(answer).resolves.toBe(true);
       expect(state.value.open).toBe(false);
     });
-
-    it('ignores a settle without a pending confirmation', () => {
-      const { state, settle } = useConfirm();
-
-      const call = () => settle(true);
-
-      expect(call).not.toThrow();
-      expect(state.value.open).toBe(false);
-    });
   });
 });

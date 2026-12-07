@@ -3,8 +3,8 @@ import { computed } from 'vue';
 
 import { RULER_THICKNESS, rulerTicks } from '@/lib/editor/ruler';
 
-// A ruler along the top or left edge of the canvas area, in the units of the content,
-// such as pixels or millimeters. It follows the zoom and the pan of the canvas.
+// A ruler along the top or left edge of the canvas area, in the units of the content.
+// It follows the zoom and the pan of the canvas.
 // A press on it places a guide across it at the pressed value,
 // a vertical guide on the horizontal ruler and a horizontal one on the vertical ruler.
 const props = defineProps<{

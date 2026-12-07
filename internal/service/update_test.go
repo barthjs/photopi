@@ -143,7 +143,10 @@ func newTestUpdateService(t *testing.T, version, latest string) *UpdateService {
 	t.Helper()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.MarshalWrite(w, map[string]any{"tag_name": latest, "html_url": "https://example.test/" + latest})
+		_ = json.MarshalWrite(w, map[string]any{
+			"tag_name": latest,
+			"html_url": "https://example.test/" + latest,
+		})
 	}))
 	t.Cleanup(srv.Close)
 

@@ -44,6 +44,9 @@ only emits theme variables that a utility class uses, while Nuxt UI references t
   --color-scrim: var(--color-black);
   --color-on-scrim: var(--color-white);
 
+  /* The screen light that lights the guests while a photo is taken. It stays white in both modes. */
+  --color-screen-light: var(--color-white);
+
   /* The headline of the welcome page, which scales with the width of the kiosk screen. */
   --text-display: clamp(1.75rem, 6vw, 3.75rem);
 }

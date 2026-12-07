@@ -16,7 +16,9 @@ var allowedCaptureUploadTypes = []string{"image/jpeg"}
 
 // captureUploadRules are the format and the resolution bounds of an uploaded capture.
 var captureUploadRules = imageRules{
-	Format:  media.ImageFormatJPEG,
+	Formats: []media.ImageFormat{
+		media.ImageFormatJPEG,
+	},
 	MaxEdge: service.MaxCaptureEdge,
 }
 
@@ -98,7 +100,7 @@ func (a *API) captureCreateHandler(w http.ResponseWriter, r *http.Request) {
 	capture, err := a.captureService.Create(r.Context(), run, data)
 	if err != nil {
 		if errors.Is(err, service.ErrCaptureCorrupt) {
-			// The camera reported success but delivered an unusable image, such as a truncated one.
+			// The camera reported success but delivered an unusable image
 			// The camera health turns back to failed, so a guest is not led into a run the camera cannot complete.
 			a.cameraHealth.RecordFailure(err)
 			logRequestFields(a.logger.Warn().Err(err), r).Msg("camera returned an unusable capture")

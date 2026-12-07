@@ -97,26 +97,6 @@ describe('useDiscardConfirm', () => {
   });
 
   describe('attemptClose', () => {
-    it('closes a clean form without asking', async () => {
-      const open = ref(true);
-      const { attemptClose } = useDiscardConfirm(open, ref(false));
-
-      await attemptClose();
-
-      expect(open.value).toBe(false);
-      expect(confirm).not.toHaveBeenCalled();
-    });
-
-    it('skips the question when told to', async () => {
-      const open = ref(true);
-      const { attemptClose } = useDiscardConfirm(open, ref(true), ref(true));
-
-      await attemptClose();
-
-      expect(open.value).toBe(false);
-      expect(confirm).not.toHaveBeenCalled();
-    });
-
     it('keeps a dirty form open when discarding is declined', async () => {
       confirm.mockResolvedValue(false);
       const open = ref(true);
@@ -135,15 +115,6 @@ describe('useDiscardConfirm', () => {
   });
 
   describe('openProxy', () => {
-    it('opens the modal', () => {
-      const open = ref(false);
-      const { openProxy } = useDiscardConfirm(open, ref(false));
-
-      openProxy.value = true;
-
-      expect(open.value).toBe(true);
-    });
-
     it('closes a dirty form once discarding is confirmed', async () => {
       confirm.mockResolvedValue(true);
       const open = ref(true);

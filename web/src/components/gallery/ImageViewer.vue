@@ -8,7 +8,7 @@ import { useZoomPan } from '@/composables/ui/useZoomPan';
 // or a double click, and moves with the arrow keys. Only the current image and its neighbors load their full size,
 // and near the last loaded image it asks for the next page. A bar below the image shows its position
 // with the caption and the actions of the caller. The caller may place a badge beside the caption
-// and wrap the image, such as to hide it until it is revealed. The details open in a panel beside the image,
+// and wrap the image. The details open in a panel beside the image,
 // which moves below the bar on a phone, so the image shrinks and the actions stay in reach.
 const props = defineProps<{
   items: T[];
@@ -24,13 +24,13 @@ const index = defineModel<number>('index', {
   required: true,
 });
 
-// LoadMore asks the parent for the next page once the viewer nears the last loaded image
+// The loadMore event asks the parent for the next page once the viewer nears the last loaded image
 const emit = defineEmits<{
   loadMore: [];
 }>();
 
 defineSlots<{
-  // Wraps the image, whose element takes the attributes, such as its address and the transform of the zoom
+  // Wraps the image, whose element takes the attributes
   image?: (props: { item: T; attrs: ImageAttrs }) => unknown;
   badge?: (props: { item: T }) => unknown;
   caption?: (props: { item: T }) => unknown;

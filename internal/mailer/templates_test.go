@@ -25,8 +25,6 @@ type discardTransport struct{}
 // Send discards the message.
 func (discardTransport) Send(context.Context, mailer.Message) error { return nil }
 
-// TestTemplates renders every email in every locale and checks that no translation is missing,
-// which would show the catalog key instead of text, and that every image the templates embed exists.
 func TestTemplates(t *testing.T) {
 	t.Parallel()
 

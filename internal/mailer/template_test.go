@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/barthjs/photopi/internal/apitest"
 )
 
 func TestNewRenderer(t *testing.T) {
@@ -71,7 +73,7 @@ func TestRenderer_render(t *testing.T) {
 		t.Parallel()
 
 		r := newTestRenderer(t)
-		at := time.Date(2026, 5, 1, 9, 30, 0, 0, time.UTC)
+		at := apitest.Faker(t).Date().UTC().Truncate(time.Minute)
 
 		subject, plain, html, err := r.render("welcome.gohtml", renderData{
 			Locale: "de",
@@ -81,7 +83,9 @@ func TestRenderer_render(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, "Hallo Ada <Admin>", subject, "the subject is trimmed plain text")
-		assert.Equal(t, "Guten Tag Ada <Admin> 09:30 01.05.2026 01.05.2026, 09:30 1.234,5 2 Fotos "+strconv.Itoa(time.Now().Year()), plain)
+		wantPlain := "Guten Tag Ada <Admin> " + at.Format("15:04") + " " + at.Format("02.01.2006") + " " + at.Format("02.01.2006, 15:04") +
+			" 1.234,5 2 Einträge " + strconv.Itoa(time.Now().Year())
+		assert.Equal(t, wantPlain, plain)
 		assert.Equal(t, `<html lang="de"><p>Guten Tag Ada &lt;Admin&gt;</p><p><b>fett</b></p></html>`, html,
 			"t is escaped in HTML, thtml is not")
 	})
@@ -95,7 +99,9 @@ func TestRenderer_render(t *testing.T) {
 		r, err := newRenderer(testBundle(t), testTemplates(content), "example.test")
 		require.NoError(t, err)
 
-		subject, plain, html, err := r.render("welcome.gohtml", map[string]any{"Locale": "en"})
+		subject, plain, html, err := r.render("welcome.gohtml", map[string]any{
+			"Locale": "en",
+		})
 
 		require.NoError(t, err)
 		assert.Equal(t, "[]", subject)
@@ -112,7 +118,9 @@ func TestRenderer_render(t *testing.T) {
 		r, err := newRenderer(testBundle(t), testTemplates(content), "example.test")
 		require.NoError(t, err)
 
-		_, _, html, err := r.render("welcome.gohtml", map[string]any{"Locale": "en"})
+		_, _, html, err := r.render("welcome.gohtml", map[string]any{
+			"Locale": "en",
+		})
 
 		require.NoError(t, err)
 		assert.Contains(t, html, `src="cid:logo.png@example.test"`)
@@ -174,7 +182,9 @@ func TestRenderer_render(t *testing.T) {
 		r, err := newRenderer(testBundle(t), testTemplates(invalid), "example.test")
 		require.NoError(t, err)
 
-		_, _, _, err = r.render("welcome.gohtml", map[string]any{"Locale": "en"})
+		_, _, _, err = r.render("welcome.gohtml", map[string]any{
+			"Locale": "en",
+		})
 
 		assert.ErrorIs(t, err, ErrInvalidImageName)
 	})

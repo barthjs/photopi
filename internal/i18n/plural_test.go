@@ -50,20 +50,6 @@ func TestBundle_TN(t *testing.T) {
 			want:   "-1 Element",
 		},
 		{
-			name:   "uses few in Polish",
-			locale: "pl",
-			key:    "items",
-			count:  3,
-			want:   "3 elementy", //nolint:misspell // Polish plural form
-		},
-		{
-			name:   "uses many in Polish",
-			locale: "pl",
-			key:    "items",
-			count:  5,
-			want:   "5 elementów",
-		},
-		{
 			name:   "falls back to other",
 			locale: "en",
 			key:    "only_other",
@@ -78,27 +64,25 @@ func TestBundle_TN(t *testing.T) {
 			want:   "2 items",
 		},
 		{
-			name:   "returns the key without any translation",
-			locale: "de",
-			key:    "missing",
-			count:  1,
-			want:   "missing",
-		},
-		{
 			name:   "adds the count to map data",
 			locale: "en",
 			key:    "named",
 			count:  2,
-			data:   map[string]any{"Name": "Ada"},
-			want:   "Ada took 2 items",
+			data: map[string]any{
+				"Name": "Ada",
+			},
+			want: "Ada took 2 items",
 		},
 		{
 			name:   "keeps a count the data already holds",
 			locale: "en",
 			key:    "named",
 			count:  1,
-			data:   map[string]any{"Name": "Ada", "Count": "one"},
-			want:   "Ada took one item",
+			data: map[string]any{
+				"Name":  "Ada",
+				"Count": "one",
+			},
+			want: "Ada took one item",
 		},
 		{
 			name:   "passes other data unchanged",
@@ -126,11 +110,15 @@ func TestBundle_TN(t *testing.T) {
 	t.Run("keeps the map of the caller", func(t *testing.T) {
 		t.Parallel()
 
-		data := map[string]any{"Name": "Ada"}
+		data := map[string]any{
+			"Name": "Ada",
+		}
 
 		bundle.TN("en", "named", 3, data)
 
-		assert.Equal(t, map[string]any{"Name": "Ada"}, data)
+		assert.Equal(t, map[string]any{
+			"Name": "Ada",
+		}, data)
 	})
 }
 

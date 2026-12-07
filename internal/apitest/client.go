@@ -44,7 +44,9 @@ func NewClient(t testing.TB, handler http.Handler) *Client {
 		t:       t,
 		handler: handler,
 		jar:     jar,
-		headers: http.Header{"Accept": []string{"application/json"}},
+		headers: http.Header{
+			"Accept": []string{"application/json"},
+		},
 	}
 }
 

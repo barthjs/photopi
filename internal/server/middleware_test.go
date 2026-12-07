@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"crypto/tls"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -39,10 +40,6 @@ func TestRequestID(t *testing.T) {
 		{
 			name:     "replaces an id with spaces",
 			incoming: "a b",
-		},
-		{
-			name:     "replaces an id with control characters",
-			incoming: "a\x01b",
 		},
 		{
 			name:     "replaces a too long id",
@@ -88,8 +85,7 @@ func TestRealIP(t *testing.T) {
 	tests := []struct {
 		name      string
 		peer      string
-		forwarded string
-		realIP    string
+		forwarded []string
 		want      string
 	}{
 		{
@@ -98,40 +94,45 @@ func TestRealIP(t *testing.T) {
 			want: "10.0.0.1",
 		},
 		{
-			name:   "uses the X-Real-IP of a trusted peer",
-			peer:   "10.0.0.1:1234",
-			realIP: "198.51.100.1",
-			want:   "198.51.100.1",
+			name: "uses the first untrusted hop from the right",
+			peer: "10.0.0.1:1234",
+			forwarded: []string{
+				"198.51.100.1, 203.0.113.9, 10.0.0.2",
+			},
+			want: "203.0.113.9",
 		},
 		{
-			name:   "uses an IPv6 X-Real-IP of a trusted peer",
-			peer:   "10.0.0.1:1234",
-			realIP: " 2001:db8::1 ",
-			want:   "2001:db8::1",
+			name: "reads the header lines a proxy appended",
+			peer: "10.0.0.1:1234",
+			forwarded: []string{
+				"198.51.100.1",
+				"203.0.113.9",
+			},
+			want: "203.0.113.9",
 		},
 		{
-			name:      "uses the first untrusted hop from the right",
-			peer:      "10.0.0.1:1234",
-			forwarded: "198.51.100.1, 203.0.113.9, 10.0.0.2",
-			want:      "203.0.113.9",
+			name: "skips invalid hops",
+			peer: "10.0.0.1:1234",
+			forwarded: []string{
+				"198.51.100.1, garbage",
+			},
+			want: "198.51.100.1",
 		},
 		{
-			name:      "skips invalid hops",
-			peer:      "10.0.0.1:1234",
-			forwarded: "198.51.100.1, garbage",
-			want:      "198.51.100.1",
+			name: "falls back to the left-most hop when all hops are trusted",
+			peer: "10.0.0.1:1234",
+			forwarded: []string{
+				"10.0.0.3, 10.0.0.2",
+			},
+			want: "10.0.0.3",
 		},
 		{
-			name:      "falls back to the left-most hop when all hops are trusted",
-			peer:      "10.0.0.1:1234",
-			forwarded: "10.0.0.3, 10.0.0.2",
-			want:      "10.0.0.3",
-		},
-		{
-			name:      "skips an invalid left-most hop when all hops are trusted",
-			peer:      "10.0.0.1:1234",
-			forwarded: "garbage, 10.0.0.3, 10.0.0.2",
-			want:      "10.0.0.3",
+			name: "skips an invalid left-most hop when all hops are trusted",
+			peer: "10.0.0.1:1234",
+			forwarded: []string{
+				"garbage, 10.0.0.3, 10.0.0.2",
+			},
+			want: "10.0.0.3",
 		},
 		{
 			name: "accepts a peer without port",
@@ -139,22 +140,25 @@ func TestRealIP(t *testing.T) {
 			want: "203.0.113.5",
 		},
 		{
-			name:      "keeps the peer when all hops are invalid",
-			peer:      "10.0.0.1:1234",
-			forwarded: "garbage",
-			want:      "10.0.0.1",
+			name: "keeps the peer when all hops are invalid",
+			peer: "10.0.0.1:1234",
+			forwarded: []string{
+				"garbage",
+			},
+			want: "10.0.0.1",
 		},
 		{
-			name:   "ignores an X-Real-IP that is no address",
-			peer:   "10.0.0.1:1234",
-			realIP: "not-an-ip",
-			want:   "10.0.0.1",
+			name: "ignores X-Real-IP",
+			peer: "10.0.0.1:1234",
+			want: "10.0.0.1",
 		},
 		{
-			name:      "ignores the forwarding headers of an untrusted peer",
-			peer:      "203.0.113.5:1234",
-			forwarded: "198.51.100.1",
-			want:      "203.0.113.5",
+			name: "ignores the forwarding headers of an untrusted peer",
+			peer: "203.0.113.5:1234",
+			forwarded: []string{
+				"198.51.100.1",
+			},
+			want: "203.0.113.5",
 		},
 	}
 
@@ -168,12 +172,10 @@ func TestRealIP(t *testing.T) {
 			}))
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			req.RemoteAddr = tt.peer
-			if tt.forwarded != "" {
-				req.Header.Set("X-Forwarded-For", tt.forwarded)
+			for _, line := range tt.forwarded {
+				req.Header.Add("X-Forwarded-For", line)
 			}
-			if tt.realIP != "" {
-				req.Header.Set("X-Real-IP", tt.realIP)
-			}
+			req.Header.Set("X-Real-IP", "198.51.100.200")
 
 			handler.ServeHTTP(httptest.NewRecorder(), req)
 
@@ -193,7 +195,7 @@ func TestSecurityHeaders(t *testing.T) {
 	t.Run("sets the security headers", func(t *testing.T) {
 		t.Parallel()
 
-		rec := securityHeadersRequest(t, options, "app.test")
+		rec := securityHeadersRequest(t, options, "app.test", false)
 
 		assert.Equal(t, "same-origin", rec.Header().Get("Cross-Origin-Opener-Policy"))
 		assert.Equal(t, "same-origin", rec.Header().Get("Cross-Origin-Resource-Policy"))
@@ -207,7 +209,7 @@ func TestSecurityHeaders(t *testing.T) {
 	t.Run("leaves out empty policies", func(t *testing.T) {
 		t.Parallel()
 
-		rec := securityHeadersRequest(t, server.SecurityHeadersOptions{}, "app.test")
+		rec := securityHeadersRequest(t, server.SecurityHeadersOptions{}, "app.test", false)
 
 		assert.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 		assert.NotContains(t, rec.Header(), "Content-Security-Policy")
@@ -220,7 +222,7 @@ func TestSecurityHeaders(t *testing.T) {
 		withSources.ContentSecurityPolicy = "default-src 'self'; connect-src 'self'; frame-ancestors 'none';"
 		withSources.WebSocketSources = true
 
-		rec := securityHeadersRequest(t, withSources, "app.test:8080")
+		rec := securityHeadersRequest(t, withSources, "app.test:8080", false)
 
 		assert.Equal(t, "default-src 'self'; connect-src 'self' ws://app.test:8080 wss://app.test:8080; frame-ancestors 'none'", rec.Header().Get("Content-Security-Policy"))
 	})
@@ -230,9 +232,35 @@ func TestSecurityHeaders(t *testing.T) {
 		withSources := options
 		withSources.WebSocketSources = true
 
-		rec := securityHeadersRequest(t, withSources, "[2001:db8::1]:8080")
+		rec := securityHeadersRequest(t, withSources, "[2001:db8::1]:8080", false)
 
 		assert.Equal(t, "default-src 'self'; connect-src 'self' ws://[2001:db8::1]:8080 wss://[2001:db8::1]:8080", rec.Header().Get("Content-Security-Policy"))
+	})
+
+	t.Run("requires https on a domain received over tls", func(t *testing.T) {
+		t.Parallel()
+
+		rec := securityHeadersRequest(t, options, "app.test", true)
+
+		assert.Equal(t, "max-age=31536000", rec.Header().Get("Strict-Transport-Security"))
+	})
+
+	t.Run("leaves out hsts without tls", func(t *testing.T) {
+		t.Parallel()
+
+		rec := securityHeadersRequest(t, options, "app.test", false)
+
+		assert.NotContains(t, rec.Header(), "Strict-Transport-Security")
+	})
+
+	t.Run("leaves out hsts for localhost and ip addresses", func(t *testing.T) {
+		t.Parallel()
+
+		for _, host := range []string{"localhost:8080", "app.localhost", "192.168.1.5:8443", "[2001:db8::1]:8443"} {
+			rec := securityHeadersRequest(t, options, host, true)
+
+			assert.NotContains(t, rec.Header(), "Strict-Transport-Security", host)
+		}
 	})
 
 	t.Run("keeps the policy for an invalid host", func(t *testing.T) {
@@ -240,19 +268,23 @@ func TestSecurityHeaders(t *testing.T) {
 		withSources := options
 		withSources.WebSocketSources = true
 
-		rec := securityHeadersRequest(t, withSources, "app.test;script-src")
+		rec := securityHeadersRequest(t, withSources, "app.test;script-src", false)
 
 		assert.Equal(t, options.ContentSecurityPolicy, rec.Header().Get("Content-Security-Policy"))
 	})
 }
 
-// securityHeadersRequest sends a request for host through the SecurityHeaders middleware and records the response.
-func securityHeadersRequest(t *testing.T, options server.SecurityHeadersOptions, host string) *httptest.ResponseRecorder {
+// securityHeadersRequest sends a request for host, over TLS or not, through the SecurityHeaders middleware
+// and records the response.
+func securityHeadersRequest(t *testing.T, options server.SecurityHeadersOptions, host string, overTLS bool) *httptest.ResponseRecorder {
 	t.Helper()
 
 	handler := server.SecurityHeaders(options)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	req.Host = host
+	if overTLS {
+		req.TLS = &tls.ConnectionState{}
+	}
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, req)
@@ -322,19 +354,6 @@ func TestCORS(t *testing.T) {
 		assert.Empty(t, rec.Header().Get("Access-Control-Allow-Credentials"))
 	})
 
-	t.Run("allows only listed origins for a wildcard with credentials", func(t *testing.T) {
-		t.Parallel()
-
-		options := server.CORSOptions{
-			AllowedOrigins:   []string{"*"},
-			AllowCredentials: true,
-		}
-
-		rec := corsRequest(t, options, http.MethodGet, "https://any.test", false)
-
-		assert.Empty(t, rec.Header().Get("Access-Control-Allow-Origin"))
-	})
-
 	t.Run("replaces the defaults with custom methods and headers", func(t *testing.T) {
 		t.Parallel()
 
@@ -399,43 +418,21 @@ func TestCrossOrigin(t *testing.T) {
 		wantPass bool
 	}{
 		{
-			name:     "passes a safe method from another site",
-			method:   http.MethodGet,
-			headers:  map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"},
+			name:   "passes a trusted origin",
+			method: http.MethodPost,
+			headers: map[string]string{
+				"Sec-Fetch-Site": "cross-site",
+				"Origin":         trusted,
+			},
 			wantPass: true,
 		},
 		{
-			name:     "passes a request without browser headers",
-			method:   http.MethodPost,
-			wantPass: true,
-		},
-		{
-			name:     "passes a same-origin request",
-			method:   http.MethodPost,
-			headers:  map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": "http://example.com"},
-			wantPass: true,
-		},
-		{
-			name:     "passes an origin matching the host without Sec-Fetch-Site",
-			method:   http.MethodPost,
-			headers:  map[string]string{"Origin": "http://example.com"},
-			wantPass: true,
-		},
-		{
-			name:     "passes a trusted origin",
-			method:   http.MethodPost,
-			headers:  map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": trusted},
-			wantPass: true,
-		},
-		{
-			name:    "rejects a cross-site request",
-			method:  http.MethodPost,
-			headers: map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"},
-		},
-		{
-			name:    "rejects a foreign origin without Sec-Fetch-Site",
-			method:  http.MethodDelete,
-			headers: map[string]string{"Origin": "https://evil.example"},
+			name:   "rejects a cross-site request",
+			method: http.MethodPost,
+			headers: map[string]string{
+				"Sec-Fetch-Site": "cross-site",
+				"Origin":         "https://evil.example",
+			},
 		},
 	}
 

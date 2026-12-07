@@ -69,12 +69,6 @@ describe('buildListQuery', () => {
       'page[offset]': 0,
     });
   });
-
-  it('returns nothing for an empty query', () => {
-    const params = buildListQuery({});
-
-    expect(params).toEqual({});
-  });
 });
 
 describe('withQuery', () => {

@@ -84,45 +84,46 @@ describe('tableDateRangeLabel', () => {
     from: faker.lorem.word(),
     to: faker.lorem.word(),
   };
+  const year = faker.date.anytime().getFullYear();
 
   it('joins both ends of a range within one year and names the year once', () => {
     const range = {
-      from: '2026-05-01',
-      to: '2026-05-31',
+      from: `${year}-05-01`,
+      to: `${year}-05-31`,
     };
 
     const label = tableDateRangeLabel(range, format, labels);
 
-    expect(label).toBe('01.05 – 31.05.2026');
+    expect(label).toBe(`01.05 – 31.05.${year}`);
   });
 
   it('names both years of a range across years', () => {
     const range = {
-      from: '2025-12-01',
-      to: '2026-01-31',
+      from: `${year - 1}-12-01`,
+      to: `${year}-01-31`,
     };
 
     const label = tableDateRangeLabel(range, format, labels);
 
-    expect(label).toBe('01.12.2025 – 31.01.2026');
+    expect(label).toBe(`01.12.${year - 1} – 31.01.${year}`);
   });
 
   it.each([
     {
       name: 'start',
       range: {
-        from: '2026-05-01',
+        from: `${year}-05-01`,
         to: '',
       },
-      expected: `${labels.from} 01.05.2026`,
+      expected: `${labels.from} 01.05.${year}`,
     },
     {
       name: 'end',
       range: {
         from: '',
-        to: '2026-05-31',
+        to: `${year}-05-31`,
       },
-      expected: `${labels.to} 31.05.2026`,
+      expected: `${labels.to} 31.05.${year}`,
     },
   ])('names the $name of an open range', ({ range, expected }) => {
     const label = tableDateRangeLabel(range, format, labels);

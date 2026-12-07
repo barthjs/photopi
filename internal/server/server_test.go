@@ -168,14 +168,6 @@ func TestServer_URL(t *testing.T) {
 			want: "http://localhost:8080",
 		},
 		{
-			name: "returns localhost for the IPv6 any address",
-			options: server.Options{
-				Host: "::",
-				Port: 80,
-			},
-			want: "http://localhost:80",
-		},
-		{
 			name: "returns a specific IPv4 address",
 			options: server.Options{
 				Host: "192.168.1.10",

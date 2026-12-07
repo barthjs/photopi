@@ -24,9 +24,9 @@ type LayoutService struct {
 }
 
 // NewLayoutService creates a LayoutService.
-func NewLayoutService(store *store.LayoutStore) *LayoutService {
+func NewLayoutService(layouts *store.LayoutStore) *LayoutService {
 	return &LayoutService{
-		store: store,
+		store: layouts,
 	}
 }
 

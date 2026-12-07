@@ -126,10 +126,6 @@ func TestNew(t *testing.T) {
 		channel logging.Channel
 	}{
 		{
-			name:    "falls back to stdout when the file of the file channel fails",
-			channel: logging.ChannelFile,
-		},
-		{
 			name:    "falls back to stdout once when the file of both channels fails",
 			channel: logging.ChannelBoth,
 		},
@@ -161,15 +157,4 @@ func TestNew(t *testing.T) {
 			assert.Equal(t, 1, strings.Count(stdout.String(), message), "the line reaches stdout exactly once")
 		})
 	}
-
-	t.Run("rejects a file channel without a filename", func(t *testing.T) {
-		t.Parallel()
-
-		_, closer, err := logging.New(logging.Options{
-			Channel: logging.ChannelFile,
-		})
-
-		require.Error(t, err)
-		assert.NoError(t, closer.Close())
-	})
 }

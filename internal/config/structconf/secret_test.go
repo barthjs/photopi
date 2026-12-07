@@ -60,7 +60,10 @@ func TestHideSecrets(t *testing.T) {
 
 		set := HideSecrets(&cfg)
 
-		assert.Equal(t, map[string]bool{"app.password": true, "storage.token": false}, set)
+		assert.Equal(t, map[string]bool{
+			"app.password":  true,
+			"storage.token": false,
+		}, set)
 		assert.Empty(t, cfg.App.Password)
 		assert.Equal(t, bucket, cfg.Storage.Bucket)
 	})

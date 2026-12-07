@@ -49,43 +49,45 @@ const storageTestDisabled = computed(() => {
 
 <template>
   <UCard variant="subtle">
-    <div class="flex flex-col gap-4">
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <UFormField :label="t('fields.storage.driver')" name="storage.driver">
-          <template #hint>
-            <ConfigFieldHint path="storage.driver" :options="driverItems" />
-          </template>
-          <USelect
-            v-model="state.storage.driver"
-            v-bind="fieldProps('storage.driver')"
-            :items="driverItems"
-            class="w-full"
+    <!-- The path of the local storage stands next to the driver, and the S3 settings start a row below it -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <UFormField :label="t('fields.storage.driver')" name="storage.driver">
+        <template #hint>
+          <ConfigFieldHint path="storage.driver" :options="driverItems" />
+        </template>
+        <USelect
+          v-model="state.storage.driver"
+          v-bind="fieldProps('storage.driver')"
+          :items="driverItems"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        v-if="state.storage.driver === 'local'"
+        :label="t('fields.storage.path')"
+        name="storage.path"
+      >
+        <template #hint>
+          <ConfigFieldHint
+            path="storage.path"
+            :count="countLabel(state.storage.path, CONFIG_LIMITS.storagePath)"
           />
-        </UFormField>
-
+        </template>
+        <UInput
+          v-model="state.storage.path"
+          v-bind="fieldProps('storage.path')"
+          :placeholder="t('pages.config.storage.pathPlaceholder')"
+          :maxlength="CONFIG_LIMITS.storagePath"
+          class="w-full"
+        />
+      </UFormField>
+      <template v-if="state.storage.driver === 's3'">
         <UFormField
-          v-if="state.storage.driver === 'local'"
-          :label="t('fields.storage.path')"
-          name="storage.path"
+          :label="t('fields.storage.s3.endpoint')"
+          name="storage.s3.endpoint"
+          required
+          class="sm:col-start-1"
         >
-          <template #hint>
-            <ConfigFieldHint
-              path="storage.path"
-              :count="countLabel(state.storage.path, CONFIG_LIMITS.storagePath)"
-            />
-          </template>
-          <UInput
-            v-model="state.storage.path"
-            v-bind="fieldProps('storage.path')"
-            :placeholder="t('pages.config.storage.pathPlaceholder')"
-            :maxlength="CONFIG_LIMITS.storagePath"
-            class="w-full"
-          />
-        </UFormField>
-      </div>
-
-      <div v-if="state.storage.driver === 's3'" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <UFormField :label="t('fields.storage.s3.endpoint')" name="storage.s3.endpoint" required>
           <template #hint>
             <ConfigFieldHint path="storage.s3.endpoint" />
           </template>
@@ -105,12 +107,7 @@ const storageTestDisabled = computed(() => {
             class="w-full"
           />
         </UFormField>
-        <UFormField
-          :label="t('fields.storage.s3.bucket')"
-          name="storage.s3.bucket"
-          required
-          class="sm:col-span-2"
-        >
+        <UFormField :label="t('fields.storage.s3.bucket')" name="storage.s3.bucket" required>
           <template #hint>
             <ConfigFieldHint path="storage.s3.bucket" />
           </template>
@@ -157,9 +154,8 @@ const storageTestDisabled = computed(() => {
             v-bind="fieldProps('storage.s3.usePathStyle')"
           />
         </UFormField>
-      </div>
-
-      <div class="flex items-center gap-1.5">
+      </template>
+      <div class="flex items-center gap-1.5 sm:col-span-2">
         <UButton
           :label="t('pages.config.testConnection')"
           icon="i-lucide-plug-zap"

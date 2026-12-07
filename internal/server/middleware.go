@@ -17,6 +17,9 @@ const (
 	RequestIDHeader = "X-Request-ID"
 	// maxRequestIDLength limits an incoming request ID.
 	maxRequestIDLength = 128
+	// strictTransportSecurity keeps browsers on HTTPS for a year, without the subdomains,
+	// which may belong to other services.
+	strictTransportSecurity = "max-age=31536000"
 )
 
 // requestIDKey is the context key of the request ID.
@@ -64,7 +67,7 @@ func newRequestID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// RealIP replaces RemoteAddr with the address of the client. Forwarding headers are only honored
+// RealIP replaces RemoteAddr with the address of the client. X-Forwarded-For is only honored
 // when the direct peer is one of the trusted proxies, so a client cannot spoof its address to bypass rate limits.
 func RealIP(trustedProxies []*net.IPNet) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -87,17 +90,10 @@ func clientIP(r *http.Request, trusted []*net.IPNet) string {
 		return peer
 	}
 
-	forwarded := r.Header.Get("X-Forwarded-For")
-	if forwarded == "" {
-		realIP := strings.TrimSpace(r.Header.Get("X-Real-IP"))
-		if net.ParseIP(realIP) == nil {
-			return peer
-		}
-		return realIP
-	}
-
+	// A proxy may append its hop as a header line of its own, so every line counts in the order received.
 	// A client can prepend any address, so the chain is read from the proxies backward,
 	// and the first untrusted address is the client.
+	forwarded := strings.Join(r.Header.Values("X-Forwarded-For"), ",")
 	leftmost := ""
 	for _, part := range slices.Backward(strings.Split(forwarded, ",")) {
 		candidate := strings.TrimSpace(part)
@@ -141,7 +137,8 @@ type SecurityHeadersOptions struct {
 
 // SecurityHeaders sets response headers that keep browsers from sniffing content types, embedding the response in frames,
 // leaking full URLs to other origins, and sharing the browsing context or resources with other origins.
-// The policies of the options are added when they are set.
+// The policies of the options are added when they are set. A request the server received over TLS
+// also gets HSTS for a year, unless its host is localhost or an IP address.
 func SecurityHeaders(options SecurityHeadersOptions) func(http.Handler) http.Handler {
 	var directives []string
 	connectIndex := -1
@@ -177,10 +174,27 @@ func SecurityHeaders(options SecurityHeadersOptions) func(http.Handler) http.Han
 			if options.PermissionsPolicy != "" {
 				header.Set("Permissions-Policy", options.PermissionsPolicy)
 			}
+			if r.TLS != nil && namedHost(r.Host) {
+				header.Set("Strict-Transport-Security", strictTransportSecurity)
+			}
 
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// namedHost reports whether the host of a request is a domain name other than localhost.
+// Browsers apply HSTS to every port of a host, so a header for localhost or an address of the local network
+// would force HTTPS on every other service there.
+func namedHost(host string) bool {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	host = strings.ToLower(strings.Trim(host, "[]"))
+	if host == "" || net.ParseIP(host) != nil {
+		return false
+	}
+	return host != "localhost" && !strings.HasSuffix(host, ".localhost")
 }
 
 // validHost accepts a host name or IP address with an optional port,

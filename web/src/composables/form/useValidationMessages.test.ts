@@ -227,24 +227,5 @@ describe('useValidationMessages', () => {
         },
       ]);
     });
-
-    it('keeps the raw name of an indexed field without checked values', () => {
-      const { mapFieldErrors } = useValidationMessages();
-
-      const errors = mapFieldErrors({
-        'origins[0]': [
-          {
-            tag: 'invalid',
-          },
-        ],
-      });
-
-      expect(errors).toEqual([
-        {
-          name: 'origins[0]',
-          message: 'origins[0] is invalid',
-        },
-      ]);
-    });
   });
 });

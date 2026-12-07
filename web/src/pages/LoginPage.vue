@@ -82,64 +82,62 @@ const {
 </script>
 
 <template>
-  <div class="relative flex flex-1 items-center justify-center">
-    <UButton
-      :label="t('common.back')"
-      icon="i-lucide-arrow-left"
-      color="neutral"
-      variant="ghost"
-      :to="{ name: 'welcome' }"
-      class="absolute top-4 left-4"
-    />
+  <UButton
+    :label="t('common.back')"
+    icon="i-lucide-arrow-left"
+    color="neutral"
+    variant="ghost"
+    :to="{ name: 'welcome' }"
+    class="absolute top-4 left-4"
+  />
 
-    <div class="flex w-full max-w-2xl flex-col items-center gap-3 px-4">
-      <UCard class="w-full max-w-sm">
-        <!-- The title gives way to the keyboard, which needs the height of the small touchscreen -->
-        <template v-if="!keyboardOpen" #header>
-          <div class="flex flex-col items-center gap-3">
-            <img src="/icons/icon.svg" alt="" class="size-12" />
-            <h1 class="text-highlighted heading-page text-center">
-              {{ t('pages.login.title') }}
-            </h1>
-          </div>
-        </template>
+  <div class="flex w-full max-w-2xl flex-col items-center gap-3">
+    <UCard class="w-full max-w-sm">
+      <!-- The title gives way to the keyboard, which needs the height of the small touchscreen -->
+      <template v-if="!keyboardOpen" #header>
+        <div class="flex flex-col items-center gap-3">
+          <img src="/icons/icon.svg" alt="" class="size-12" />
+          <h1 class="text-highlighted heading-page text-center">
+            {{ t('pages.login.title') }}
+          </h1>
+        </div>
+      </template>
 
-        <UForm
-          ref="form"
-          :validate-on="FORM_VALIDATE_ON"
-          :state="state"
-          class="space-y-4"
-          @submit="login()"
-        >
-          <UFormField :label="t('fields.password')" name="password">
-            <!-- The trailing slot of the field holds the password toggle, so the keyboard toggle sits in the hint -->
-            <template #hint>
-              <UButton
-                icon="i-lucide-keyboard"
-                :color="keyboardOpen ? 'primary' : 'neutral'"
-                variant="link"
-                size="sm"
-                :aria-label="t('keyboard.toggle')"
-                @click="toggleKeyboard"
-              />
-            </template>
-
-            <PasswordField
-              v-model="state.password"
-              autocomplete="current-password"
-              :autofocus="!touchDevice"
-              :inputmode="keyboardOpen ? 'none' : undefined"
-              @focus="onPasswordFocus"
+      <UForm
+        ref="form"
+        :validate-on="FORM_VALIDATE_ON"
+        :state="state"
+        class="space-y-4"
+        @submit="login()"
+      >
+        <UFormField :label="t('fields.password')" name="password" required>
+          <!-- The trailing slot of the field holds the password toggle, so the keyboard toggle sits in the hint -->
+          <template #hint>
+            <UButton
+              icon="i-lucide-keyboard"
+              :color="keyboardOpen ? 'primary' : 'neutral'"
+              variant="link"
+              size="sm"
+              :aria-label="t('keyboard.toggle')"
+              @click="toggleKeyboard"
             />
-          </UFormField>
+          </template>
 
-          <p v-if="errorMessage" class="text-error text-sm">{{ errorMessage }}</p>
+          <PasswordField
+            v-model="state.password"
+            autocomplete="current-password"
+            :autofocus="!touchDevice"
+            :inputmode="keyboardOpen ? 'none' : undefined"
+            @focus="onPasswordFocus"
+          />
+        </UFormField>
 
-          <UButton type="submit" :label="t('pages.login.submit')" :loading="pending" block />
-        </UForm>
-      </UCard>
+        <p v-if="errorMessage" class="text-error text-sm">{{ errorMessage }}</p>
 
-      <VirtualKeyboard v-if="keyboardOpen" v-model="state.password" variant="text" class="w-full" />
-    </div>
+        <UButton type="submit" :label="t('pages.login.submit')" :loading="pending" block />
+      </UForm>
+    </UCard>
+
+    <VirtualKeyboard v-if="keyboardOpen" v-model="state.password" variant="text" class="w-full" />
   </div>
 </template>

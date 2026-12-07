@@ -21,13 +21,22 @@ function isSupportedLocale(value: string): value is SupportedLocale {
   return (supportedLocales as readonly string[]).includes(value);
 }
 
-/**
- * Switches the active locale and the language of the document
- * to the backend-configured app-wide language.
- */
-export function setLocaleFromBackend(language: string): void {
+/** Switches the active locale and the language of the document to a supported language and ignores any other. */
+export function setLocale(language: string): void {
   if (isSupportedLocale(language)) {
     i18n.global.locale.value = language;
     document.documentElement.lang = language;
   }
+}
+
+/** Returns the first preferred language of the browser that the app has translations for, and English otherwise. */
+export function preferredLocale(preferred: readonly string[]): SupportedLocale {
+  for (const language of preferred) {
+    const code = language.split('-')[0] ?? '';
+    if (isSupportedLocale(code)) {
+      return code;
+    }
+  }
+
+  return 'en';
 }

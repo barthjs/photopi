@@ -10,7 +10,7 @@ export type History = ReturnType<typeof useHistory>;
 
 export type HistoryOptions = {
   maxHistory?: number;
-  // Holds back the automatic checkpoint, for example during a drag that commits once it ends
+  // Holds back the automatic checkpoint
   paused?: () => boolean;
 };
 

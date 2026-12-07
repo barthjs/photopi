@@ -15,7 +15,6 @@ const bodyJSON = `{"name":"a","count":2,"items":[{"id":1},{"id":2}],"meta":{"x":
 // failJSON is the body the failing assertions check.
 const failJSON = `{"n":1,"list":[1]}`
 
-// TestResponse_AssertStatus covers AssertStatus through the shortcuts for the single status codes.
 func TestResponse_AssertStatus(t *testing.T) {
 	t.Parallel()
 
@@ -131,11 +130,15 @@ func TestResponse_AssertJSON(t *testing.T) {
 		response := apitest.NewClient(t, respond(http.StatusOK, bodyJSON)).GET("/")
 
 		response.AssertJSON(map[string]any{
-			"meta":   map[string]bool{"x": true},
-			"items":  []map[string]int{{"id": 1}, {"id": 2}},
-			"count":  2,
-			"name":   "a",
-			"errors": map[string][]string{"server.port": {"min"}},
+			"meta": map[string]bool{
+				"x": true,
+			},
+			"items": []map[string]int{{"id": 1}, {"id": 2}},
+			"count": 2,
+			"name":  "a",
+			"errors": map[string][]string{
+				"server.port": {"min"},
+			},
 		})
 	})
 
@@ -147,7 +150,9 @@ func TestResponse_AssertJSON(t *testing.T) {
 		}
 		response := apitest.NewClient(mock, respond(http.StatusOK, failJSON)).GET("/")
 
-		response.AssertJSON(map[string]int{"n": 2})
+		response.AssertJSON(map[string]int{
+			"n": 2,
+		})
 
 		assert.True(t, mock.failed)
 	})
@@ -165,7 +170,9 @@ func TestResponse_AssertJSONPath(t *testing.T) {
 			AssertJSONPath("name", "a").
 			AssertJSONPath("count", 2).
 			AssertJSONPath("items.1.id", 2).
-			AssertJSONPath("meta", map[string]bool{"x": true}).
+			AssertJSONPath("meta", map[string]bool{
+				"x": true,
+			}).
 			AssertJSONPath(`errors.server\.port.0`, "min")
 	})
 

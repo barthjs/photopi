@@ -129,15 +129,15 @@ type PrintSettings struct {
 
 type MailSettings struct {
 	Driver      string `json:"driver" validate:"oneof=log smtp"`
-	Host        string `json:"host" validate:"required_if=Driver smtp"`
+	Host        string `json:"host" validate:"required_if=Driver smtp,max=255"`
 	Port        int    `json:"port" validate:"min=1,max=65535"`
-	Username    string `json:"username"`
+	Username    string `json:"username" validate:"max=255"`
 	Password    string `json:"password"`
-	FromAddress string `json:"fromAddress" validate:"omitempty,email"`
-	FromName    string `json:"fromName"`
-	ReplyTo     string `json:"replyTo" validate:"omitempty,email"`
-	// MessageIDDomain mirrors the rule of the mail section of the config package: a bare domain name.
-	MessageIDDomain string `json:"messageIdDomain" validate:"omitempty,excludesall=@<> "`
+	FromAddress string `json:"fromAddress" validate:"omitempty,email,max=255"`
+	FromName    string `json:"fromName" validate:"max=255"`
+	ReplyTo     string `json:"replyTo" validate:"omitempty,email,max=255"`
+	// MessageIDDomain is a bare domain name.
+	MessageIDDomain string `json:"messageIdDomain" validate:"omitempty,excludesall=@<> ,max=255"`
 }
 
 // ServerSettings checks the trusted proxies and the CORS origins as the config package reads them,
