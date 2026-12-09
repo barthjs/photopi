@@ -1621,7 +1621,7 @@
                         "SessionAuth": []
                     }
                 ],
-                "description": "Returns one stored print layout with its pages and slots (Admin only).",
+                "description": "Returns one stored print layout with its pages and elements (Admin only).",
                 "produces": [
                     "application/json"
                 ],
@@ -3603,77 +3603,9 @@
                 }
             }
         },
-        "LayoutBrandingRequest": {
-            "type": "object",
-            "properties": {
-                "color": {
-                    "description": "Color is black when unset.",
-                    "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "fontSizePt": {
-                    "description": "FontSizePt is domain.DefaultBrandingFontSizePt when unset.",
-                    "type": "number",
-                    "maximum": 72,
-                    "minimum": 6
-                },
-                "rotationDeg": {
-                    "type": "number",
-                    "maximum": 180,
-                    "minimum": -180
-                },
-                "template": {
-                    "type": "string",
-                    "maxLength": 1024
-                },
-                "x": {
-                    "description": "X is the horizontal center of the caption relative to the page width.",
-                    "type": "number",
-                    "maximum": 1,
-                    "minimum": 0
-                },
-                "y": {
-                    "description": "Y is the vertical center of the caption relative to the page height.",
-                    "type": "number",
-                    "maximum": 1,
-                    "minimum": 0
-                }
-            }
-        },
-        "LayoutBrandingResponse": {
-            "type": "object",
-            "properties": {
-                "color": {
-                    "type": "string"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "fontSizePt": {
-                    "type": "number"
-                },
-                "rotationDeg": {
-                    "type": "number"
-                },
-                "template": {
-                    "type": "string"
-                },
-                "x": {
-                    "type": "number"
-                },
-                "y": {
-                    "type": "number"
-                }
-            }
-        },
         "LayoutDetailResponse": {
             "type": "object",
             "properties": {
-                "branding": {
-                    "$ref": "#/definitions/LayoutBrandingResponse"
-                },
                 "description": {
                     "type": "string"
                 },
@@ -3691,18 +3623,142 @@
                 }
             }
         },
+        "LayoutElementRequest": {
+            "type": "object",
+            "required": [
+                "id",
+                "kind"
+            ],
+            "properties": {
+                "group": {
+                    "$ref": "#/definitions/LayoutGroupRequest"
+                },
+                "h": {
+                    "type": "number",
+                    "maximum": 1,
+                    "minimum": 0
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "slot",
+                        "group"
+                    ]
+                },
+                "locked": {
+                    "description": "Locked only keeps the element in place in the editor, printing ignores it.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 60
+                },
+                "slot": {
+                    "$ref": "#/definitions/LayoutSlotRequest"
+                },
+                "w": {
+                    "type": "number",
+                    "maximum": 1,
+                    "minimum": 0
+                },
+                "x": {
+                    "description": "X, Y, W, and H place the box relative to the page size, which it may not leave. A group has no box of its own.",
+                    "type": "number",
+                    "maximum": 1,
+                    "minimum": 0
+                },
+                "y": {
+                    "type": "number",
+                    "maximum": 1,
+                    "minimum": 0
+                }
+            }
+        },
+        "LayoutElementResponse": {
+            "type": "object",
+            "properties": {
+                "group": {
+                    "$ref": "#/definitions/LayoutGroupResponse"
+                },
+                "h": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "slot",
+                        "group"
+                    ]
+                },
+                "locked": {
+                    "description": "Locked only keeps the element in place in the editor, printing ignores it.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "slot": {
+                    "$ref": "#/definitions/LayoutSlotResponse"
+                },
+                "w": {
+                    "type": "number"
+                },
+                "x": {
+                    "description": "X, Y, W, and H place the box relative to the page size. A group has no box of its own.",
+                    "type": "number"
+                },
+                "y": {
+                    "type": "number"
+                }
+            }
+        },
+        "LayoutGroupRequest": {
+            "type": "object",
+            "required": [
+                "children"
+            ],
+            "properties": {
+                "children": {
+                    "description": "Children are in stacking order. Groups nest at most four deep.",
+                    "type": "array",
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/definitions/LayoutElementRequest"
+                    }
+                }
+            }
+        },
+        "LayoutGroupResponse": {
+            "type": "object",
+            "properties": {
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/LayoutElementResponse"
+                    }
+                }
+            }
+        },
         "LayoutPageRequest": {
             "type": "object",
             "required": [
-                "slots"
+                "elements"
             ],
             "properties": {
-                "slots": {
+                "elements": {
+                    "description": "Elements are in stacking order, the last one on top. Every page needs a slot.",
                     "type": "array",
-                    "maxItems": 12,
+                    "maxItems": 50,
                     "minItems": 1,
                     "items": {
-                        "$ref": "#/definitions/LayoutSlotRequest"
+                        "$ref": "#/definitions/LayoutElementRequest"
                     }
                 }
             }
@@ -3710,10 +3766,11 @@
         "LayoutPageResponse": {
             "type": "object",
             "properties": {
-                "slots": {
+                "elements": {
+                    "description": "Elements are in stacking order, the last one on top.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/LayoutSlotResponse"
+                        "$ref": "#/definitions/LayoutElementResponse"
                     }
                 }
             }
@@ -3726,6 +3783,12 @@
                     "type": "number",
                     "maximum": 500
                 },
+                "safeMarginMM": {
+                    "description": "SafeMarginMM is a guide in the editor, printing ignores it.",
+                    "type": "number",
+                    "maximum": 50,
+                    "minimum": 0
+                },
                 "widthMM": {
                     "description": "WidthMM is capped, since the collage allocates a canvas of mm/25.4*renderDPI pixels per side,\nwhich could run out of memory on a device with little RAM.",
                     "type": "number",
@@ -3737,6 +3800,10 @@
             "type": "object",
             "properties": {
                 "heightMM": {
+                    "type": "number"
+                },
+                "safeMarginMM": {
+                    "description": "SafeMarginMM is a guide in the editor, printing ignores it.",
                     "type": "number"
                 },
                 "widthMM": {
@@ -3779,9 +3846,6 @@
                 "pages"
             ],
             "properties": {
-                "branding": {
-                    "$ref": "#/definitions/LayoutBrandingRequest"
-                },
                 "description": {
                     "type": "string",
                     "maxLength": 1000,
@@ -3809,48 +3873,20 @@
         "LayoutSlotRequest": {
             "type": "object",
             "properties": {
-                "h": {
-                    "type": "number",
-                    "maximum": 1
-                },
-                "locked": {
-                    "description": "Locked only keeps the slot in place in the editor, printing ignores it.",
-                    "type": "boolean"
-                },
-                "w": {
-                    "type": "number",
-                    "maximum": 1
-                },
-                "x": {
-                    "type": "number",
-                    "maximum": 1,
-                    "minimum": 0
-                },
-                "y": {
-                    "type": "number",
-                    "maximum": 1,
-                    "minimum": 0
+                "photoIndex": {
+                    "description": "PhotoIndex numbers the photos of a run from 1 over all pages, without gaps.",
+                    "type": "integer",
+                    "maximum": 500,
+                    "minimum": 1
                 }
             }
         },
         "LayoutSlotResponse": {
             "type": "object",
             "properties": {
-                "h": {
-                    "type": "number"
-                },
-                "locked": {
-                    "description": "Locked only keeps the slot in place in the editor, printing ignores it.",
-                    "type": "boolean"
-                },
-                "w": {
-                    "type": "number"
-                },
-                "x": {
-                    "type": "number"
-                },
-                "y": {
-                    "type": "number"
+                "photoIndex": {
+                    "description": "PhotoIndex numbers the photos of a run from 1 over all pages.",
+                    "type": "integer"
                 }
             }
         },

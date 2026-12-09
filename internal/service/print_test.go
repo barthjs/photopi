@@ -115,24 +115,36 @@ func TestPrintService_RenderCollage(t *testing.T) {
 		assert.Len(t, listFiles(t, f.storage, "prints/"), 1)
 	})
 
-	t.Run("draws the branding caption", func(t *testing.T) {
+	t.Run("fills the slots by their photo index instead of their order", func(t *testing.T) {
 		t.Parallel()
 
 		layout := twoSlotLayout(1)
-		layout.Pages[0].Slots = []domain.LayoutSlot{
+		layout.Pages[0].Elements[0].Slot.PhotoIndex = 2
+		layout.Pages[0].Elements[1].Slot.PhotoIndex = 1
+		f := newPrintFixture(t, PrintOptions{}, layout, 2)
+
+		paths, err := f.svc.RenderCollage(t.Context(), 1)
+
+		require.NoError(t, err)
+		img := decodeJPEG(t, readFile(t, f.storage, paths[0]))
+		assert.Greater(t, pixel(img, 150, 150).G, uint8(200), "the second capture fills the left slot")
+		assert.Greater(t, pixel(img, 450, 150).R, uint8(200), "the first capture fills the right slot")
+	})
+
+	t.Run("draws the slots of a group", func(t *testing.T) {
+		t.Parallel()
+
+		layout := twoSlotLayout(1)
+		layout.Pages[0].Elements = []domain.LayoutElement{
 			{
-				X: 0,
-				Y: 0,
-				W: 0.05,
-				H: 0.1,
+				ID:   "group",
+				Kind: domain.LayoutElementGroup,
+				Group: &domain.LayoutGroup{
+					Children: []domain.LayoutElement{
+						slotElement(1, 0, 0, 1, 1),
+					},
+				},
 			},
-		}
-		layout.Branding = domain.LayoutBranding{
-			Enabled:  true,
-			Template: "{{eventName}}",
-			X:        0.5,
-			Y:        0.5,
-			Color:    "#000000",
 		}
 		f := newPrintFixture(t, PrintOptions{}, layout, 1)
 
@@ -140,15 +152,7 @@ func TestPrintService_RenderCollage(t *testing.T) {
 
 		require.NoError(t, err)
 		img := decodeJPEG(t, readFile(t, f.storage, paths[0]))
-		darkest := uint8(255)
-		for x := 200; x < 400; x++ {
-			if r := pixel(img, x, 150).R; r < darkest {
-				darkest = r
-			}
-		}
-		assert.Less(t, darkest, uint8(100), "the caption text is drawn across the center")
-		corner := pixel(img, 590, 290)
-		assert.Greater(t, corner.R, uint8(240), "the rest of the page stays white")
+		assert.Greater(t, pixel(img, 150, 150).R, uint8(200), "the slot in the group shows the capture")
 	})
 
 	t.Run("reuses rendered pages", func(t *testing.T) {
@@ -189,7 +193,7 @@ func TestPrintService_RenderCollage(t *testing.T) {
 		old, err := f.svc.RenderCollage(t.Context(), 1)
 		require.NoError(t, err)
 		changed := twoSlotLayout(1)
-		changed.Pages[0].Slots[1].W = 0.4
+		changed.Pages[0].Elements[1].W = 0.4
 		err = f.layouts.Save(t.Context(), changed.Name, changed)
 		require.NoError(t, err)
 
@@ -273,7 +277,7 @@ func TestPrintService_RenderCollage(t *testing.T) {
 		t.Parallel()
 
 		layout := twoSlotLayout(1)
-		layout.Pages[0].Slots = nil
+		layout.Pages[0].Elements = nil
 		f := newPrintFixture(t, PrintOptions{}, layout, 1)
 
 		_, err := f.svc.RenderCollage(t.Context(), 1)
@@ -573,16 +577,15 @@ func TestFilledPages(t *testing.T) {
 		t.Parallel()
 
 		layout := twoSlotLayout(3)
-		layout.Pages[1].Slots = nil
+		layout.Pages[1].Elements = nil
+		layout.Pages[2].Elements[0].Slot.PhotoIndex = 3
 
 		pages := filledPages(layout, 3)
 
-		require.Len(t, pages, 2, "a page without slots and a page no capture reaches are left out")
+		require.Len(t, pages, 2, "a page without slots is left out")
 		assert.Equal(t, 0, pages[0].index)
-		assert.Len(t, pages[0].slots, 2)
-		assert.Equal(t, 2, pages[1].index)
-		assert.Len(t, pages[1].slots, 1, "only the slots with a capture are filled")
-		assert.Equal(t, 2, pages[1].firstCapture)
+		assert.Equal(t, 2, pages[1].index, "a page with one slot among the captures is filled")
+		assert.Empty(t, filledPages(layout, 0), "no page is filled without captures")
 	})
 }
 

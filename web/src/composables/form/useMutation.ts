@@ -1,27 +1,26 @@
 import { computed, type MaybeRefOrGetter, reactive, ref, toValue, watch } from 'vue';
 import { useToast, type Toast } from '@nuxt/ui/composables';
 
-import { ApiError } from '@/api/client/errors';
+import { ApiError, RequestCancelledError } from '@/api/client/errors';
 import { useApiError } from '@/composables/form/useApiError';
 import type { FormErrorTarget } from '@/composables/form/useFormValidation';
 import { useValidationMessages } from '@/composables/form/useValidationMessages';
 import { changedPaths } from '@/lib/form/path';
 
 export type UseMutationOptions<TArgs extends unknown[], TResult> = {
-  // Names the target of a call, such as the row of a table that shares one mutation.
-  // A call is only ignored while a call with the same key runs, so actions on other targets still run. Omitted means one key for all calls.
+  // Names the target of a call. A call is only ignored while a call with the same key runs,
+  // so actions on other targets still run. Omitted means one key for all calls.
   key?: (...args: TArgs) => string;
-  // Asks before the request, such as with a confirmation dialog, and the request only runs once it resolves to true
+  // Asks before the request, and the request only runs once it resolves to true
   confirm?: (...args: TArgs) => Promise<boolean>;
-  // Title of a toast shown while the request runs, for a request that takes a while such as an upload.
+  // Title of a toast shown while the request runs, for a request that takes a while.
   // It turns into the success toast, or closes before the error toast.
   loading?: string | ((...args: TArgs) => string);
   // Success toast title. A function receives the result and arguments so the message can name the affected entity.
   // Omitted means no success toast.
   success?: string | ((result: TResult, ...args: TArgs) => string);
   successIcon?: string;
-  // Runs after a successful mutation, for example to advance to the next screen
-  // or store the result. Awaited so the caller can sequence follow-up work.
+  // Runs after a successful mutation. Awaited so the caller can sequence follow-up work.
   onSuccess?: (result: TResult, ...args: TArgs) => void | Promise<void>;
   // Runs on error before the default toast. Returning true marks the error as fully handled
   // and suppresses the default error toast.
@@ -32,8 +31,8 @@ export type UseMutationOptions<TArgs extends unknown[], TResult> = {
   // The values the field errors of a 422 refer to, usually the form state.
   // The messages read the kind of each failed value from it, so max is worded as characters for a text field.
   values?: MaybeRefOrGetter<object | null | undefined>;
-  // Whether non-field errors surface as a toast. Disable when the caller renders the error itself
-  // (such as an inline message via errorMessage). Defaults to true.
+  // Whether non-field errors surface as a toast. Disable when the caller renders the error itself.
+  // Defaults to true.
   toast?: boolean;
 };
 
@@ -116,6 +115,8 @@ export function useMutation<TArgs extends unknown[], TResult>(
       await options.onSuccess?.(result, ...args);
       return result;
     } catch (err) {
+      // A request the user cancelled is no error
+      if (err instanceof RequestCancelledError) return undefined;
       error.value = err;
 
       // Field-level validation errors belong inline on the form, not in a toast

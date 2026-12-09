@@ -15,6 +15,9 @@ export const DEFAULT_MAX_ZOOM = 8;
 const WHEEL_ZOOM_SPEED = 0.01;
 const WHEEL_ZOOM_STEP_MAX = 20;
 
+/** The zoom factor of one click with the zoom tool. */
+const CLICK_ZOOM_STEP = 1.25;
+
 /** The pixels of one line, for wheel events that scroll by lines instead of pixels. */
 const WHEEL_LINE_HEIGHT = 16;
 
@@ -25,7 +28,6 @@ const DOM_DELTA_PAGE = 2;
 /** The values of PointerEvent.button that pan. */
 const BUTTON_PRIMARY = 0;
 const BUTTON_MIDDLE = 1;
-const BUTTON_SECONDARY = 2;
 
 export type CanvasViewportOptions = {
   // The element the content is fitted into, which receives the wheel events
@@ -37,6 +39,10 @@ export type CanvasViewportOptions = {
   padding?: MaybeRefOrGetter<number>;
   minZoom?: number;
   maxZoom?: number;
+  // Turns the left button into a pan
+  panWithPrimary?: MaybeRefOrGetter<boolean>;
+  // Turns a click of the left button into a zoom at the pointer, out with Alt
+  zoomWithPrimary?: MaybeRefOrGetter<boolean>;
 };
 
 /** Places content in the area: its top left corner lies at x, y and one unit spans scale pixels. */
@@ -167,6 +173,10 @@ export function useCanvasViewport(options: CanvasViewportOptions) {
   // Whether Space is held, which turns the left button into a pan, and whether a pan drag runs
   const spacePressed = ref(false);
   const panning = ref(false);
+  // Whether a press of the left button pans, which the area shows with its cursor
+  const panReady = computed(() => spacePressed.value || !!toValue(options.panWithPrimary));
+  // Whether a click of the left button zooms, which the area shows with its cursor as well
+  const zoomReady = computed(() => !panReady.value && !!toValue(options.zoomWithPrimary));
 
   let panStart: Point = {
     x: 0,
@@ -192,7 +202,8 @@ export function useCanvasViewport(options: CanvasViewportOptions) {
 
   /** Moves the content with the pointer until the pointer is released. */
   function startPan(event: PointerEvent): void {
-    event.preventDefault();
+    // A canceled pointerdown of the middle button drops its mousedown, which alone can stop the autoscroll of Chrome
+    if (event.button !== BUTTON_MIDDLE) event.preventDefault();
     panDrag.start(event);
   }
 
@@ -223,27 +234,36 @@ export function useCanvasViewport(options: CanvasViewportOptions) {
 
   /** Reports whether a pointer press pans instead of reaching the content. */
   function isPanTrigger(event: PointerEvent): boolean {
-    if (event.button === BUTTON_MIDDLE || event.button === BUTTON_SECONDARY) return true;
-    return event.button === BUTTON_PRIMARY && spacePressed.value;
+    // The right button is left to the context menu of the editor
+    if (event.button === BUTTON_MIDDLE) return true;
+    return event.button === BUTTON_PRIMARY && panReady.value;
   }
 
-  // Capturing starts the pan before an element of the content can take the press
+  // Capturing starts the pan or the zoom before an element of the content can take the press
   useEventListener(
     options.area,
     'pointerdown',
     (event: PointerEvent) => {
-      if (!isPanTrigger(event)) return;
+      if (isPanTrigger(event)) {
+        event.stopPropagation();
+        startPan(event);
+        return;
+      }
+      if (event.button !== BUTTON_PRIMARY || !toValue(options.zoomWithPrimary)) return;
       event.stopPropagation();
-      startPan(event);
+      event.preventDefault();
+      const point = clientToArea(event.clientX, event.clientY);
+      zoomAt(point.x, point.y, event.altKey ? 1 / CLICK_ZOOM_STEP : CLICK_ZOOM_STEP);
     },
     {
       capture: true,
     },
   );
 
-  // The right button pans, so the context menu of the browser stays closed on the area
-  useEventListener(options.area, 'contextmenu', (event: MouseEvent) => {
-    event.preventDefault();
+  // Chrome starts its autoscroll on the mousedown of the middle button and then keeps the pointer moves to itself.
+  // Only the default of the mousedown stops it, see startPan.
+  useEventListener(options.area, 'mousedown', (event: MouseEvent) => {
+    if (event.button === BUTTON_MIDDLE) event.preventDefault();
   });
 
   useEventListener(window, 'keydown', (event: KeyboardEvent) => {
@@ -304,6 +324,8 @@ export function useCanvasViewport(options: CanvasViewportOptions) {
     pan,
     spacePressed,
     panning,
+    panReady,
+    zoomReady,
     fitScale,
     scale,
     transform,

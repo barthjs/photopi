@@ -11,6 +11,8 @@ const ZOOM_STEP = 1.25;
 export type EditorCanvasActions = {
   zoomBy: (factor: number) => void;
   resetZoom: () => void;
+  // Zooms to a share of the actual size, such as 1 for 100 percent
+  zoomToActual: (factor: number) => void;
   zoomToSelection: () => void;
 };
 
@@ -42,9 +44,14 @@ export function useEditorShortcuts(options: EditorShortcutOptions): void {
     [shortcutKey('redo')]: whenIdle(() => history.redo()),
     [shortcutKey('redoAlternative')]: whenIdle(() => history.redo()),
     [shortcutKey('selectAll')]: whenEditing(options.selectAll),
+    [shortcutKey('selectTool')]: whenEditing(() => (workspace.tool.value = 'select')),
+    [shortcutKey('handTool')]: whenIdle(() => (workspace.tool.value = 'hand')),
+    [shortcutKey('zoomTool')]: whenIdle(() => (workspace.tool.value = 'zoom')),
     [shortcutKey('zoomIn')]: () => options.canvas()?.zoomBy(ZOOM_STEP),
+    [shortcutKey('zoomInAlternative')]: () => options.canvas()?.zoomBy(ZOOM_STEP),
     [shortcutKey('zoomOut')]: () => options.canvas()?.zoomBy(1 / ZOOM_STEP),
     [shortcutKey('resetZoom')]: () => options.canvas()?.resetZoom(),
+    [shortcutKey('actualSize')]: () => options.canvas()?.zoomToActual(1),
     [shortcutKey('zoomToSelection')]: () => options.canvas()?.zoomToSelection(),
     [shortcutKey('grid')]: () => toggle(view.grid),
     [shortcutKey('guides')]: () => toggle(view.guides),

@@ -125,3 +125,57 @@ export function mapPointBetween(point: Point, from: Bounds, to: Bounds): Point {
     y: to.minY + relativeY * (to.maxY - to.minY),
   };
 }
+
+/** Returns the bounds of a box turned clockwise by an angle in degrees around its center. */
+export function rotatedBounds(bounds: Bounds, rotationDeg: number): Bounds {
+  if (rotationDeg % 360 === 0) return bounds;
+
+  const center = {
+    x: (bounds.minX + bounds.maxX) / 2,
+    y: (bounds.minY + bounds.maxY) / 2,
+  };
+  const corners = [
+    {
+      x: bounds.minX,
+      y: bounds.minY,
+    },
+    {
+      x: bounds.maxX,
+      y: bounds.minY,
+    },
+    {
+      x: bounds.maxX,
+      y: bounds.maxY,
+    },
+    {
+      x: bounds.minX,
+      y: bounds.maxY,
+    },
+  ];
+  return pointsBounds(corners.map((corner) => rotatePoint(corner, center, rotationDeg)));
+}
+
+/** Turns a point clockwise by an angle in degrees around a center, with the y axis pointing down like the screen. */
+export function rotatePoint(point: Point, center: Point, rotationDeg: number): Point {
+  const angle = (rotationDeg * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const dx = point.x - center.x;
+  const dy = point.y - center.y;
+  return {
+    x: center.x + dx * cos - dy * sin,
+    y: center.y + dx * sin + dy * cos,
+  };
+}
+
+/**
+ * Returns the clockwise rotation in degrees from -180 to 180 that turns the top of a box around its center towards a point,
+ * rounded to multiples of step, or unrounded for a step of 0.
+ */
+export function rotationTowards(center: Point, point: Point, step: number): number {
+  // The top of the box points up, which is -90 degrees in the screen coordinates of atan2
+  const degrees = (Math.atan2(point.y - center.y, point.x - center.x) * 180) / Math.PI + 90;
+  const rounded = step > 0 ? Math.round(degrees / step) * step : degrees;
+  const normalized = ((((rounded + 180) % 360) + 360) % 360) - 180;
+  return normalized === -180 ? 180 : normalized;
+}

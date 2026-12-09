@@ -410,7 +410,7 @@ const { mutate: testPrinter, pending: testingPrinter } = useMutation(
           size="sm"
           color="neutral"
           variant="link"
-          :to="{ name: 'layouts' }"
+          :to="{ name: 'editor' }"
         />
       </div>
       <div

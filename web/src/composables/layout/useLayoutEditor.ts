@@ -11,19 +11,19 @@ import { sampleImageStore } from '@/lib/layout/sampleImages';
 
 /**
  * Holds the editing state of the layout canvas apart from the saved layout,
- * with the selection by the indices of the slots of the active page.
+ * with the selection by the IDs of the elements the canvas steps through.
  */
 export function useLayoutEditor(
   state: LayoutDetailResponse,
-  slotIndices: () => readonly number[],
+  elementIds: () => readonly string[],
   savedId: () => string | null,
 ) {
-  const selection = useEditorSelection(slotIndices);
+  const selection = useEditorSelection(elementIds);
 
-  // The slots hidden for a while, such as to reach one that another covers
-  const visibility = useEditorVisibility<number>();
+  // The elements hidden for a while
+  const visibility = useEditorVisibility<string>();
 
-  // Whether slots are dragged, which holds back the automatic history checkpoint until the drag ends
+  // Whether elements are dragged, which holds back the automatic history checkpoint until the drag ends
   const dragging = ref(false);
 
   const history = useHistory(state, {
@@ -43,8 +43,8 @@ export function useLayoutEditor(
     document: savedId,
   });
 
-  // The ratio lock of the selected slot is an editing aid and not saved
-  const slotRatioLock = useRatioLock();
+  // The ratio lock of the selected element is an editing aid and not saved
+  const ratioLock = useRatioLock();
 
   return {
     selection,
@@ -53,6 +53,6 @@ export function useLayoutEditor(
     history,
     sampleImage,
     guides,
-    slotRatioLock,
+    ratioLock,
   };
 }

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"fmt"
 	"net/http"
 	"regexp"
 
@@ -53,7 +52,7 @@ type LayoutResponse struct {
 func toLayoutResponse(l domain.Layout, inUse bool) LayoutResponse {
 	slots := 0
 	for _, page := range l.Pages {
-		slots += len(page.Slots)
+		slots += len(page.Slots())
 	}
 
 	return LayoutResponse{
@@ -67,10 +66,10 @@ func toLayoutResponse(l domain.Layout, inUse bool) LayoutResponse {
 	}
 }
 
-// layoutGetHandler returns one stored print layout with its pages and slots.
+// layoutGetHandler returns one stored print layout with its pages and elements.
 //
 //	@Summary		Get layout
-//	@Description	Returns one stored print layout with its pages and slots (Admin only).
+//	@Description	Returns one stored print layout with its pages and elements (Admin only).
 //	@Tags			print
 //	@Produce		json
 //	@Param			name	path		string	true	"Layout name"
@@ -91,64 +90,55 @@ func (a *API) layoutGetHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 type LayoutDetailResponse struct {
-	Name        string                 `json:"name"`
-	Description *string                `json:"description"`
-	Paper       LayoutPaperResponse    `json:"paper"`
-	Pages       []LayoutPageResponse   `json:"pages"`
-	Branding    LayoutBrandingResponse `json:"branding"`
-}
-
-type LayoutPageResponse struct {
-	Slots []LayoutSlotResponse `json:"slots"`
-}
-
-// LayoutSlotResponse places one capture on the page relative to the page size.
-type LayoutSlotResponse struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
-	W float64 `json:"w"`
-	H float64 `json:"h"`
-	// Locked only keeps the slot in place in the editor, printing ignores it.
-	Locked bool `json:"locked"`
+	Name        string               `json:"name"`
+	Description *string              `json:"description"`
+	Paper       LayoutPaperResponse  `json:"paper"`
+	Pages       []LayoutPageResponse `json:"pages"`
 }
 
 type LayoutPaperResponse struct {
 	WidthMM  float64 `json:"widthMM"`
 	HeightMM float64 `json:"heightMM"`
+	// SafeMarginMM is a guide in the editor, printing ignores it.
+	SafeMarginMM float64 `json:"safeMarginMM"`
 }
 
-type LayoutBrandingResponse struct {
-	Enabled     bool    `json:"enabled"`
-	Template    string  `json:"template"`
-	X           float64 `json:"x"`
-	Y           float64 `json:"y"`
-	RotationDeg float64 `json:"rotationDeg"`
-	FontSizePt  float64 `json:"fontSizePt,omitzero"`
-	Color       string  `json:"color,omitzero"`
+type LayoutPageResponse struct {
+	// Elements are in stacking order, the last one on top.
+	Elements []LayoutElementResponse `json:"elements"`
+}
+
+type LayoutElementResponse struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind" enums:"slot,group"`
+	Name string `json:"name"`
+	// X, Y, W, and H place the box relative to the page size. A group has no box of its own.
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
+	// Locked only keeps the element in place in the editor, printing ignores it.
+	Locked bool                 `json:"locked"`
+	Slot   *LayoutSlotResponse  `json:"slot,omitempty"`
+	Group  *LayoutGroupResponse `json:"group,omitempty"`
+}
+
+type LayoutSlotResponse struct {
+	// PhotoIndex numbers the photos of a run from 1 over all pages.
+	PhotoIndex int `json:"photoIndex"`
+}
+
+type LayoutGroupResponse struct {
+	Children []LayoutElementResponse `json:"children"`
 }
 
 type LayoutSaveRequest struct {
 	// Name matches the name in the path and names the file, so 60 characters of up to 4 bytes
 	// stay within the 255 bytes a file name may have.
-	Name        string                `json:"name" validate:"required,min=1,max=60"`
-	Description *string               `json:"description" validate:"omitempty,min=1,max=1000"`
-	Paper       LayoutPaperRequest    `json:"paper"`
-	Pages       []LayoutPageRequest   `json:"pages" validate:"required,min=1,max=10,dive"`
-	Branding    LayoutBrandingRequest `json:"branding"`
-}
-
-type LayoutPageRequest struct {
-	Slots []LayoutSlotRequest `json:"slots" validate:"required,min=1,max=12,dive"`
-}
-
-// LayoutSlotRequest places one capture on the page relative to the page size.
-type LayoutSlotRequest struct {
-	X float64 `json:"x" validate:"min=0,max=1"`
-	Y float64 `json:"y" validate:"min=0,max=1"`
-	W float64 `json:"w" validate:"gt=0,max=1"`
-	H float64 `json:"h" validate:"gt=0,max=1"`
-	// Locked only keeps the slot in place in the editor, printing ignores it.
-	Locked bool `json:"locked"`
+	Name        string              `json:"name" validate:"required,min=1,max=60"`
+	Description *string             `json:"description" validate:"omitempty,min=1,max=1000"`
+	Paper       LayoutPaperRequest  `json:"paper"`
+	Pages       []LayoutPageRequest `json:"pages" validate:"required,min=1,max=10,dive"`
 }
 
 type LayoutPaperRequest struct {
@@ -157,20 +147,38 @@ type LayoutPaperRequest struct {
 	WidthMM float64 `json:"widthMM" validate:"gt=0,max=500"`
 	// HeightMM is capped like WidthMM.
 	HeightMM float64 `json:"heightMM" validate:"gt=0,max=500"`
+	// SafeMarginMM is a guide in the editor, printing ignores it.
+	SafeMarginMM float64 `json:"safeMarginMM" validate:"gte=0,lte=50"`
 }
 
-type LayoutBrandingRequest struct {
-	Enabled  bool   `json:"enabled"`
-	Template string `json:"template" validate:"max=1024"`
-	// X is the horizontal center of the caption relative to the page width.
+type LayoutPageRequest struct {
+	// Elements are in stacking order, the last one on top. Every page needs a slot.
+	Elements []LayoutElementRequest `json:"elements" validate:"required,min=1,max=50,dive"`
+}
+
+type LayoutElementRequest struct {
+	ID   string `json:"id" validate:"required,elementid"`
+	Kind string `json:"kind" validate:"required,oneof=slot group" enums:"slot,group"`
+	Name string `json:"name" validate:"max=60"`
+	// X, Y, W, and H place the box relative to the page size, which it may not leave. A group has no box of its own.
 	X float64 `json:"x" validate:"gte=0,lte=1"`
-	// Y is the vertical center of the caption relative to the page height.
-	Y           float64 `json:"y" validate:"gte=0,lte=1"`
-	RotationDeg float64 `json:"rotationDeg" validate:"gte=-180,lte=180"`
-	// FontSizePt is domain.DefaultBrandingFontSizePt when unset.
-	FontSizePt float64 `json:"fontSizePt" validate:"omitempty,gte=6,lte=72"`
-	// Color is black when unset.
-	Color string `json:"color" validate:"omitempty,rgbcolor"`
+	Y float64 `json:"y" validate:"gte=0,lte=1"`
+	W float64 `json:"w" validate:"required_unless=Kind group,gte=0,lte=1"`
+	H float64 `json:"h" validate:"required_unless=Kind group,gte=0,lte=1"`
+	// Locked only keeps the element in place in the editor, printing ignores it.
+	Locked bool                `json:"locked"`
+	Slot   *LayoutSlotRequest  `json:"slot" validate:"required_if=Kind slot,excluded_unless=Kind slot"`
+	Group  *LayoutGroupRequest `json:"group" validate:"required_if=Kind group,excluded_unless=Kind group"`
+}
+
+type LayoutSlotRequest struct {
+	// PhotoIndex numbers the photos of a run from 1 over all pages, without gaps.
+	PhotoIndex int `json:"photoIndex" validate:"min=1,max=500"`
+}
+
+type LayoutGroupRequest struct {
+	// Children are in stacking order. Groups nest at most four deep.
+	Children []LayoutElementRequest `json:"children" validate:"required,min=1,max=50,dive"`
 }
 
 // layoutSaveHandler creates or replaces a print layout.
@@ -195,11 +203,6 @@ func (a *API) layoutSaveHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := validateLayoutPages(req.Pages); err != nil {
-		a.badRequestResponse(w, r, err)
-		return
-	}
-
 	layout := req.toLayout()
 	if err := a.layoutService.Save(r.Context(), pathParam(r, "name"), layout); err != nil {
 		a.respondError(w, r, err)
@@ -213,18 +216,8 @@ func (a *API) layoutSaveHandler(w http.ResponseWriter, r *http.Request) {
 func (r LayoutSaveRequest) toLayout() domain.Layout {
 	pages := make([]domain.LayoutPage, 0, len(r.Pages))
 	for _, p := range r.Pages {
-		slots := make([]domain.LayoutSlot, 0, len(p.Slots))
-		for _, s := range p.Slots {
-			slots = append(slots, domain.LayoutSlot{
-				X:      s.X,
-				Y:      s.Y,
-				W:      s.W,
-				H:      s.H,
-				Locked: s.Locked,
-			})
-		}
 		pages = append(pages, domain.LayoutPage{
-			Slots: slots,
+			Elements: toLayoutElements(p.Elements),
 		})
 	}
 
@@ -232,75 +225,43 @@ func (r LayoutSaveRequest) toLayout() domain.Layout {
 		Name:        r.Name,
 		Description: r.Description,
 		Paper: domain.LayoutPaper{
-			WidthMM:  r.Paper.WidthMM,
-			HeightMM: r.Paper.HeightMM,
+			WidthMM:      r.Paper.WidthMM,
+			HeightMM:     r.Paper.HeightMM,
+			SafeMarginMM: r.Paper.SafeMarginMM,
 		},
 		Pages: pages,
-		Branding: domain.LayoutBranding{
-			Enabled:     r.Branding.Enabled,
-			Template:    r.Branding.Template,
-			X:           r.Branding.X,
-			Y:           r.Branding.Y,
-			RotationDeg: r.Branding.RotationDeg,
-			FontSizePt:  r.Branding.FontSizePt,
-			Color:       r.Branding.Color,
-		},
 	}
 }
 
-// toLayoutDetailResponse maps a layout to its detail response.
-func toLayoutDetailResponse(l domain.Layout) LayoutDetailResponse {
-	pages := make([]LayoutPageResponse, 0, len(l.Pages))
-	for _, page := range l.Pages {
-		slots := make([]LayoutSlotResponse, 0, len(page.Slots))
-		for _, slot := range page.Slots {
-			slots = append(slots, LayoutSlotResponse{
-				X:      slot.X,
-				Y:      slot.Y,
-				W:      slot.W,
-				H:      slot.H,
-				Locked: slot.Locked,
-			})
+// toLayoutElements maps requested elements and their groups to the elements a layout stores.
+func toLayoutElements(requests []LayoutElementRequest) []domain.LayoutElement {
+	elements := make([]domain.LayoutElement, 0, len(requests))
+	for _, e := range requests {
+		element := domain.LayoutElement{
+			ID:     e.ID,
+			Kind:   domain.LayoutElementKind(e.Kind),
+			Name:   e.Name,
+			X:      e.X,
+			Y:      e.Y,
+			W:      e.W,
+			H:      e.H,
+			Locked: e.Locked,
 		}
-		pages = append(pages, LayoutPageResponse{
-			Slots: slots,
-		})
-	}
-
-	return LayoutDetailResponse{
-		Name:        l.Name,
-		Description: l.Description,
-		Paper: LayoutPaperResponse{
-			WidthMM:  l.Paper.WidthMM,
-			HeightMM: l.Paper.HeightMM,
-		},
-		Pages: pages,
-		Branding: LayoutBrandingResponse{
-			Enabled:     l.Branding.Enabled,
-			Template:    l.Branding.Template,
-			X:           l.Branding.X,
-			Y:           l.Branding.Y,
-			RotationDeg: l.Branding.RotationDeg,
-			FontSizePt:  l.Branding.FontSizePt,
-			Color:       l.Branding.Color,
-		},
-	}
-}
-
-// validateLayoutPages rejects slots that would extend past the page.
-func validateLayoutPages(pages []LayoutPageRequest) error {
-	// Struct tags cannot express this rule, since it compares two fields of the same slot
-	for p, page := range pages {
-		for i, s := range page.Slots {
-			if s.X+s.W > 1 {
-				return fmt.Errorf("pages[%d].slots[%d]: x+w must be at most 1, got %g+%g", p, i, s.X, s.W)
-			}
-			if s.Y+s.H > 1 {
-				return fmt.Errorf("pages[%d].slots[%d]: y+h must be at most 1, got %g+%g", p, i, s.Y, s.H)
+		if e.Slot != nil {
+			element.Slot = &domain.LayoutSlot{
+				PhotoIndex: e.Slot.PhotoIndex,
 			}
 		}
+		if e.Group != nil {
+			// A group spans its children, so a box sent along is dropped
+			element.X, element.Y, element.W, element.H = 0, 0, 0, 0
+			element.Group = &domain.LayoutGroup{
+				Children: toLayoutElements(e.Group.Children),
+			}
+		}
+		elements = append(elements, element)
 	}
-	return nil
+	return elements
 }
 
 // layoutDeleteHandler deletes a print layout, except the one the running or the saved configuration uses.
@@ -332,6 +293,56 @@ func (a *API) layoutDeleteHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// toLayoutDetailResponse maps a layout to its detail response.
+func toLayoutDetailResponse(l domain.Layout) LayoutDetailResponse {
+	pages := make([]LayoutPageResponse, 0, len(l.Pages))
+	for _, page := range l.Pages {
+		pages = append(pages, LayoutPageResponse{
+			Elements: toLayoutElementResponses(page.Elements),
+		})
+	}
+
+	return LayoutDetailResponse{
+		Name:        l.Name,
+		Description: l.Description,
+		Paper: LayoutPaperResponse{
+			WidthMM:      l.Paper.WidthMM,
+			HeightMM:     l.Paper.HeightMM,
+			SafeMarginMM: l.Paper.SafeMarginMM,
+		},
+		Pages: pages,
+	}
+}
+
+// toLayoutElementResponses maps elements and their groups to their responses.
+func toLayoutElementResponses(elements []domain.LayoutElement) []LayoutElementResponse {
+	responses := make([]LayoutElementResponse, 0, len(elements))
+	for _, e := range elements {
+		response := LayoutElementResponse{
+			ID:     e.ID,
+			Kind:   string(e.Kind),
+			Name:   e.Name,
+			X:      e.X,
+			Y:      e.Y,
+			W:      e.W,
+			H:      e.H,
+			Locked: e.Locked,
+		}
+		if e.Slot != nil {
+			response.Slot = &LayoutSlotResponse{
+				PhotoIndex: e.Slot.PhotoIndex,
+			}
+		}
+		if e.Group != nil {
+			response.Group = &LayoutGroupResponse{
+				Children: toLayoutElementResponses(e.Group.Children),
+			}
+		}
+		responses = append(responses, response)
+	}
+	return responses
+}
+
 // layoutInUse reports whether the running or the saved configuration prints with the layout.
 func (a *API) layoutInUse(name string) bool {
 	return name == a.configService.PrintLayout() || name == a.printService.Layout()
@@ -339,17 +350,15 @@ func (a *API) layoutInUse(name string) bool {
 
 // init registers the rules of the layout DTOs with the validator.
 func init() {
-	// The built-in hexcolor tag also accepts short and alpha forms, which the collage renderer cannot draw,
-	// so a layout color is checked for #rrggbb only.
-	if err := v.RegisterValidation("rgbcolor", validateRGBColor); err != nil {
+	if err := v.RegisterValidation("elementid", validateElementID); err != nil {
 		panic(err)
 	}
 }
 
-// rgbColorPattern matches a color as #rrggbb.
-var rgbColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+// elementIDPattern matches the ID of a layout element, which the editor creates as random hex characters.
+var elementIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,36}$`)
 
-// validateRGBColor reports whether the field holds a color as #rrggbb.
-func validateRGBColor(fl validator.FieldLevel) bool {
-	return rgbColorPattern.MatchString(fl.Field().String())
+// validateElementID reports whether the field holds the ID of a layout element.
+func validateElementID(fl validator.FieldLevel) bool {
+	return elementIDPattern.MatchString(fl.Field().String())
 }

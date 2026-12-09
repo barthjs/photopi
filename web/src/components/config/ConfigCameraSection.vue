@@ -16,7 +16,7 @@ import type {
 import type { OverlayResponse } from '@/api/types/overlay';
 import ConfigFieldHint from '@/components/config/ConfigFieldHint.vue';
 import { useApiError } from '@/composables/form/useApiError';
-import { useAspectRatioLock } from '@/composables/layout/useAspectRatioLock';
+import { useAspectRatioLock } from '@/composables/form/useAspectRatioLock';
 import { useConfigForm } from '@/composables/config/useConfigForm';
 import { useMutation } from '@/composables/form/useMutation';
 import { useDeleteConfirm } from '@/composables/ui/useDeleteConfirm';

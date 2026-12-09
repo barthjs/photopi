@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { faker } from '@faker-js/faker';
 
-import { outdatedCheck, reloadOnce } from '@/lib/pwa/outdated';
+import { claimReload, outdatedCheck, reloadOnce } from '@/lib/pwa/outdated';
 
 describe('outdatedCheck', () => {
   const version = faker.system.semver();
@@ -48,6 +48,23 @@ describe('outdatedCheck', () => {
     });
 
     expect(outdated).toBe(true);
+  });
+});
+
+describe('claimReload', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('allows one reload per greeting', () => {
+    const hello = {
+      version: faker.system.semver(),
+      meta: faker.string.hexadecimal(),
+    };
+
+    const claims = [claimReload(hello), claimReload(hello)];
+
+    expect(claims).toEqual([true, false]);
   });
 });
 

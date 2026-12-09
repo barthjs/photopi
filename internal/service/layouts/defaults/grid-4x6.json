@@ -3,19 +3,12 @@
   "paper": { "widthMM": 152, "heightMM": 102 },
   "pages": [
     {
-      "slots": [
-        { "x": 0.07, "y": 0.04, "w": 0.42, "h": 0.42, "locked": false },
-        { "x": 0.51, "y": 0.04, "w": 0.42, "h": 0.42, "locked": false },
-        { "x": 0.07, "y": 0.48, "w": 0.42, "h": 0.42, "locked": false },
-        { "x": 0.51, "y": 0.48, "w": 0.42, "h": 0.42, "locked": false }
+      "elements": [
+        { "id": "photo-1", "kind": "slot", "x": 0.07, "y": 0.04, "w": 0.42, "h": 0.42, "locked": false, "slot": { "photoIndex": 1 } },
+        { "id": "photo-2", "kind": "slot", "x": 0.51, "y": 0.04, "w": 0.42, "h": 0.42, "locked": false, "slot": { "photoIndex": 2 } },
+        { "id": "photo-3", "kind": "slot", "x": 0.07, "y": 0.48, "w": 0.42, "h": 0.42, "locked": false, "slot": { "photoIndex": 3 } },
+        { "id": "photo-4", "kind": "slot", "x": 0.51, "y": 0.48, "w": 0.42, "h": 0.42, "locked": false, "slot": { "photoIndex": 4 } }
       ]
     }
-  ],
-  "branding": {
-    "enabled": false,
-    "template": "{{eventName}} · {{date}}",
-    "x": 0.5,
-    "y": 0.95,
-    "rotationDeg": 0
-  }
+  ]
 }

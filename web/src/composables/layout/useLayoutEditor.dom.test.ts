@@ -1,5 +1,6 @@
 import { nextTick, reactive } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { faker } from '@faker-js/faker';
 
 import type { LayoutDetailResponse } from '@/api/types/layout';
 import type { KeyValueStore } from '@/lib/browser/keyValueStore';
@@ -16,44 +17,46 @@ vi.mock('@/lib/layout/sampleImages', () => ({
   sampleImageStore: store,
 }));
 
+const layoutName = faker.lorem.word();
+
 /** Returns a reactive layout with one page and one slot. */
 function layout(): LayoutDetailResponse {
   return reactive<LayoutDetailResponse>({
-    name: 'Layout',
+    name: layoutName,
     description: null,
     paper: {
       widthMM: 100,
       heightMM: 150,
+      safeMarginMM: 0,
     },
     pages: [
       {
-        slots: [
+        elements: [
           {
+            id: 'a',
+            kind: 'slot',
+            name: '',
             x: 0.1,
             y: 0.1,
             w: 0.8,
             h: 0.3,
             locked: false,
+            slot: {
+              photoIndex: 1,
+            },
           },
         ],
       },
     ],
-    branding: {
-      enabled: false,
-      template: '',
-      x: 0.5,
-      y: 0.9,
-      rotationDeg: 0,
-    },
   });
 }
 
 /** Changes the name of a layout twice in quick succession and lets the changes settle. */
 async function typeName(state: LayoutDetailResponse): Promise<void> {
-  state.name = 'Layout A';
+  state.name = `${layoutName} ${faker.lorem.word()}`;
   await nextTick();
   vi.advanceTimersByTime(100);
-  state.name = 'Layout AB';
+  state.name = `${state.name}${faker.string.alpha(1)}`;
   await nextTick();
   vi.advanceTimersByTime(400);
 }
@@ -68,12 +71,12 @@ describe('useLayoutEditor', () => {
     vi.useRealTimers();
   });
 
-  /** Creates the editor over a layout whose active page has three slots. */
+  /** Creates the editor over a layout whose canvas steps through three elements. */
   function setup() {
     const state = layout();
     const editor = useLayoutEditor(
       state,
-      () => [0, 1, 2],
+      () => ['a', 'b', 'c'],
       () => state.name,
     );
     editor.history.reset();
@@ -84,13 +87,13 @@ describe('useLayoutEditor', () => {
   }
 
   describe('selection', () => {
-    it('steps through the slots of the active page', () => {
+    it('steps through the elements by their IDs', () => {
       const { editor } = setup();
-      editor.selection.selectOnly(2);
+      editor.selection.selectOnly('c');
 
       editor.selection.selectNext(1);
 
-      expect(editor.selection.active.value).toBe(0);
+      expect(editor.selection.active.value).toBe('a');
     });
   });
 
@@ -101,7 +104,7 @@ describe('useLayoutEditor', () => {
 
       editor.history.undo();
 
-      expect(state.name).toBe('Layout');
+      expect(state.name).toBe(layoutName);
       expect(editor.history.canUndo.value).toBe(false);
     });
 
@@ -109,7 +112,7 @@ describe('useLayoutEditor', () => {
       const { state, editor } = setup();
       editor.dragging.value = true;
 
-      state.pages[0]!.slots[0]!.x = 0.2;
+      state.pages[0]!.elements[0]!.x = 0.2;
       await nextTick();
       vi.advanceTimersByTime(1000);
 
@@ -120,11 +123,12 @@ describe('useLayoutEditor', () => {
   describe('sampleImage', () => {
     it('keeps the photo of a layout under its name', async () => {
       const { editor } = setup();
-      const image = new Blob(['image']);
+      const image = new Blob([faker.string.alphanumeric(8)]);
+      const name = faker.lorem.word();
 
-      await editor.sampleImage.set(image, 'layout-1');
+      await editor.sampleImage.set(image, name);
 
-      expect(store.set).toHaveBeenCalledWith('layout:layout-1', image);
+      expect(store.set).toHaveBeenCalledWith(`layout:${name}`, image);
     });
 
     it('never warns about the aspect ratio, since every slot crops the photo', () => {
@@ -154,11 +158,13 @@ describe('useLayoutEditor', () => {
       editor.guides.lines.value = lines;
       await nextTick();
 
-      expect(JSON.parse(localStorage.getItem('layoutEditor.guides.Layout') ?? '[]')).toEqual(lines);
+      expect(JSON.parse(localStorage.getItem(`layoutEditor.guides.${layoutName}`) ?? '[]')).toEqual(
+        lines,
+      );
     });
   });
 
-  describe('slotRatioLock', () => {
+  describe('ratioLock', () => {
     it('captures the ratio when switched on', () => {
       const editor = useLayoutEditor(
         layout(),
@@ -166,10 +172,10 @@ describe('useLayoutEditor', () => {
         () => null,
       );
 
-      editor.slotRatioLock.toggle(0.75);
+      editor.ratioLock.toggle(0.75);
 
-      expect(editor.slotRatioLock.locked.value).toBe(true);
-      expect(editor.slotRatioLock.ratio.value).toBe(0.75);
+      expect(editor.ratioLock.locked.value).toBe(true);
+      expect(editor.ratioLock.ratio.value).toBe(0.75);
     });
 
     it('keeps the captured ratio when switched off', () => {
@@ -178,12 +184,12 @@ describe('useLayoutEditor', () => {
         () => [],
         () => null,
       );
-      editor.slotRatioLock.toggle(0.75);
+      editor.ratioLock.toggle(0.75);
 
-      editor.slotRatioLock.toggle(3);
+      editor.ratioLock.toggle(3);
 
-      expect(editor.slotRatioLock.locked.value).toBe(false);
-      expect(editor.slotRatioLock.ratio.value).toBe(0.75);
+      expect(editor.ratioLock.locked.value).toBe(false);
+      expect(editor.ratioLock.ratio.value).toBe(0.75);
     });
   });
 });

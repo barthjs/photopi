@@ -115,6 +115,7 @@ describe('usePwa', () => {
 
   beforeEach(() => {
     scope = effectScope();
+    sessionStorage.clear();
     heldRef.value = false;
     reloadOnce.mockReturnValue(true);
     setVisibility('visible');
@@ -227,6 +228,19 @@ describe('usePwa', () => {
 
     expect(allowed).toBe(false);
     expect(location.assign).toHaveBeenCalledExactlyOnceWith(path);
+  });
+
+  it('navigates in the app once the page loaded anew for the greeting, since its parts may still differ', () => {
+    const location = stubLocation();
+    const path = `/${faker.lorem.slug()}`;
+    run();
+    greet(newer);
+    navigate(path);
+
+    const allowed = navigate(path);
+
+    expect(allowed).toBe(true);
+    expect(location.assign).toHaveBeenCalledOnce();
   });
 
   it('navigates in the app while a reload would lose something', () => {

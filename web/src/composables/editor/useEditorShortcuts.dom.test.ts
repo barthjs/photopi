@@ -29,6 +29,7 @@ describe('useEditorShortcuts', () => {
     const canvas: EditorCanvasActions = {
       zoomBy: vi.fn<(factor: number) => void>(),
       resetZoom: vi.fn<() => void>(),
+      zoomToActual: vi.fn<(factor: number) => void>(),
       zoomToSelection: vi.fn<() => void>(),
     };
     const actions = {
@@ -40,6 +41,7 @@ describe('useEditorShortcuts', () => {
     const mounted = withSetup(() => {
       const workspace = useEditorWorkspace({
         storageKey: 'shortcuts-test',
+        gridStep: 10,
         busy: () => busy,
       });
       const history = useHistory({
@@ -71,9 +73,19 @@ describe('useEditorShortcuts', () => {
   it('zooms the canvas', () => {
     const { canvas } = mount();
 
-    registered.shortcuts['+']!();
+    registered.shortcuts['meta_+']!();
+    registered.shortcuts.meta_1!();
 
     expect(canvas.zoomBy).toHaveBeenCalledWith(1.25);
+    expect(canvas.zoomToActual).toHaveBeenCalledWith(1);
+  });
+
+  it('chooses a tool', () => {
+    const { workspace } = mount();
+
+    registered.shortcuts.z!();
+
+    expect(workspace.tool.value).toBe('zoom');
   });
 
   it('switches a view option', () => {

@@ -32,6 +32,7 @@ describe('useDraftRecovery', () => {
         state,
         dirty,
         confirm,
+        accepts: (draft) => typeof draft === 'object' && draft !== null && 'count' in draft,
       }),
     );
     unmount = mounted.unmount;
@@ -86,6 +87,23 @@ describe('useDraftRecovery', () => {
       await recovery.offer();
 
       expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('deletes a draft of another shape without asking', async () => {
+      const { recovery, state, confirm } = mount();
+      localStorage.setItem(
+        KEY,
+        JSON.stringify({
+          total: 3,
+        }),
+      );
+
+      const restored = await recovery.offer();
+
+      expect(restored).toBe(false);
+      expect(state.count).toBe(0);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(localStorage.getItem(KEY)).toBeNull();
     });
   });
 

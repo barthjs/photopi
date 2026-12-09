@@ -29,3 +29,33 @@ function copyWithCommand(text: string): boolean {
     field.remove();
   }
 }
+
+/** The part of pasted or dropped data that holds its files. */
+export type TransferredFiles = {
+  files: ArrayLike<File>;
+};
+
+/**
+ * Returns the first file of pasted data that accept allows, or undefined without one.
+ * Accept takes the form of the attribute of a file input, such as "image/*,.json", and allows every file while empty.
+ */
+export function pastedFile(data: TransferredFiles | null, accept = ''): File | undefined {
+  if (!data) return undefined;
+  return Array.from(data.files).find((file) => isAccepted(file, accept));
+}
+
+/** Reports whether a file matches one of the types or extensions of accept, like a file input checks it. */
+function isAccepted(file: File, accept: string): boolean {
+  const tokens = accept
+    .split(',')
+    .map((token) => token.trim().toLowerCase())
+    .filter(Boolean);
+  if (tokens.length === 0) return true;
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return tokens.some((token) => {
+    if (token.startsWith('.')) return name.endsWith(token);
+    if (token.endsWith('/*')) return type.startsWith(token.slice(0, -1));
+    return type === token;
+  });
+}

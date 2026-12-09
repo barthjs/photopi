@@ -5,7 +5,7 @@ import { tryOnMounted, tryOnScopeDispose, useDocumentVisibility } from '@vueuse/
 import { useToast } from '@nuxt/ui/composables';
 
 import { isReloadHeld } from '@/composables/pwa/useReloadHold';
-import { outdatedCheck, reloadOnce } from '@/lib/pwa/outdated';
+import { claimReload, outdatedCheck, reloadOnce } from '@/lib/pwa/outdated';
 import { HELLO_MESSAGE, type Hello, type HelloMessage, useRealtimeStore } from '@/stores/realtime';
 
 /**
@@ -58,7 +58,7 @@ export function usePwa(version: string, isUnattended: () => boolean = () => fals
   tryOnScopeDispose(() => removeGuard?.());
   tryOnMounted(() => {
     removeGuard = router.beforeEach((to) => {
-      if (!outdatedBy.value || isReloadHeld()) return true;
+      if (!outdatedBy.value || isReloadHeld() || !claimReload(outdatedBy.value)) return true;
 
       window.location.assign(to.fullPath);
       return false;

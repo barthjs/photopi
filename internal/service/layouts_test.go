@@ -9,6 +9,7 @@ import (
 
 	"github.com/barthjs/photopi/internal/domain"
 	"github.com/barthjs/photopi/internal/i18n"
+	"github.com/barthjs/photopi/internal/media"
 	"github.com/barthjs/photopi/internal/store"
 )
 
@@ -63,7 +64,7 @@ func TestLayoutService_EnsureDefaults(t *testing.T) {
 
 		storage := newTestStorage(t)
 		putFile(t, storage, "layouts/own.json", marshalLayout(t, testLayout("own")))
-		svc := NewLayoutService(store.NewLayoutStore(storage))
+		svc := newLayoutServiceOn(storage)
 
 		err := svc.EnsureDefaults(ctx, bundle, "en")
 
@@ -76,7 +77,14 @@ func TestLayoutService_EnsureDefaults(t *testing.T) {
 func newTestLayoutService(t *testing.T) *LayoutService {
 	t.Helper()
 
-	return NewLayoutService(store.NewLayoutStore(newTestStorage(t)))
+	return newLayoutServiceOn(newTestStorage(t))
+}
+
+// newLayoutServiceOn builds a layout service with its stores on storage.
+func newLayoutServiceOn(storage media.Storage) *LayoutService {
+	return NewLayoutService(
+		store.NewLayoutStore(storage),
+	)
 }
 
 // testLayout returns a valid layout with one locked full-page slot.
@@ -89,14 +97,8 @@ func testLayout(name string) domain.Layout {
 		},
 		Pages: []domain.LayoutPage{
 			{
-				Slots: []domain.LayoutSlot{
-					{
-						X:      0,
-						Y:      0,
-						W:      1,
-						H:      1,
-						Locked: true,
-					},
+				Elements: []domain.LayoutElement{
+					slotElement(1, 0, 0, 1, 1),
 				},
 			},
 		},

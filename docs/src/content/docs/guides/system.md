@@ -2,7 +2,7 @@
 title: System
 description: Watch the computer of the booth and restart or shut it down from the web interface.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 The dashboard and the System page show the state of the computer of the booth and control it from the web interface.

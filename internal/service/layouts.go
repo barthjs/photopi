@@ -18,6 +18,13 @@ import (
 //go:embed layouts/defaults/*.json
 var defaultLayoutsFS embed.FS
 
+const (
+	// maxGroupDepth is how deep groups may nest in one another.
+	maxGroupDepth = 4
+	// boxTolerance lets a box end on the page edge despite the rounding of fractions in the browser.
+	boxTolerance = 1e-9
+)
+
 // LayoutService manages the print layouts.
 type LayoutService struct {
 	store *store.LayoutStore
@@ -46,10 +53,14 @@ func (s *LayoutService) Get(ctx context.Context, name string) (*domain.Layout, e
 }
 
 // Save creates or replaces the layout with the given name, which has to match the layout's own name,
-// so a stored layout always carries its file name.
+// so a stored layout always carries its file name. The Layout rules page of the documentation describes
+// the rules it checks, and a violation fails with a validation error of the field.
 func (s *LayoutService) Save(ctx context.Context, name string, layout domain.Layout) error {
 	if layout.Name != name {
 		return apperr.NewValidationError("name", "invalid")
+	}
+	if err := validateLayout(layout); err != nil {
+		return err
 	}
 
 	err := s.store.Save(ctx, name, layout)
@@ -105,4 +116,85 @@ func (s *LayoutService) EnsureDefaults(ctx context.Context, translator *i18n.Bun
 	}
 
 	return nil
+}
+
+// validateLayout checks the rules of a layout that span more than one field: the slots number the photos
+// from 1 without gaps, the IDs are unique, groups nest at most maxGroupDepth deep, and boxes stay on the page.
+func validateLayout(layout domain.Layout) error {
+	v := layoutValidator{
+		ids:    map[string]struct{}{},
+		photos: map[int]string{},
+		fields: apperr.FieldErrors{},
+	}
+
+	for p, page := range layout.Pages {
+		v.elements(fmt.Sprintf("pages[%d].elements", p), page.Elements)
+	}
+
+	// Unique numbers from 1 run without a gap exactly when none exceeds their count
+	for index, field := range v.photos {
+		if index > len(v.photos) {
+			v.fail(field, "photo_index_gap")
+		}
+	}
+
+	if len(v.fields) > 0 {
+		return &apperr.ValidationError{
+			Fields: v.fields,
+		}
+	}
+	return nil
+}
+
+// layoutValidator collects the violations of the rules of a layout.
+type layoutValidator struct {
+	ids     map[string]struct{}
+	photos  map[int]string
+	fields  apperr.FieldErrors
+	inGroup int
+}
+
+// elements checks a list of elements and their groups.
+func (v *layoutValidator) elements(field string, elements []domain.LayoutElement) {
+	for i, element := range elements {
+		elementField := fmt.Sprintf("%s[%d]", field, i)
+
+		if _, taken := v.ids[element.ID]; taken {
+			v.fail(elementField+".id", "unique")
+		}
+		v.ids[element.ID] = struct{}{}
+
+		if element.Kind != domain.LayoutElementGroup {
+			if element.X+element.W > 1+boxTolerance {
+				v.fail(elementField+".w", "on_page")
+			}
+			if element.Y+element.H > 1+boxTolerance {
+				v.fail(elementField+".h", "on_page")
+			}
+		}
+
+		switch element.Kind {
+		case domain.LayoutElementSlot:
+			index := element.Slot.PhotoIndex
+			if _, taken := v.photos[index]; taken {
+				v.fail(elementField+".slot.photoIndex", "unique")
+			}
+			v.photos[index] = elementField + ".slot.photoIndex"
+		case domain.LayoutElementGroup:
+			if v.inGroup >= maxGroupDepth {
+				v.fail(elementField+".group", "max_depth")
+				continue
+			}
+			v.inGroup++
+			v.elements(elementField+".group.children", element.Group.Children)
+			v.inGroup--
+		}
+	}
+}
+
+// fail records a violation of a field.
+func (v *layoutValidator) fail(field, tag string) {
+	v.fields[field] = append(v.fields[field], apperr.FieldError{
+		Tag: tag,
+	})
 }

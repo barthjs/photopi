@@ -6,6 +6,7 @@ import {
   ref,
   toRaw,
   toValue,
+  watch,
   type InjectionKey,
   type MaybeRefOrGetter,
 } from 'vue';
@@ -16,10 +17,13 @@ import { ApiError } from '@/api/client/errors';
 import { layoutRepository } from '@/api/repositories/layout';
 import type {
   LayoutDetailResponse,
+  LayoutElementKind,
+  LayoutElementRequest,
+  LayoutPaperRequest,
   LayoutResponse,
   LayoutSaveRequest,
-  LayoutSlotRequest,
 } from '@/api/types/layout';
+import type { BoxDragModel } from '@/composables/editor/useBoxDrag';
 import { useApiError } from '@/composables/form/useApiError';
 import { useConfirm } from '@/composables/ui/useConfirm';
 import { useDeleteConfirm } from '@/composables/ui/useDeleteConfirm';
@@ -37,27 +41,61 @@ import {
   type DistributeAxis,
 } from '@/lib/editor/align';
 import {
+  copyElement,
+  elementWithDescendants,
+  groupElements,
+  locateElement,
+  removeElements,
+  restackElements,
+  ungroupElement,
+  walkElements,
+  type ElementLocation,
+  type StackStep,
+} from '@/lib/editor/tree';
+import {
   clamp,
   clampOffset,
-  mapPointBetween,
   sizeBounds,
   unionBounds,
   type Bounds,
   type Point,
 } from '@/lib/editor/geometry';
+import {
+  boxElements,
+  boxesBounds,
+  elementBounds,
+  fitElement,
+  moveElement,
+  roundBox,
+} from '@/lib/editor/boxes';
+import { canAddElement } from '@/lib/editor/kinds';
+import { reverseNumbers as reverseSequence } from '@/lib/editor/sequence';
 import { downloadJSON } from '@/lib/browser/download';
 import { parseLayout } from '@/lib/layout/layoutFile';
-import { paperSize, slotBounds, snapSlotToWholeMm } from '@/lib/layout/layoutGeometry';
+import {
+  gridSlots,
+  LAYOUT_KINDS,
+  layoutChildren,
+  layoutSlots,
+  newGroupElement,
+  newSlotElement,
+  nextPhotoIndex,
+  PHOTO_SEQUENCE,
+  renumberSlots,
+  setPhotoIndex,
+} from '@/lib/layout/layoutElements';
+import { paperSize } from '@/lib/layout/layoutGeometry';
 import type { FormRules } from '@/lib/form/validation';
 
 /** The maximum lengths the server accepts for the text fields of a layout. */
 export const LAYOUT_LIMITS = {
   name: 60,
   description: 1000,
-  brandingTemplate: 1024,
+  elementName: 60,
+  pages: 10,
 } as const;
 
-/** The smallest width or height of a slot, as a fraction of the page. */
+/** The smallest width or height of an element, as a fraction of the page. */
 export const MIN_SIZE_FRACTION = 0.05;
 
 /**
@@ -67,12 +105,8 @@ export const MIN_SIZE_FRACTION = 0.05;
 export const PAPER_MIN_MM = 1;
 export const PAPER_MAX_MM = 500;
 
-/** How far pasted and duplicated slots lie from their originals, so they do not cover them. */
+/** How far pasted and duplicated elements lie from their originals, so they do not cover them. */
 const PASTE_OFFSET_MM = 5;
-
-/** The size and color the server prints a caption with when the layout sets none. */
-const DEFAULT_BRANDING_FONT_SIZE_PT = 14;
-const DEFAULT_BRANDING_COLOR = '#000000';
 
 export type LayoutForm = ReturnType<typeof createLayoutForm>;
 
@@ -96,9 +130,23 @@ export function useLayoutForm(): LayoutForm {
   return layoutForm;
 }
 
+/** What the dialog for a new layout asks for. */
+export type NewLayoutInput = {
+  name: string;
+  paper: LayoutPaperRequest;
+  // The number of slots of the first page
+  slots: number;
+};
+
+/** Where a tool places a new element: the bounds drawn in millimeters, or null and the clicked point for a click. */
+export type ElementPlacement = {
+  bounds: Bounds | null;
+  start: Point;
+};
+
 /**
  * Holds the edited layout, its active page, the editing state of the canvas,
- * and the operations on slots and stored layouts.
+ * and the operations on elements and stored layouts.
  */
 function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefined>) {
   const { t } = useI18n();
@@ -109,6 +157,8 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
 
   const state = reactive<LayoutDetailResponse>(emptyLayout());
   const dirtyForm = useDirtyForm(state);
+  // The empty layout before the first one opens holds no change, so opening one does not ask to discard it
+  dirtyForm.capture();
   const { confirmDiscard } = useDiscardGuard(dirtyForm.isDirty);
 
   const layouts = ref<LayoutResponse[]>([]);
@@ -135,56 +185,102 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
         title: t('editor.draft.title'),
         description: t('editor.draft.description'),
         confirmLabel: t('editor.draft.restore'),
+        cancelLabel: t('editor.draft.discard'),
         icon: 'i-lucide-history',
       }),
+    accepts: isLayoutDraft,
   });
 
-  // Reading gives the reactive slot array of the active page, so it can be changed in place.
-  // Assigning replaces the slot array of that page.
-  const activeSlots = computed<LayoutSlotRequest[]>({
-    get: () => state.pages[activePageIndex.value]?.slots ?? [],
-    set: (value) => {
-      const page = state.pages[activePageIndex.value];
-      if (page) page.slots = value;
-    },
+  // The size of the paper in millimeters, the units the canvas, the boxes, and the fields work in
+  const content = computed(() => paperSize(state.paper));
+
+  // The elements of the active page, which a run fills
+  const pageElements = computed<LayoutElementRequest[]>(
+    () => state.pages[activePageIndex.value]?.elements ?? [],
+  );
+
+  // The number of slots of the active page, also those in groups, which the maximum of the kind counts
+  const pageSlotCount = computed(() => {
+    let count = 0;
+    walkElements(pageElements.value, layoutChildren, (element) => {
+      if (element.slot) count++;
+    });
+    return count;
+  });
+  const canAddSlot = computed(() => canAddElement(LAYOUT_KINDS.slot, pageSlotCount.value));
+  const canAddPage = computed(() => state.pages.length < LAYOUT_LIMITS.pages);
+
+  // The group whose elements a click on the canvas selects, entered by a double click, or null for the top level
+  const enteredGroup = ref<string | null>(null);
+
+  // The elements the selection and Tab step through, the children of the entered group or the top level
+  const levelElements = computed<LayoutElementRequest[]>(() => {
+    if (enteredGroup.value !== null) {
+      const group = locate(enteredGroup.value);
+      if (group?.location.element.group) return group.location.element.group.children;
+    }
+    return pageElements.value;
   });
 
   const editor = useLayoutEditor(
     state,
-    () => [...activeSlots.value.keys()],
+    () => levelElements.value.map((element) => element.id),
     () => savedName.value,
   );
   const { selection } = editor;
 
-  // The position and size fields only apply to a single selected slot.
-  // With several selected, they hide instead of showing the values of an arbitrary one.
-  const selectedSlot = computed<LayoutSlotRequest | undefined>(() =>
-    selection.active.value !== null ? activeSlots.value[selection.active.value] : undefined,
+  // The selected elements in stacking order
+  const selectedElements = computed<LayoutElementRequest[]>(() =>
+    levelElements.value.filter((element) => selection.has(element.id)),
   );
 
-  // The selected slots that can move, since a locked slot keeps its place
-  const movableIndices = computed(() =>
-    [...selection.selected.value].filter((index) => {
-      const slot = activeSlots.value[index];
-      return slot !== undefined && !slot.locked;
-    }),
+  // The kind all selected elements share, whose fields the properties panel edits together, or null
+  const selectedKind = computed<LayoutElementKind | null>(() => {
+    const kinds = new Set(selectedElements.value.map((element) => element.kind));
+    return kinds.size === 1 ? [...kinds][0]! : null;
+  });
+
+  // The details of the properties panel only apply to a single selected element
+  const selectedElement = computed<LayoutElementRequest | undefined>(() =>
+    selection.active.value !== null ? locate(selection.active.value)?.location.element : undefined,
   );
 
-  // The bounds of the selected slots in millimeters, which zooming to the selection fills the canvas with
+  // The selected elements that can move, since a locked element or one in a locked group keeps its place
+  const movableElements = computed<LayoutElementRequest[]>(() =>
+    selectedElements.value.filter((element) => !isLocked(element.id)),
+  );
+
+  // The bounds of the selected elements in millimeters, which zooming to the selection fills the canvas with
   const selectionBounds = computed<Bounds | null>(() =>
     unionBounds(
-      [...selection.selected.value]
-        .map((index) => activeSlots.value[index])
-        .filter((slot) => slot !== undefined)
-        .map((slot) => slotBounds(slot, state.paper)),
+      selectedElements.value.map((element) =>
+        elementBounds(element, layoutChildren, content.value),
+      ),
     ),
   );
 
-  // The slots copied last, kept for pasting into any page or layout
-  const clipboard = ref<LayoutSlotRequest[]>([]);
+  // The bounds of the selected elements that can move, which the transform fields show
+  const movableBounds = computed<Bounds | null>(() =>
+    unionBounds(
+      movableElements.value.map((element) => elementBounds(element, layoutChildren, content.value)),
+    ),
+  );
 
-  // The server rejects a page without slots, which the field rules cannot express
-  const hasEmptyPage = computed(() => state.pages.some((page) => page.slots.length === 0));
+  // The elements copied last, kept for pasting into any page or layout
+  const clipboard = ref<LayoutElementRequest[]>([]);
+
+  // Whether the dialog with the name, the paper, and the safe margin of the layout is open
+  const documentSetupOpen = ref(false);
+
+  // The server rejects a page without a slot, which the field rules cannot express
+  const hasEmptyPage = computed(() =>
+    state.pages.some(
+      (page) =>
+        !layoutSlots({
+          pages: [page],
+        }).length,
+    ),
+  );
 
   /** Starts a freshly shown layout with a clean editing state. */
   function startEditing(): void {
@@ -192,8 +288,8 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     openCount.value++;
     toValue(form)?.clear();
     activePageIndex.value = 0;
-    if (activeSlots.value.length) selection.selectOnly(0);
-    else selection.clear();
+    enteredGroup.value = null;
+    selection.clear();
     editor.visibility.showAll();
     dirtyForm.capture();
     editor.history.reset();
@@ -214,9 +310,20 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     startEditing();
   }
 
-  /** Shows an empty layout to create. */
-  function startNewLayout(): void {
+  /** Shows an empty layout to create, or one with a name, a paper, and a grid of slots. */
+  function startNewLayout(input?: NewLayoutInput): void {
     Object.assign(state, emptyLayout());
+    if (input) {
+      state.name = input.name;
+      state.paper = {
+        ...input.paper,
+      };
+      state.pages = [
+        {
+          elements: gridSlots(input.slots, input.paper),
+        },
+      ];
+    }
     savedName.value = null;
     startEditing();
   }
@@ -275,9 +382,19 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     startNewLayout();
   }
 
-  /** Starts a new layout after asking to discard unsaved changes. */
-  async function newLayout(): Promise<void> {
-    if (await confirmDiscard()) startNewLayout();
+  // Whether the dialog that asks for the name, the paper, and the slots of a new layout is open
+  const newLayoutOpen = ref(false);
+
+  /** Opens the dialog for a new layout. */
+  function newLayout(): void {
+    newLayoutOpen.value = true;
+  }
+
+  /** Starts a new layout from the dialog after asking to discard unsaved changes, and reports whether it did. */
+  async function createLayout(input: NewLayoutInput): Promise<boolean> {
+    if (!(await confirmDiscard())) return false;
+    startNewLayout(input);
+    return true;
   }
 
   /**
@@ -290,7 +407,7 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     const imported = parseLayout(await file.text());
     if (!imported) {
       toast.add({
-        title: t('pages.layouts.importError', {
+        title: t('pages.editor.importError', {
           name: file.name,
         }),
         icon: 'i-lucide-circle-alert',
@@ -303,11 +420,11 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
 
     if (layouts.value.some((stored) => stored.name === name)) {
       const replace = await confirm({
-        title: t('pages.layouts.importReplaceTitle'),
-        description: t('pages.layouts.importReplaceDescription', {
+        title: t('pages.editor.importReplaceTitle'),
+        description: t('pages.editor.importReplaceDescription', {
           name,
         }),
-        confirmLabel: t('pages.layouts.importReplace'),
+        confirmLabel: t('pages.editor.importReplace'),
         color: 'error',
         icon: 'i-lucide-file-up',
       });
@@ -348,7 +465,6 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
       description: state.description,
       paper: state.paper,
       pages: state.pages,
-      branding: state.branding,
     };
   }
 
@@ -365,7 +481,7 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     {
       form,
       values: state,
-      success: () => t('pages.layouts.saveSuccess'),
+      success: () => t('pages.editor.saveSuccess'),
       onSuccess: async (saved) => {
         const previous = savedName.value;
         await applySaved(saved, previous);
@@ -392,7 +508,7 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
 
     if (layouts.value.some((stored) => stored.name === state.name)) {
       toast.add({
-        title: t('pages.layouts.layoutExists'),
+        title: t('pages.editor.layoutExists'),
         icon: 'i-lucide-circle-alert',
         color: 'error',
       });
@@ -400,7 +516,7 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     }
     if (layouts.value.some((stored) => stored.name === previous && stored.inUse)) {
       toast.add({
-        title: t('pages.layouts.renameInUse'),
+        title: t('pages.editor.renameInUse'),
         icon: 'i-lucide-circle-alert',
         color: 'error',
       });
@@ -414,14 +530,14 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     {
       confirm: async () =>
         confirmDelete({
-          title: t('pages.layouts.deleteConfirmTitle'),
-          description: t('pages.layouts.deleteConfirmText'),
+          title: t('pages.editor.deleteConfirmTitle'),
+          description: t('pages.editor.deleteConfirmText'),
         }),
       // The server keeps the layout the print settings use
       onError: (err) => {
         if (!(err instanceof ApiError) || err.status !== 409) return false;
         toast.add({
-          title: t('pages.layouts.deleteInUse'),
+          title: t('pages.editor.deleteInUse'),
           icon: 'i-lucide-circle-alert',
           color: 'error',
         });
@@ -445,281 +561,486 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     await removeLayout(name);
   }
 
-  /** Adds a slot to the active page and selects it. */
-  function addSlot(): void {
-    activeSlots.value.push(newSlot());
-    selection.selectOnly(activeSlots.value.length - 1);
+  /** Returns where the element with the given ID sits on the active page, or null. */
+  function locate(id: string): { location: ElementLocation<LayoutElementRequest> } | null {
+    const onPage = locateElement(pageElements.value, id, layoutChildren);
+    return onPage
+      ? {
+          location: onPage,
+        }
+      : null;
+  }
+
+  /** Reports whether an element keeps its place, since it or one of its groups is locked. */
+  function isLocked(id: string): boolean {
+    const found = locate(id);
+    if (!found) return false;
+    return found.location.element.locked || found.location.ancestors.some((group) => group.locked);
+  }
+
+  /** Reports whether an element is hidden, also through one of its groups. */
+  function isHidden(id: string): boolean {
+    const found = locate(id);
+    if (!found) return false;
+    return [...found.location.ancestors, found.location.element].some((element) =>
+      editor.visibility.isHidden(element.id),
+    );
+  }
+
+  /**
+   * Adds an element on top of the active page and selects it alone. With a placement, its box fills the drawn bounds,
+   * or keeps its size centered on the clicked point, and stays on the paper.
+   */
+  function addElement(element: LayoutElementRequest, placement?: ElementPlacement): void {
+    if (placement) placeBox(element, placement);
+    state.pages[activePageIndex.value]?.elements.push(element);
+    enteredGroup.value = null;
+    selection.selectOnly(element.id);
     editor.history.commit();
   }
 
-  /** Removes slots of the active page and selects the slot that took the place of a single removed one. */
-  function removeSlots(indices: number[]): void {
-    if (indices.length === 0) return;
-    const toRemove = new Set(indices);
-    const anchorIndex = Math.min(...indices);
-    // Filtering the raw array keeps reactive proxies out of the state, which the history clones
-    activeSlots.value = toRaw(activeSlots.value).filter((_, i) => !toRemove.has(i));
-    if (indices.length === 1 && activeSlots.value.length) {
-      selection.selectOnly(Math.min(anchorIndex, activeSlots.value.length - 1));
+  /** Moves the box of a new element to where a tool placed it, on whole millimeters. */
+  function placeBox(element: LayoutElementRequest, placement: ElementPlacement): void {
+    const { widthMM, heightMM } = state.paper;
+    if (placement.bounds) {
+      element.x = clamp(placement.bounds.minX / widthMM, 0, 1);
+      element.y = clamp(placement.bounds.minY / heightMM, 0, 1);
+      element.w = Math.max(
+        MIN_SIZE_FRACTION,
+        (placement.bounds.maxX - placement.bounds.minX) / widthMM,
+      );
+      element.h = Math.max(
+        MIN_SIZE_FRACTION,
+        (placement.bounds.maxY - placement.bounds.minY) / heightMM,
+      );
     } else {
-      selection.clear();
+      element.x = placement.start.x / widthMM - element.w / 2;
+      element.y = placement.start.y / heightMM - element.h / 2;
     }
-    // The slots after a removed one move up, so the hidden ones would no longer match
+    roundBox(element, content.value, MIN_SIZE_FRACTION);
+  }
+
+  /** Adds a slot for the next photo of a run to the active page and selects it. */
+  function addSlot(placement?: ElementPlacement): void {
+    if (!canAddSlot.value) return;
+    addElement(newSlotElement(nextPhotoIndex(state)), placement);
+  }
+
+  /**
+   * Removes elements and every group they leave empty, numbers the remaining slots without gaps,
+   * and selects nothing. The hidden elements are shown again, since their IDs may be gone.
+   */
+  function removeElementsById(ids: string[]): void {
+    if (ids.length === 0) return;
+    const remove = new Set(ids);
+    removeElements(pageElements.value, remove, layoutChildren);
+    renumberSlots(state);
+    if (enteredGroup.value !== null && !locate(enteredGroup.value)) enteredGroup.value = null;
+    selection.clear();
     editor.visibility.showAll();
     editor.history.commit();
   }
 
-  /** Removes the selected slots, after a confirmation if no slot would remain. */
-  async function removeSelectedSlots(): Promise<void> {
-    const indices = [...selection.selected.value];
-    if (indices.length === 0) return;
-    if (activeSlots.value.length - indices.length <= 0) {
+  /** Removes the selected elements, after a confirmation if the page would keep no slot. */
+  async function removeSelected(): Promise<void> {
+    const ids = [...selection.selected.value];
+    if (ids.length === 0) return;
+
+    const removed = new Set(
+      ids.flatMap((id) => {
+        const found = locate(id);
+        return found
+          ? elementWithDescendants(found.location.element, layoutChildren).map(
+              (element) => element.id,
+            )
+          : [];
+      }),
+    );
+    const slotsLeft = layoutSlots({
+      pages: [
+        {
+          elements: pageElements.value,
+        },
+      ],
+    }).filter((slot) => !removed.has(slot.id));
+    if (slotsLeft.length === 0) {
       const confirmed = await confirmDelete({
-        title: t('pages.layouts.removeLastSlotTitle'),
-        description: t('pages.layouts.removeLastSlotConfirm'),
+        title: t('pages.editor.removeLastSlotTitle'),
+        description: t('pages.editor.removeLastSlotConfirm'),
       });
       if (!confirmed) return;
     }
-    removeSlots(indices);
+    removeElementsById(ids);
   }
 
-  /** Locks every selected slot while one of them is unlocked, and unlocks them otherwise. */
+  /** Locks every selected element while one of them is unlocked, and unlocks them otherwise. */
   function toggleLock(): void {
-    const slots = [...selection.selected.value]
-      .map((index) => activeSlots.value[index])
-      .filter((slot) => slot !== undefined);
-    if (slots.length === 0) return;
+    const elements = selectedElements.value;
+    if (elements.length === 0) return;
 
-    const lock = slots.some((slot) => !slot.locked);
-    for (const slot of slots) {
-      slot.locked = lock;
+    const lock = elements.some((element) => !element.locked);
+    for (const element of elements) {
+      element.locked = lock;
     }
     editor.history.commit();
   }
 
-  /** Locks or unlocks a single slot. */
-  function setSlotLocked(index: number, locked: boolean): void {
-    const slot = activeSlots.value[index];
-    if (!slot || slot.locked === locked) return;
-    slot.locked = locked;
+  /** Locks or unlocks a single element. */
+  function setLocked(id: string, locked: boolean): void {
+    const element = locate(id)?.location.element;
+    if (!element || element.locked === locked) return;
+    element.locked = locked;
+    editor.history.commit();
+  }
+
+  /** Gives an element a name, which an empty one removes again. */
+  function rename(id: string, name: string): void {
+    const element = locate(id)?.location.element;
+    if (!element) return;
+    element.name = name.trim();
+    editor.history.commit();
+  }
+
+  /** Gives a slot another photo number, which the slot that had it takes over. */
+  function changePhotoIndex(id: string, photoIndex: number): void {
+    const element = locate(id)?.location.element;
+    if (!element?.slot) return;
+    setPhotoIndex(state, element, photoIndex);
+    editor.history.commit();
+  }
+
+  /** Turns the photo numbers of the slots around, so the last photo of a run fills the first slot. */
+  function reverseNumbers(): void {
+    reverseSequence(layoutSlots(state), PHOTO_SEQUENCE);
     editor.history.commit();
   }
 
   /**
-   * Moves a slot of the active page to another position, which changes the photo of the run it shows.
-   * The moved slot stays selected, and every slot is shown again, since their positions change.
+   * Selects every element of the level of the selection that has the kind of the selected ones,
+   * so the properties panel edits them together.
    */
-  function moveSlot(from: number, to: number): void {
-    const slots = [...toRaw(activeSlots.value)];
-    const [moved] = slots.splice(from, 1);
-    if (!moved || to < 0 || to > slots.length) return;
-    slots.splice(to, 0, moved);
-    activeSlots.value = slots;
-    selection.set([to]);
-    editor.visibility.showAll();
+  function selectAllOfKind(): void {
+    const kind = selectedKind.value;
+    if (kind === null) return;
+    selection.set(
+      levelElements.value.filter((element) => element.kind === kind).map((element) => element.id),
+    );
+  }
+
+  /** Moves the selected elements within their list up or down the stack, or to its top or bottom. */
+  function restack(step: StackStep): void {
+    const ids = new Set(selection.selected.value);
+    if (ids.size === 0) return;
+
+    const lists = new Set(
+      [...ids].map((id) => locate(id)?.location.siblings).filter((list) => list !== undefined),
+    );
+    for (const list of lists) {
+      restackElements(list, ids, step);
+    }
     editor.history.commit();
   }
 
   /**
-   * Adds unlocked copies of the selected slots at their places and selects the copies,
-   * so a drag can move them away from the originals. It records no history entry, the drag does.
+   * Moves an element of a layer list to the place of another one of the same list,
+   * before it in stacking order or after it.
+   */
+  function moveLayer(id: string, targetId: string, after: boolean): void {
+    const moved = locate(id);
+    const target = locate(targetId);
+    if (!moved || moved.location.siblings !== target?.location.siblings) return;
+
+    const siblings = moved.location.siblings;
+    const [element] = siblings.splice(moved.location.index, 1);
+    const targetIndex = siblings.findIndex((candidate) => candidate.id === targetId);
+    siblings.splice(after ? targetIndex + 1 : targetIndex, 0, element!);
+    editor.history.commit();
+  }
+
+  /** Puts the selected elements of one list into a new group and selects it. */
+  function groupSelection(): void {
+    const ids = new Set(selection.selected.value);
+    if (ids.size < 2) return;
+
+    // The children come from the reactive state, and the history can only clone a group of raw elements
+    const created = groupElements(pageElements.value, ids, layoutChildren, (children) =>
+      newGroupElement(children.map((child) => toRaw(child))),
+    );
+    if (!created) return;
+    selection.selectOnly(created.id);
+    editor.history.commit();
+  }
+
+  /** Replaces the selected groups by their children and selects these. */
+  function ungroupSelection(): void {
+    const groups = selectedElements.value.filter((element) => element.group);
+    if (groups.length === 0) return;
+
+    const children = groups.flatMap((element) => {
+      const found = locate(element.id);
+      return found ? ungroupElement(found.location.siblings, element.id, layoutChildren) : [];
+    });
+    selection.set(children.map((child) => child.id));
+    editor.history.commit();
+  }
+
+  /**
+   * Selects what a press on an element of the canvas reaches: the element in the entered group,
+   * or else the outermost group it is part of. A modifier adds it to the selection or removes it.
+   */
+  function pressElement(id: string, additive: boolean): string | null {
+    const target = canvasTarget(id);
+    if (target === null) return null;
+    selection.press(target, additive);
+    return target;
+  }
+
+  /** Enters the group of the element a double click hit and selects the element of it that the click reaches. */
+  function enterGroupAt(id: string): void {
+    const found = locate(id);
+    if (!found) return;
+
+    const path = [...found.location.ancestors, found.location.element];
+    const enteredIndex = path.findIndex((element) => element.id === enteredGroup.value);
+    const group = path[enteredIndex + 1];
+    const next = path[enteredIndex + 2];
+    if (!group?.group || !next) return;
+    enteredGroup.value = group.id;
+    selection.selectOnly(next.id);
+  }
+
+  /** Returns the element of the path to id that a press on the canvas reaches. */
+  function canvasTarget(id: string): string | null {
+    const found = locate(id);
+    if (!found) return null;
+
+    const path = [...found.location.ancestors, found.location.element];
+    const enteredIndex = path.findIndex((element) => element.id === enteredGroup.value);
+    // A press outside the entered group leaves it
+    if (enteredGroup.value !== null && enteredIndex === -1) enteredGroup.value = null;
+    return path[enteredIndex + 1]?.id ?? null;
+  }
+
+  /** Selects an element of the layer list, also one in a group, which the canvas then steps into. */
+  function selectLayer(id: string, additive: boolean): void {
+    const found = locate(id);
+    if (!found) return;
+
+    const parent = found.location.ancestors.at(-1)?.id ?? null;
+    if (parent !== enteredGroup.value) {
+      enteredGroup.value = parent;
+      selection.selectOnly(id);
+      return;
+    }
+    if (additive) {
+      selection.toggle(id);
+      return;
+    }
+    selection.selectOnly(id);
+  }
+
+  /** Leaves the entered group and selects nothing. */
+  function clearSelection(): void {
+    enteredGroup.value = null;
+    selection.clear();
+  }
+
+  /**
+   * Adds unlocked copies of the selected elements above their originals and selects the copies,
+   * so a drag can move them away. It records no history entry, the drag does.
    */
   function duplicateInPlace(): void {
-    const copies = selectedSlots().map((slot) => ({
-      ...slot,
-      locked: false,
-    }));
-    if (copies.length === 0) return;
-
-    const first = activeSlots.value.length;
-    activeSlots.value.push(...copies);
-    selection.set(copies.map((_, offset) => first + offset));
+    if (!fitsCopies(selectedElements.value)) return;
+    const copies = selectedElements.value.map((element) => {
+      const copy = copyElement(toRaw(element), layoutChildren);
+      numberCopiedSlots(copy);
+      const siblings = locate(element.id)?.location.siblings;
+      siblings?.splice(siblings.indexOf(element) + 1, 0, copy);
+      return copy;
+    });
+    selection.set(copies.map((copy) => copy.id));
   }
 
   /**
-   * Moves and scales the selected, unlocked slots together into new bounds in millimeters,
-   * so they keep their places relative to each other. The slots stay on the paper and end on whole millimeters.
+   * Moves and scales the selected, unlocked elements together into new bounds in millimeters,
+   * so they keep their places relative to each other. The boxes stay on the paper and end on whole millimeters.
    */
   function transformSelection(target: Bounds): void {
-    const indices = movableIndices.value;
-    const from = unionBounds(
-      indices.map((index) => slotBounds(activeSlots.value[index]!, state.paper)),
-    );
+    const from = movableBounds.value;
     if (!from) return;
 
-    const { widthMM, heightMM } = state.paper;
-    for (const index of indices) {
-      const slot = activeSlots.value[index]!;
-      const bounds = slotBounds(slot, state.paper);
-      const start = mapPointBetween(
-        {
-          x: bounds.minX,
-          y: bounds.minY,
-        },
-        from,
-        target,
-      );
-      const end = mapPointBetween(
-        {
-          x: bounds.maxX,
-          y: bounds.maxY,
-        },
-        from,
-        target,
-      );
-      slot.w = clamp((end.x - start.x) / widthMM, MIN_SIZE_FRACTION, 1);
-      slot.h = clamp((end.y - start.y) / heightMM, MIN_SIZE_FRACTION, 1);
-      slot.x = clamp(start.x / widthMM, 0, 1 - slot.w);
-      slot.y = clamp(start.y / heightMM, 0, 1 - slot.h);
-      snapSlotToWholeMm(slot, state.paper, MIN_SIZE_FRACTION);
+    for (const element of movableElements.value) {
+      fitElement(element, layoutChildren, from, target, content.value, MIN_SIZE_FRACTION);
+      for (const box of boxElements(element, layoutChildren)) {
+        roundBox(box, content.value, MIN_SIZE_FRACTION);
+      }
     }
     editor.history.commit();
   }
 
   /**
-   * Moves every selected, unlocked slot by whole millimeters within the paper.
-   * The slots end on whole millimeters, like after a drag, and a series of nudges becomes one history entry once it rests.
+   * Moves every selected, unlocked element by whole millimeters within the paper.
+   * A series of nudges becomes one history entry once it rests.
    */
-  function nudgeSlots(dxMm: number, dyMm: number): void {
-    const dxFrac = dxMm / state.paper.widthMM;
-    const dyFrac = dyMm / state.paper.heightMM;
-    for (const index of movableIndices.value) {
-      const slot = activeSlots.value[index]!;
-      slot.x = clamp(slot.x + dxFrac, 0, 1 - slot.w);
-      slot.y = clamp(slot.y + dyFrac, 0, 1 - slot.h);
-      snapSlotToWholeMm(slot, state.paper, MIN_SIZE_FRACTION);
+  function nudgeElements(dxMm: number, dyMm: number): void {
+    const elements = movableElements.value;
+    const bounds = boxesBounds(elements, layoutChildren, content.value);
+    if (!bounds) return;
+
+    const offset = clampOffset(bounds, sizeBounds(content.value), {
+      x: dxMm,
+      y: dyMm,
+    });
+    for (const element of elements) {
+      moveElement(element, layoutChildren, offset.x, offset.y, content.value);
+      for (const box of boxElements(element, layoutChildren)) {
+        roundBox(box, content.value, MIN_SIZE_FRACTION);
+      }
     }
   }
 
-  /**
-   * Lines up the selected, unlocked slots at an edge
-   * or a center line of their bounds, or a single slot with the paper.
-   */
+  /** Lines up the selected, unlocked elements at an edge or a center line of their bounds, or one with the paper. */
   function alignSelection(edge: AlignEdge): void {
-    const indices = movableIndices.value;
-    if (indices.length === 0) return;
+    const elements = movableElements.value;
+    if (elements.length === 0) return;
 
-    const bounds = indices.map((index) => slotBounds(activeSlots.value[index]!, state.paper));
-    moveSlots(indices, alignOffsets(bounds, edge, alignReference(bounds, paperSize(state.paper))));
+    const bounds = elements.map((element) => elementBounds(element, layoutChildren, content.value));
+    moveElements(elements, alignOffsets(bounds, edge, alignReference(bounds, content.value)));
     editor.history.commit();
   }
 
-  /** Spaces the selected, unlocked slots evenly along an axis. */
+  /** Spaces the selected, unlocked elements evenly along an axis. */
   function distributeSelection(axis: DistributeAxis): void {
-    const indices = movableIndices.value;
-    const bounds = indices.map((index) => slotBounds(activeSlots.value[index]!, state.paper));
-    moveSlots(indices, distributeOffsets(bounds, axis));
+    const elements = movableElements.value;
+    const bounds = elements.map((element) => elementBounds(element, layoutChildren, content.value));
+    moveElements(elements, distributeOffsets(bounds, axis));
     editor.history.commit();
   }
 
-  /** Moves each slot by its own shift in millimeters, kept on the paper. */
-  function moveSlots(indices: number[], offsetsMm: Point[]): void {
-    const paper = sizeBounds(paperSize(state.paper));
-    indices.forEach((index, position) => {
-      const slot = activeSlots.value[index]!;
-      const offset = clampOffset(slotBounds(slot, state.paper), paper, offsetsMm[position]!);
-      slot.x += offset.x / state.paper.widthMM;
-      slot.y += offset.y / state.paper.heightMM;
+  /** Moves each element by its own shift in millimeters, kept on the paper. */
+  function moveElements(elements: LayoutElementRequest[], offsetsMm: Point[]): void {
+    const paper = sizeBounds(content.value);
+    elements.forEach((element, position) => {
+      const bounds = boxesBounds([element], layoutChildren, content.value);
+      if (!bounds) return;
+      const offset = clampOffset(bounds, paper, offsetsMm[position]!);
+      moveElement(element, layoutChildren, offset.x, offset.y, content.value);
     });
   }
 
-  /** Keeps the selected slots for pasting. */
-  function copySlots(): void {
-    clipboard.value = selectedSlots();
+  /** Keeps the selected elements for pasting. */
+  function copyElements(): void {
+    clipboard.value = selectedElements.value.map((element) => structuredClone(toRaw(element)));
   }
 
   /**
-   * Adds the copied slots to the active page, shifted a little, and selects them.
+   * Adds the copied elements to the active page, shifted a little, and selects them.
    * Pasting again shifts the next copies further.
    */
-  function pasteSlots(): void {
+  function pasteElements(): void {
     if (clipboard.value.length === 0) return;
-    clipboard.value = addCopies(clipboard.value);
+    clipboard.value = addCopies(clipboard.value).map((copy) => structuredClone(toRaw(copy)));
   }
 
-  /** Adds shifted copies of the selected slots to the active page and selects them. */
-  function duplicateSlots(): void {
-    addCopies(selectedSlots());
-  }
-
-  /** Returns plain copies of the selected slots of the active page. */
-  function selectedSlots(): LayoutSlotRequest[] {
-    return [...selection.selected.value]
-      .map((index) => activeSlots.value[index])
-      .filter((slot) => slot !== undefined)
-      .map((slot) => structuredClone(toRaw(slot)));
+  /** Adds shifted copies of the selected elements to the active page and selects them. */
+  function duplicateElements(): void {
+    addCopies(selectedElements.value);
   }
 
   /**
-   * Adds unlocked copies of slots, shifted by PASTE_OFFSET_MM and kept on the paper,
-   * selects them, and returns them.
+   * Adds unlocked copies of elements on top of the active page, shifted by PASTE_OFFSET_MM and kept on the paper,
+   * with the next photo numbers for their slots, selects them, and returns them.
    */
-  function addCopies(slots: LayoutSlotRequest[]): LayoutSlotRequest[] {
-    if (slots.length === 0) return [];
+  function addCopies(elements: LayoutElementRequest[]): LayoutElementRequest[] {
+    if (elements.length === 0 || !fitsCopies(elements)) return [];
 
-    const dx = PASTE_OFFSET_MM / state.paper.widthMM;
-    const dy = PASTE_OFFSET_MM / state.paper.heightMM;
-    const copies = slots.map((slot) => ({
-      ...slot,
-      x: clamp(slot.x + dx, 0, 1 - slot.w),
-      y: clamp(slot.y + dy, 0, 1 - slot.h),
-      locked: false,
-    }));
+    const paper = sizeBounds(content.value);
+    const copies = elements.map((element) => {
+      const copy = copyElement(toRaw(element), layoutChildren);
+      numberCopiedSlots(copy);
+      const bounds = boxesBounds([copy], layoutChildren, content.value);
+      if (bounds) {
+        const offset = clampOffset(bounds, paper, {
+          x: PASTE_OFFSET_MM,
+          y: PASTE_OFFSET_MM,
+        });
+        moveElement(copy, layoutChildren, offset.x, offset.y, content.value);
+      }
+      state.pages[activePageIndex.value]?.elements.push(copy);
+      return copy;
+    });
 
-    const first = activeSlots.value.length;
-    activeSlots.value.push(...structuredClone(copies));
-    selection.set(copies.map((_, offset) => first + offset));
+    enteredGroup.value = null;
+    selection.set(copies.map((copy) => copy.id));
     editor.history.commit();
     return copies;
   }
 
-  // The selection holds slot positions within the active page, so every change of the active page clears it
+  /** Reports whether copies of elements fit on the active page, or tells why they do not. */
+  function fitsCopies(elements: LayoutElementRequest[]): boolean {
+    let slots = 0;
+    walkElements(elements, layoutChildren, (element) => {
+      if (element.slot) slots++;
+    });
+    if (canAddElement(LAYOUT_KINDS.slot, pageSlotCount.value, slots)) return true;
+
+    toast.add({
+      title: t('pages.editor.slotLimit', {
+        max: LAYOUT_KINDS.slot.count?.max ?? 0,
+      }),
+      icon: 'i-lucide-circle-alert',
+      color: 'warning',
+    });
+    return false;
+  }
+
+  /** Gives the slots of a copy the next photo numbers of the layout, in their order. */
+  function numberCopiedSlots(copy: LayoutElementRequest): void {
+    let next = nextPhotoIndex(state);
+    walkElements([copy], layoutChildren, (element) => {
+      if (element.slot) element.slot.photoIndex = next++;
+    });
+  }
+
+  // The selection holds elements of the active page, so every change of the active page clears it
 
   /** Shows another page. */
   function setActivePage(index: number): void {
     if (index === activePageIndex.value) return;
     activePageIndex.value = index;
-    selection.clear();
+    clearSelection();
     editor.visibility.showAll();
   }
 
-  /** Adds a page with one slot and shows it. */
+  // Undo and redo restore the pages without the active one, so a page they take away shows the last one left
+  watch(
+    () => state.pages.length,
+    (count) => {
+      if (activePageIndex.value >= count) setActivePage(Math.max(count - 1, 0));
+    },
+  );
+
+  /** Adds a page with a slot for the next photo and shows it. */
   function addPage(): void {
+    if (!canAddPage.value) return;
     state.pages.push({
-      slots: [newSlot()],
+      elements: [newSlotElement(nextPhotoIndex(state))],
     });
     activePageIndex.value = state.pages.length - 1;
-    selection.clear();
+    clearSelection();
     editor.history.commit();
   }
 
-  /** Removes the shown page, unless it is the only one. */
+  /** Removes the shown page, unless it is the only one, and numbers the remaining slots without gaps. */
   function removeActivePage(): void {
     if (state.pages.length <= 1) return;
     const index = activePageIndex.value;
     state.pages.splice(index, 1);
+    renumberSlots(state);
     activePageIndex.value = Math.min(index, state.pages.length - 1);
-    selection.clear();
+    clearSelection();
     editor.history.commit();
   }
-
-  // The inputs need a value, while the layout leaves the font size and the color unset to use the defaults of the server.
-  // Showing those defaults makes the preview match the print.
-  const brandingFontSizePt = computed<number>({
-    get: () => {
-      const size = state.branding.fontSizePt;
-      return size !== undefined && size > 0 ? size : DEFAULT_BRANDING_FONT_SIZE_PT;
-    },
-    set: (value) => {
-      state.branding.fontSizePt = value;
-    },
-  });
-  const brandingColor = computed<string>({
-    get: () => state.branding.color || DEFAULT_BRANDING_COLOR,
-    set: (value) => {
-      state.branding.color = value;
-    },
-  });
 
   // The rules repeat the required fields and maximum lengths the server checks, with its tags
   const { validate } = useFormValidation<LayoutDetailResponse>(
@@ -731,13 +1052,27 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
       description: {
         max: LAYOUT_LIMITS.description,
       },
-      'branding.template': {
-        max: LAYOUT_LIMITS.brandingTemplate,
-      },
     }),
   );
 
+  // The elements of the active page as boxes in millimeters, which the canvas moves and resizes
+  const boxModel: BoxDragModel<LayoutElementRequest> = {
+    childrenOf: layoutChildren,
+    content: () => content.value,
+    minSizeFraction: MIN_SIZE_FRACTION,
+    snapElements: () => levelElements.value.filter((element) => !isHidden(element.id)),
+    movable: () => movableElements.value,
+    press: pressElement,
+    isSelected: (id) => selection.has(id),
+    duplicate: duplicateInPlace,
+    lockedRatio: () => (editor.ratioLock.locked.value ? editor.ratioLock.ratio.value : null),
+    dragging: editor.dragging,
+    commit: () => editor.history.commit(),
+  };
+
   return {
+    boxModel,
+    content,
     state,
     editor,
     isDirty: dirtyForm.isDirty,
@@ -750,13 +1085,17 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     savedName,
     isDraft,
     activePageIndex,
-    activeSlots,
-    selectedSlot,
-    movableIndices,
+    pageElements,
+    enteredGroup,
+    levelElements,
+    selectedElements,
+    selectedKind,
+    selectedElement,
+    documentSetupOpen,
+    movableElements,
     selectionBounds,
+    movableBounds,
     hasEmptyPage,
-    brandingFontSizePt,
-    brandingColor,
     applyLayout,
     openImported,
     startNewLayout,
@@ -764,6 +1103,8 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     selectLayout,
     showFirstLayout,
     newLayout,
+    newLayoutOpen,
+    createLayout,
     importLayout,
     applySaved,
     setSampleImage,
@@ -773,28 +1114,44 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     saving,
     deleteLayout,
     deleting,
+    locate,
+    isLocked,
+    isHidden,
+    canAddSlot,
     addSlot,
-    removeSlots,
-    removeSelectedSlots,
+    removeElementsById,
+    removeSelected,
     toggleLock,
-    setSlotLocked,
-    moveSlot,
+    setLocked,
+    rename,
+    changePhotoIndex,
+    reverseNumbers,
+    selectAllOfKind,
+    restack,
+    moveLayer,
+    groupSelection,
+    ungroupSelection,
+    pressElement,
+    enterGroupAt,
+    selectLayer,
+    clearSelection,
     duplicateInPlace,
     transformSelection,
-    nudgeSlots,
+    nudgeElements,
     alignSelection,
     distributeSelection,
-    copySlots,
-    pasteSlots,
-    duplicateSlots,
+    copyElements,
+    pasteElements,
+    duplicateElements,
     setActivePage,
+    canAddPage,
     addPage,
     removeActivePage,
     validate,
   };
 }
 
-/** The layout a new one starts from. */
+/** The layout a new one starts from, a page with a slot for the first photo. */
 function emptyLayout(): LayoutDetailResponse {
   return {
     name: '',
@@ -802,29 +1159,24 @@ function emptyLayout(): LayoutDetailResponse {
     paper: {
       widthMM: 100,
       heightMM: 150,
+      safeMarginMM: 0,
     },
     pages: [
       {
-        slots: [newSlot()],
+        elements: [newSlotElement(1)],
       },
     ],
-    branding: {
-      enabled: false,
-      template: '{{eventName}} · {{date}}',
-      x: 0.5,
-      y: 0.92,
-      rotationDeg: 0,
-    },
   };
 }
 
-/** Returns the slot a new page or the add button starts with. */
-function newSlot(): LayoutSlotRequest {
-  return {
-    x: 0.1,
-    y: 0.1,
-    w: 0.3,
-    h: 0.3,
-    locked: false,
-  };
+/** Reports whether a kept draft holds pages with elements, the shape the editor works on. */
+function isLayoutDraft(draft: unknown): boolean {
+  if (typeof draft !== 'object' || draft === null || !('pages' in draft)) {
+    return false;
+  }
+  const { pages } = draft;
+  return (
+    Array.isArray(pages) &&
+    pages.every((page: unknown) => typeof page === 'object' && page !== null && 'elements' in page)
+  );
 }

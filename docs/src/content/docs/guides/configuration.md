@@ -2,7 +2,7 @@
 title: Configuration
 description: Change the settings of PhotoPi.
 sidebar:
-  order: 9
+  order: 10
 ---
 
 Most installations need only a few settings: a password for the login, the camera, and the way guests receive

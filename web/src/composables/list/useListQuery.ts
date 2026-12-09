@@ -22,13 +22,13 @@ export type UseListQueryOptions<
   // Every filter except the search "q" with the type of its value
   filterTypes: Record<Exclude<keyof TFilters, 'q'> & string, TableFilterType>;
   defaultSort: TableQuerySort;
-  // Reports whether the list hides a filter, such as that of a field a page fixed it to.
-  // The URL cannot set a hidden filter, so it neither filters the rows unseen nor counts as active.
+  // Reports whether the list hides a filter. The URL cannot set a hidden filter,
+  // so it neither filters the rows unseen nor counts as active.
   isHiddenFilter?: (key: string) => boolean;
   // Whether the query is kept in the URL, true by default. A list in a dialog keeps it in memory,
   // so it leaves the URL of the page below alone.
   inUrl?: boolean;
-  // The filters a list starts with while its query sets no search, filter, or sort, such as only the open records.
+  // The filters a list starts with while its query sets no search, filter, or sort.
   // Resetting the filters returns to them.
   defaultFilters?: () => Partial<TFilters>;
 };
@@ -194,17 +194,32 @@ export function useListQuery<
 
   const defaultFilters = (): Partial<TFilters> => options.defaultFilters?.() ?? {};
 
+  // Filters other than the default ones
+  const isFiltered = computed(() => !sameTableFilters(filters.value, defaultFilters()));
+
   // A search or filters other than the default ones, which a reset undoes
-  const hasActiveFilters = computed(
-    () => search.value !== '' || !sameTableFilters(filters.value, defaultFilters()),
-  );
+  const hasActiveFilters = computed(() => search.value !== '' || isFiltered.value);
 
   /** Removes the search and returns every filter to its default. */
-  function resetFilters(): void {
+  function resetAll(): void {
     searchInput.value = '';
     pushQuery({
       ...filterPatch(defaultFilters(), true),
       q: undefined,
+    });
+  }
+
+  /** Returns every filter to its default and keeps the search. */
+  function resetFilters(): void {
+    pushQuery(filterPatch(defaultFilters(), true));
+  }
+
+  /** Removes the search and keeps the filters. */
+  function clearSearch(): void {
+    searchInput.value = '';
+    pushQuery({
+      q: undefined,
+      page: undefined,
     });
   }
 
@@ -295,7 +310,7 @@ export function useListQuery<
     },
   });
 
-  // A link that empties the query, such as the one in the navigation, starts with the default filters again
+  // A link that empties the query starts with the default filters again
   if (inUrl) {
     watch(
       () => JSON.stringify(mergedQuery(route.query, {})),
@@ -315,8 +330,11 @@ export function useListQuery<
     bindFilter,
     bindSelectFilter,
     bindDateRange,
-    resetFilters,
+    isFiltered,
     hasActiveFilters,
+    resetAll,
+    resetFilters,
+    clearSearch,
     sort,
     sortParam,
     sorting,

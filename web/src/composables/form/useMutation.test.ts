@@ -4,7 +4,7 @@ import type { useToast } from '@nuxt/ui/composables';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 
-import { ApiError } from '@/api/client/errors';
+import { ApiError, RequestCancelledError } from '@/api/client/errors';
 import type { FormErrorTarget } from '@/composables/form/useFormValidation';
 import { useMutation } from '@/composables/form/useMutation';
 
@@ -180,6 +180,22 @@ describe('useMutation', () => {
       expect(result).toBeUndefined();
       expect(request).not.toHaveBeenCalled();
       expect(pending.value).toBe(false);
+    });
+
+    it('passes over a request the user cancelled', async () => {
+      const onError = vi.fn<() => boolean>();
+      const { mutate, errorMessage } = useMutation(
+        async () => Promise.reject(new RequestCancelledError()),
+        {
+          onError,
+        },
+      );
+
+      await mutate();
+
+      expect(errorMessage.value).toBe('');
+      expect(onError).not.toHaveBeenCalled();
+      expect(toast.add).not.toHaveBeenCalled();
     });
 
     it('shows a loading toast that turns into the success toast', async () => {

@@ -99,18 +99,13 @@ func newS3StorageSettings(f *gofakeit.Faker) api.StorageSettings {
 	}
 }
 
-// newLayoutSaveRequest returns a valid print layout with random slots.
+// newLayoutSaveRequest returns a valid print layout with random slots on its page and a text in its master.
 func newLayoutSaveRequest(f *gofakeit.Faker, opts ...func(*api.LayoutSaveRequest)) api.LayoutSaveRequest {
-	slots := make([]api.LayoutSlotRequest, f.IntRange(1, 4))
-	for i := range slots {
-		w := f.Float64Range(0.1, 0.5)
-		h := f.Float64Range(0.1, 0.5)
-		slots[i] = api.LayoutSlotRequest{
-			X:      f.Float64Range(0, 1-w),
-			Y:      f.Float64Range(0, 1-h),
-			W:      w,
-			H:      h,
-			Locked: f.Bool(),
+	elements := make([]api.LayoutElementRequest, f.IntRange(1, 4))
+	for i := range elements {
+		elements[i] = newLayoutElementRequest(f, "slot")
+		elements[i].Slot = &api.LayoutSlotRequest{
+			PhotoIndex: i + 1,
 		}
 	}
 
@@ -124,7 +119,7 @@ func newLayoutSaveRequest(f *gofakeit.Faker, opts ...func(*api.LayoutSaveRequest
 		},
 		Pages: []api.LayoutPageRequest{
 			{
-				Slots: slots,
+				Elements: elements,
 			},
 		},
 	}
@@ -132,6 +127,23 @@ func newLayoutSaveRequest(f *gofakeit.Faker, opts ...func(*api.LayoutSaveRequest
 		opt(&layout)
 	}
 	return layout
+}
+
+// newLayoutElementRequest returns an element of kind with a random ID and a random box on the page,
+// whose data of its kind the caller sets.
+func newLayoutElementRequest(f *gofakeit.Faker, kind string) api.LayoutElementRequest {
+	w := f.Float64Range(0.1, 0.5)
+	h := f.Float64Range(0.1, 0.5)
+	return api.LayoutElementRequest{
+		ID:     f.HexUint(64)[2:],
+		Kind:   kind,
+		Name:   f.Noun(),
+		X:      f.Float64Range(0, 1-w),
+		Y:      f.Float64Range(0, 1-h),
+		W:      w,
+		H:      h,
+		Locked: f.Bool(),
+	}
 }
 
 // defaultLayoutNames are the print layouts every installation starts with, named in English.

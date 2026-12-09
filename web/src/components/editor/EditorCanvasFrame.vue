@@ -24,7 +24,7 @@ const props = defineProps<{
   unit: string;
   showRulers: boolean;
   showGuides: boolean;
-  // Whether the loupe is shown, such as while a corner is dragged
+  // Whether the loupe is shown
   showLoupe: boolean;
   viewMode: boolean;
 }>();
@@ -64,8 +64,9 @@ const pointerGuidesShown = computed(
     :ref="canvas.setArea"
     class="bg-muted border-default relative overflow-hidden rounded-md border select-none"
     :class="{
-      'cursor-grab': viewport.spacePressed.value && !viewport.panning.value,
+      'cursor-grab': viewport.panReady.value && !viewport.panning.value,
       'cursor-grabbing': viewport.panning.value,
+      'cursor-zoom-in': viewport.zoomReady.value,
     }"
     @pointerdown="canvas.onAreaPointerDown"
   >

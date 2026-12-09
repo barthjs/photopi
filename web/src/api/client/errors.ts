@@ -20,7 +20,7 @@ export class ApiError extends Error {
   retryAfter?: number;
   // Matches the X-Request-ID header and the server's log lines of the request
   requestId?: string;
-  // The members of the error body beyond the common ones, which some routes add, such as the records in the way
+  // The members of the error body beyond the common ones, which some routes add
   details: Record<string, unknown>;
 
   constructor(params: {
@@ -39,6 +39,13 @@ export class ApiError extends Error {
     this.retryAfter = params.retryAfter;
     this.requestId = params.requestId;
     this.details = params.details ?? {};
+  }
+}
+
+/** Ends a request that the user cancelled, which useMutation passes over. */
+export class RequestCancelledError extends Error {
+  constructor() {
+    super('request cancelled');
   }
 }
 

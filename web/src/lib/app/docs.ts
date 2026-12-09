@@ -8,7 +8,7 @@ export const DOCS_ROOT = '/docs/';
 export const DOCS_PAGES = {
   dashboard: 'guides/system/#dashboard',
   gallery: 'guides/gallery/',
-  layouts: 'guides/layouts/',
+  editor: 'guides/layouts/',
   system: 'guides/system/#system-page',
   configApp: 'guides/configuration/',
   configCamera: 'guides/camera/',

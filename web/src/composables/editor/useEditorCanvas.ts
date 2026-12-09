@@ -13,7 +13,7 @@ export const EDITOR_SURFACE_ATTRIBUTE = 'data-editor-surface';
 export type EditorCanvasOptions<K> = {
   // The guides of the document, which the rulers add and the canvas draws
   guides: EditorGuides;
-  // The size of the content in its own units, such as pixels or millimeters
+  // The size of the content in its own units
   contentWidth: MaybeRefOrGetter<number>;
   contentHeight: MaybeRefOrGetter<number>;
   // The free space around the fitted content, which keeps it clear of the rulers
@@ -25,10 +25,14 @@ export type EditorCanvasOptions<K> = {
   selection: EditorSelection<K>;
   // The items the marquee can select, with their bounds in content units
   items: () => Iterable<[K, Bounds]>;
-  // Whether a gesture on an item runs, such as a drag, which the rulers and the guides follow
+  // Whether a gesture on an item runs, which the rulers and the guides follow
   gesture: () => boolean;
   // The view mode blocks editing, so a press starts no marquee
   viewMode: MaybeRefOrGetter<boolean>;
+  // Turns the left button into a pan
+  panWithPrimary?: MaybeRefOrGetter<boolean>;
+  // Turns a click of the left button into a zoom
+  zoomWithPrimary?: MaybeRefOrGetter<boolean>;
 };
 
 export type EditorCanvas = ReturnType<typeof useEditorCanvas>;
@@ -47,6 +51,8 @@ export function useEditorCanvas<K>(options: EditorCanvasOptions<K>) {
     padding: options.padding,
     minZoom: options.minZoom,
     maxZoom: options.maxZoom,
+    panWithPrimary: options.panWithPrimary,
+    zoomWithPrimary: options.zoomWithPrimary,
   });
 
   const { guides } = options;

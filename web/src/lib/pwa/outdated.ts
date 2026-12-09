@@ -17,10 +17,10 @@ export function outdatedCheck(version: string): (hello: Hello) => boolean {
 const RELOADED_FOR_KEY = 'pwa:reloadedFor';
 
 /**
- * Loads the page anew once per greeting and reports whether it does,
- * since a server whose parts do not match yet would reload it endlessly.
+ * Reports whether the page may load anew for a greeting and records that it does.
+ * It may once per greeting, since a server whose parts do not match yet would reload it endlessly.
  */
-export function reloadOnce(hello: Hello): boolean {
+export function claimReload(hello: Hello): boolean {
   const key = `${hello.version} ${hello.meta}`;
   try {
     if (sessionStorage.getItem(RELOADED_FOR_KEY) === key) return false;
@@ -28,6 +28,12 @@ export function reloadOnce(hello: Hello): boolean {
   } catch {
     // Without session storage the page reloads without the guard
   }
+  return true;
+}
+
+/** Loads the page anew once per greeting, see claimReload, and reports whether it does. */
+export function reloadOnce(hello: Hello): boolean {
+  if (!claimReload(hello)) return false;
 
   window.location.reload();
   return true;

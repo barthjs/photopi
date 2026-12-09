@@ -4,7 +4,7 @@ import { onScopeDispose, toRaw, watch, type Ref } from 'vue';
 const SAVE_DELAY_MS = 1000;
 
 export type DraftRecoveryOptions<T> = {
-  // The prefix of the keys the browser keeps the drafts under, such as "editor"
+  // The prefix of the keys the browser keeps the drafts under
   storageKey: string;
   // The saved document the draft belongs to. A document that is not saved yet keeps no draft.
   document: () => string | null;
@@ -13,6 +13,8 @@ export type DraftRecoveryOptions<T> = {
   dirty: Ref<boolean>;
   // Asks whether to restore a draft, which offer calls before it restores one
   confirm: () => Promise<boolean>;
+  // Reports whether a kept draft has the shape of the state, a draft without it is deleted instead of offered
+  accepts?: (draft: unknown) => boolean;
 };
 
 /** Keeps the unsaved changes of a saved document in the browser until they are saved or discarded. */
@@ -60,16 +62,27 @@ export function useDraftRecovery<T extends object>(options: DraftRecoveryOptions
     }
     if (stored === null || stored === JSON.stringify(toRaw(options.state))) return false;
 
-    if (!(await options.confirm())) {
-      discard(name);
-      return false;
-    }
+    let draft: unknown;
     try {
-      Object.assign(options.state, JSON.parse(stored));
+      draft = JSON.parse(stored);
     } catch {
       discard(name);
       return false;
     }
+    if (
+      typeof draft !== 'object' ||
+      draft === null ||
+      (options.accepts && !options.accepts(draft))
+    ) {
+      discard(name);
+      return false;
+    }
+
+    if (!(await options.confirm())) {
+      discard(name);
+      return false;
+    }
+    Object.assign(options.state, draft);
     return true;
   }
 

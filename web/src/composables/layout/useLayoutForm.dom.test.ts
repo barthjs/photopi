@@ -1,10 +1,17 @@
+import { nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { toRaw } from 'vue';
+import { faker } from '@faker-js/faker';
 
 import { ApiError } from '@/api/client/errors';
-import type { LayoutDetailResponse, LayoutResponse } from '@/api/types/layout';
+import type {
+  LayoutDetailResponse,
+  LayoutElementRequest,
+  LayoutResponse,
+} from '@/api/types/layout';
 import { LAYOUT_LIMITS, type LayoutForm } from '@/composables/layout/useLayoutForm';
-import { slotBounds } from '@/lib/layout/layoutGeometry';
+import { LAYOUT_KINDS, layoutSlots } from '@/lib/layout/layoutElements';
+import { boxBounds } from '@/lib/editor/boxes';
+import { paperSize } from '@/lib/layout/layoutGeometry';
 import { layoutFormMocks, mountLayoutForm, resetLayoutFormMocks } from '@/test/layoutForm';
 
 vi.mock('vue-i18n', () => ({
@@ -39,65 +46,107 @@ vi.mock('@/lib/layout/sampleImages', async () => ({
 
 const { images, layouts, toast, confirm, download } = layoutFormMocks;
 
+// Three words, so no name of a single word the tests choose matches it
+const layoutName = faker.lorem.words(3);
+
 /** Lets pending promise callbacks run. */
 async function flush(): Promise<void> {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 }
 
-/** Returns a valid layout with two pages. */
+/** Returns an element of kind with an ID and a box, whose data the caller adds. */
+function box(
+  id: string,
+  kind: LayoutElementRequest['kind'],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  return {
+    id,
+    kind,
+    name: '',
+    x,
+    y,
+    w,
+    h,
+    rotationDeg: 0,
+    locked: false,
+  };
+}
+
+/**
+ * Returns a valid layout with two pages: slots a and b on the first, slot c on the second.
+ */
 function storedLayout(): LayoutDetailResponse {
   return {
-    name: 'Two pages',
+    name: layoutName,
     description: null,
     paper: {
       widthMM: 100,
       heightMM: 150,
+      safeMarginMM: 0,
     },
     pages: [
       {
-        slots: [
+        elements: [
           {
-            x: 0,
-            y: 0,
-            w: 0.5,
-            h: 0.5,
-            locked: false,
+            ...box('a', 'slot', 0, 0, 0.5, 0.5),
+            slot: {
+              photoIndex: 1,
+            },
           },
           {
-            x: 0.5,
-            y: 0.5,
-            w: 0.5,
-            h: 0.5,
-            locked: false,
+            ...box('b', 'slot', 0.5, 0.5, 0.5, 0.5),
+            slot: {
+              photoIndex: 2,
+            },
           },
         ],
       },
       {
-        slots: [
+        elements: [
           {
-            x: 0,
-            y: 0,
-            w: 1,
-            h: 1,
-            locked: false,
+            ...box('c', 'slot', 0, 0, 1, 1),
+            slot: {
+              photoIndex: 3,
+            },
           },
         ],
       },
     ],
-    branding: {
-      enabled: false,
-      template: '',
-      x: 0.5,
-      y: 0.9,
-      rotationDeg: 0,
-    },
   };
+}
+
+/** Returns the layout of storedLayout with as many slots on its first page as a page may hold. */
+function fullLayout(): LayoutDetailResponse {
+  const layout = storedLayout();
+  const max = LAYOUT_KINDS.slot.count!.max!;
+  layout.pages[0]!.elements = Array.from({ length: max }, (_, index) => ({
+    ...box(`s${index}`, 'slot', 0, 0, 0.1, 0.1),
+    slot: {
+      photoIndex: index + 1,
+    },
+  }));
+  layout.pages[1]!.elements[0]!.slot!.photoIndex = max + 1;
+  return layout;
+}
+
+/** Returns the IDs of elements. */
+function ids(elements: LayoutElementRequest[]): string[] {
+  return elements.map((element) => element.id);
+}
+
+/** Returns the photo numbers of the slots of every page, page by page. */
+function photoIndices(form: LayoutForm): number[] {
+  return layoutSlots(form.state).map((slot) => slot.slot!.photoIndex);
 }
 
 /** Returns the summary of the stored layout of storedLayout. */
 function storedSummary(): LayoutResponse {
   return {
-    name: 'Two pages',
+    name: layoutName,
     description: null,
     paperWidthMM: 100,
     paperHeightMM: 150,
@@ -128,26 +177,44 @@ describe('provideLayoutForm', () => {
     return mounted.layoutForm;
   }
 
+  describe('boxModel', () => {
+    it('lets the boxes snap to the visible elements of the level and keep the locked ratio', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.editor.visibility.toggle('b');
+      form.editor.ratioLock.lock(2);
+
+      const snapped = form.boxModel.snapElements();
+
+      expect(ids(snapped)).toEqual(['a']);
+      expect(form.boxModel.lockedRatio()).toBe(2);
+      expect(form.boxModel.content()).toEqual({
+        width: 100,
+        height: 150,
+      });
+    });
+  });
+
   describe('hasEmptyPage', () => {
     it('reports a page without slots', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
 
-      form.removeSlots([0, 1]);
+      form.removeElementsById(['a', 'b']);
 
       expect(form.hasEmptyPage.value).toBe(true);
     });
   });
 
   describe('applyLayout', () => {
-    it('shows a stored layout without changes and selects its first slot', () => {
+    it('shows a stored layout without changes and selects nothing', () => {
       const form = mountForm();
 
       form.applyLayout(storedLayout());
 
       expect(form.isDirty.value).toBe(false);
       expect(form.isDraft.value).toBe(false);
-      expect(form.editor.selection.active.value).toBe(0);
+      expect(form.editor.selection.selected.value.size).toBe(0);
     });
 
     it('shows the background image kept for the layout', () => {
@@ -155,7 +222,7 @@ describe('provideLayoutForm', () => {
 
       form.applyLayout(storedLayout());
 
-      expect(images.get).toHaveBeenCalledWith('layout:Two pages');
+      expect(images.get).toHaveBeenCalledWith(`layout:${layoutName}`);
     });
   });
 
@@ -166,8 +233,7 @@ describe('provideLayoutForm', () => {
       form.openImported(storedLayout());
 
       expect(form.isDraft.value).toBe(true);
-      expect(form.state.name).toBe('Two pages');
-      expect(form.editor.selection.active.value).toBe(0);
+      expect(form.state.name).toBe(layoutName);
     });
   });
 
@@ -178,13 +244,13 @@ describe('provideLayoutForm', () => {
 
       await form.loadLayouts();
 
-      expect(form.layouts.value.map((layout) => layout.name)).toEqual(['Two pages']);
+      expect(form.layouts.value.map((layout) => layout.name)).toEqual([layoutName]);
       expect(form.loadingList.value).toBe(false);
     });
 
     it('reports a failure', async () => {
       const form = mountForm();
-      layouts.list.mockRejectedValue(new Error('offline'));
+      layouts.list.mockRejectedValue(new Error(faker.lorem.sentence()));
 
       await form.loadLayouts();
 
@@ -197,18 +263,19 @@ describe('provideLayoutForm', () => {
       const form = mountForm();
       layouts.get.mockResolvedValue(storedLayout());
 
-      await form.selectLayout('Two pages');
+      await form.selectLayout(layoutName);
 
-      expect(form.savedName.value).toBe('Two pages');
+      expect(form.savedName.value).toBe(layoutName);
       expect(form.isDirty.value).toBe(false);
       expect(form.openCount.value).toBe(1);
+      expect(confirm).not.toHaveBeenCalled();
     });
 
     it('keeps an opened layout when it is selected again', async () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
 
-      await form.selectLayout('Two pages');
+      await form.selectLayout(layoutName);
 
       expect(layouts.get).not.toHaveBeenCalled();
     });
@@ -221,58 +288,85 @@ describe('provideLayoutForm', () => {
           resolve = done;
         }),
       );
+      const [firstName = '', secondName = ''] = faker.helpers.uniqueArray(faker.lorem.word, 2);
       layouts.get.mockResolvedValueOnce({
         ...storedLayout(),
-        name: 'second',
+        name: secondName,
       });
-      const first = form.selectLayout('first');
-      await form.selectLayout('second');
+      const first = form.selectLayout(firstName);
+      await form.selectLayout(secondName);
 
       resolve({
         ...storedLayout(),
-        name: 'first',
+        name: firstName,
       });
       await first;
 
-      expect(form.savedName.value).toBe('second');
+      expect(form.savedName.value).toBe(secondName);
     });
 
     it('offers the unsaved changes the browser kept for the layout', async () => {
       const form = mountForm();
+      const keptName = faker.lorem.word();
       layouts.get.mockResolvedValue(storedLayout());
       localStorage.setItem(
-        'layoutEditor.draft.Two pages',
+        `layoutEditor.draft.${layoutName}`,
         JSON.stringify({
           ...storedLayout(),
-          name: 'Kept',
+          name: keptName,
         }),
       );
 
-      await form.selectLayout('Two pages');
+      await form.selectLayout(layoutName);
 
-      expect(form.state.name).toBe('Kept');
+      expect(form.state.name).toBe(keptName);
       expect(form.isDirty.value).toBe(true);
     });
 
-    it('shows every hidden slot of the last layout again', async () => {
+    it('drops kept changes of an earlier format without asking', async () => {
+      const form = mountForm();
+      layouts.get.mockResolvedValue(storedLayout());
+      localStorage.setItem(
+        `layoutEditor.draft.${layoutName}`,
+        JSON.stringify({
+          name: faker.lorem.word(),
+          pages: [
+            {
+              slots: [],
+            },
+          ],
+        }),
+      );
+
+      await form.selectLayout(layoutName);
+
+      expect(form.state.name).toBe(layoutName);
+      expect(confirm).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'editor.draft.title',
+        }),
+      );
+    });
+
+    it('shows every hidden element of the last layout again', async () => {
       const form = mountForm();
       form.applyLayout({
         ...storedLayout(),
-        name: 'other',
+        name: faker.lorem.word(),
       });
-      form.editor.visibility.toggle(0);
+      form.editor.visibility.toggle('a');
       layouts.get.mockResolvedValue(storedLayout());
 
-      await form.selectLayout('Two pages');
+      await form.selectLayout(layoutName);
 
-      expect(form.editor.visibility.isHidden(0)).toBe(false);
+      expect(form.editor.visibility.isHidden('a')).toBe(false);
     });
 
     it('reports a layout that cannot be loaded', async () => {
       const form = mountForm();
-      layouts.get.mockRejectedValue(new Error('missing'));
+      layouts.get.mockRejectedValue(new Error(faker.lorem.sentence()));
 
-      await form.selectLayout('missing');
+      await form.selectLayout(faker.lorem.word());
 
       expect(toast.add).toHaveBeenCalledOnce();
     });
@@ -280,13 +374,14 @@ describe('provideLayoutForm', () => {
     it('asks before unsaved changes are dropped', async () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.state.name = 'Changed';
+      const changedName = faker.lorem.word();
+      form.state.name = changedName;
       confirm.mockResolvedValue(false);
 
-      await form.selectLayout('other');
+      await form.selectLayout(faker.lorem.word());
 
       expect(layouts.get).not.toHaveBeenCalled();
-      expect(form.state.name).toBe('Changed');
+      expect(form.state.name).toBe(changedName);
     });
   });
 
@@ -299,7 +394,7 @@ describe('provideLayoutForm', () => {
 
       await form.showFirstLayout();
 
-      expect(layouts.get).toHaveBeenCalledWith('Two pages');
+      expect(layouts.get).toHaveBeenCalledWith(layoutName);
     });
 
     it('starts a new layout without stored ones', async () => {
@@ -312,24 +407,57 @@ describe('provideLayoutForm', () => {
   });
 
   describe('newLayout', () => {
-    it('starts a new layout', async () => {
+    it('opens the dialog for a new layout', () => {
+      const form = mountForm();
+
+      form.newLayout();
+
+      expect(form.newLayoutOpen.value).toBe(true);
+    });
+  });
+
+  describe('createLayout', () => {
+    it('starts a new layout with its paper and a grid of slots', async () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
+      const name = faker.lorem.word();
 
-      await form.newLayout();
+      const created = await form.createLayout({
+        name,
+        paper: {
+          widthMM: 150,
+          heightMM: 100,
+          safeMarginMM: 0,
+        },
+        slots: 4,
+      });
 
+      expect(created).toBe(true);
       expect(form.isDraft.value).toBe(true);
-      expect(form.savedName.value).toBeNull();
+      expect(form.state.name).toBe(name);
+      expect(form.state.paper.widthMM).toBe(150);
+      expect(form.pageElements.value.map((element) => element.slot?.photoIndex)).toEqual([
+        1, 2, 3, 4,
+      ]);
     });
 
     it('asks before unsaved changes are dropped', async () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.state.name = 'Changed';
+      form.state.name = faker.lorem.word();
       confirm.mockResolvedValue(false);
 
-      await form.newLayout();
+      const created = await form.createLayout({
+        name: faker.lorem.word(),
+        paper: {
+          widthMM: 150,
+          heightMM: 100,
+          safeMarginMM: 0,
+        },
+        slots: 1,
+      });
 
+      expect(created).toBe(false);
       expect(form.isDraft.value).toBe(false);
     });
   });
@@ -337,6 +465,7 @@ describe('provideLayoutForm', () => {
   describe('importLayout', () => {
     it('opens a layout file as a new layout named after the file without a name', async () => {
       const form = mountForm();
+      const fileName = faker.lorem.word();
       const file = new File(
         [
           JSON.stringify({
@@ -344,13 +473,13 @@ describe('provideLayoutForm', () => {
             name: '',
           }),
         ],
-        'From file.json',
+        `${fileName}.json`,
       );
 
       await form.importLayout(file);
 
       expect(form.isDraft.value).toBe(true);
-      expect(form.state.name).toBe('From file');
+      expect(form.state.name).toBe(fileName);
     });
 
     it('asks before an import replaces a stored layout', async () => {
@@ -359,7 +488,9 @@ describe('provideLayoutForm', () => {
       await form.loadLayouts();
       confirm.mockResolvedValue(false);
 
-      await form.importLayout(new File([JSON.stringify(storedLayout())], 'two-pages.json'));
+      await form.importLayout(
+        new File([JSON.stringify(storedLayout())], `${faker.lorem.word()}.json`),
+      );
 
       expect(confirm).toHaveBeenCalledOnce();
       expect(form.openCount.value).toBe(0);
@@ -368,7 +499,9 @@ describe('provideLayoutForm', () => {
     it('rejects a file that is not a layout', async () => {
       const form = mountForm();
 
-      await form.importLayout(new File(['not json'], 'notes.txt'));
+      await form.importLayout(
+        new File([faker.lorem.sentence()], faker.system.commonFileName('txt')),
+      );
 
       expect(toast.add).toHaveBeenCalledOnce();
     });
@@ -386,18 +519,20 @@ describe('provideLayoutForm', () => {
     it('keeps the background image of a new layout under its name', async () => {
       const form = mountForm();
       form.startNewLayout();
-      const image = new Blob(['image']);
+      const image = new Blob([faker.string.alphanumeric(8)]);
       await form.setSampleImage(image);
+
+      const name = faker.lorem.word();
 
       await form.applySaved(
         {
           ...storedLayout(),
-          name: 'saved',
+          name,
         },
         null,
       );
 
-      expect(images.set).toHaveBeenCalledWith('layout:saved', image);
+      expect(images.set).toHaveBeenCalledWith(`layout:${name}`, image);
     });
   });
 
@@ -405,18 +540,18 @@ describe('provideLayoutForm', () => {
     it('keeps the image of a stored layout at once', async () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      const image = new Blob(['image']);
+      const image = new Blob([faker.string.alphanumeric(8)]);
 
       await form.setSampleImage(image);
 
-      expect(images.set).toHaveBeenCalledWith('layout:Two pages', image);
+      expect(images.set).toHaveBeenCalledWith(`layout:${layoutName}`, image);
     });
 
     it('keeps the image of a new layout until its first save', async () => {
       const form = mountForm();
       form.startNewLayout();
 
-      await form.setSampleImage(new Blob(['image']));
+      await form.setSampleImage(new Blob([faker.string.alphanumeric(8)]));
 
       expect(images.set).not.toHaveBeenCalled();
     });
@@ -426,15 +561,16 @@ describe('provideLayoutForm', () => {
     it('downloads the layout with its unsaved changes', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.state.description = 'Changed';
+      const description = faker.lorem.sentence();
+      form.state.description = description;
 
       form.downloadLayout();
 
       expect(download).toHaveBeenCalledWith(
-        'Two pages.json',
+        `${layoutName}.json`,
         expect.objectContaining({
-          name: 'Two pages',
-          description: 'Changed',
+          name: layoutName,
+          description,
         }),
       );
     });
@@ -444,7 +580,8 @@ describe('provideLayoutForm', () => {
     it('saves the layout and reloads the stored layouts', async () => {
       const form = mountForm();
       form.startNewLayout();
-      form.state.name = 'Saved';
+      const name = faker.lorem.word();
+      form.state.name = name;
       layouts.save.mockImplementation(async (_name, request) => ({
         ...storedLayout(),
         ...request,
@@ -454,12 +591,12 @@ describe('provideLayoutForm', () => {
       await flush();
 
       expect(layouts.save).toHaveBeenCalledWith(
-        'Saved',
+        name,
         expect.objectContaining({
-          name: 'Saved',
+          name,
         }),
       );
-      expect(form.savedName.value).toBe('Saved');
+      expect(form.savedName.value).toBe(name);
       expect(layouts.list).toHaveBeenCalled();
     });
 
@@ -468,7 +605,8 @@ describe('provideLayoutForm', () => {
       layouts.list.mockResolvedValue([storedSummary()]);
       await form.loadLayouts();
       form.applyLayout(storedLayout());
-      form.state.name = 'Renamed';
+      const newName = faker.lorem.word();
+      form.state.name = newName;
       layouts.save.mockImplementation(async (_name, request) => ({
         ...storedLayout(),
         ...request,
@@ -477,30 +615,31 @@ describe('provideLayoutForm', () => {
       await form.saveLayout();
       await flush();
 
-      expect(layouts.save).toHaveBeenCalledWith('Renamed', expect.anything());
-      expect(layouts.delete).toHaveBeenCalledWith('Two pages');
-      expect(form.savedName.value).toBe('Renamed');
+      expect(layouts.save).toHaveBeenCalledWith(newName, expect.anything());
+      expect(layouts.delete).toHaveBeenCalledWith(layoutName);
+      expect(form.savedName.value).toBe(newName);
     });
 
     it('rejects a new name another layout has', async () => {
       const form = mountForm();
+      const takenName = faker.lorem.word();
       layouts.list.mockResolvedValue([
         storedSummary(),
         {
           ...storedSummary(),
-          name: 'Taken',
+          name: takenName,
         },
       ]);
       await form.loadLayouts();
       form.applyLayout(storedLayout());
-      form.state.name = 'Taken';
+      form.state.name = takenName;
 
       await form.saveLayout();
 
       expect(layouts.save).not.toHaveBeenCalled();
       expect(toast.add).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: 'pages.layouts.layoutExists',
+          title: 'pages.editor.layoutExists',
         }),
       );
     });
@@ -515,14 +654,14 @@ describe('provideLayoutForm', () => {
       ]);
       await form.loadLayouts();
       form.applyLayout(storedLayout());
-      form.state.name = 'Renamed';
+      form.state.name = faker.lorem.word();
 
       await form.saveLayout();
 
       expect(layouts.save).not.toHaveBeenCalled();
       expect(toast.add).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: 'pages.layouts.renameInUse',
+          title: 'pages.editor.renameInUse',
         }),
       );
     });
@@ -536,8 +675,8 @@ describe('provideLayoutForm', () => {
       await form.deleteLayout();
       await flush();
 
-      expect(layouts.delete).toHaveBeenCalledWith('Two pages');
-      expect(images.delete).toHaveBeenCalledWith('layout:Two pages');
+      expect(layouts.delete).toHaveBeenCalledWith(layoutName);
+      expect(images.delete).toHaveBeenCalledWith(`layout:${layoutName}`);
       expect(form.isDraft.value).toBe(true);
     });
 
@@ -556,7 +695,7 @@ describe('provideLayoutForm', () => {
       form.applyLayout(storedLayout());
       layouts.delete.mockRejectedValue(
         new ApiError({
-          message: 'in use',
+          message: faker.lorem.sentence(),
           status: 409,
           code: 'conflict',
         }),
@@ -567,7 +706,7 @@ describe('provideLayoutForm', () => {
 
       expect(toast.add).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: 'pages.layouts.deleteInUse',
+          title: 'pages.editor.deleteInUse',
         }),
       );
     });
@@ -582,379 +721,460 @@ describe('provideLayoutForm', () => {
     });
   });
 
-  describe('removeSlots', () => {
-    it('selects the slot that takes the place of a removed one', () => {
+  describe('addSlot', () => {
+    it('adds a slot for the next photo on top of the page and selects it', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
 
-      form.removeSlots([0]);
+      form.addSlot();
 
-      expect(form.activeSlots.value).toHaveLength(1);
-      expect(form.editor.selection.active.value).toBe(0);
+      const added = form.pageElements.value.at(-1)!;
+      expect(added.slot?.photoIndex).toBe(4);
+      expect(form.editor.selection.active.value).toBe(added.id);
     });
 
-    it('clears the selection after removing several slots', () => {
+    it('adds no slot beyond the most a page holds', () => {
+      const form = mountForm();
+      form.applyLayout(fullLayout());
+
+      form.addSlot();
+
+      expect(form.canAddSlot.value).toBe(false);
+      expect(form.pageElements.value).toHaveLength(LAYOUT_KINDS.slot.count!.max!);
+    });
+
+    it('fills the drawn bounds or centers the slot on the clicked point', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
 
-      form.removeSlots([0, 1]);
+      form.addSlot({
+        bounds: {
+          minX: 10,
+          maxX: 40,
+          minY: 20,
+          maxY: 50,
+        },
+        start: {
+          x: 10,
+          y: 20,
+        },
+      });
+      form.addSlot({
+        bounds: null,
+        start: {
+          x: 50,
+          y: 75,
+        },
+      });
 
+      const [drawn, clicked] = form.pageElements.value.slice(-2);
+      expect(boxBounds(drawn!, paperSize(form.state.paper))).toEqual({
+        minX: expect.closeTo(10),
+        maxX: expect.closeTo(40),
+        minY: expect.closeTo(20),
+        maxY: expect.closeTo(50),
+      });
+      const center = boxBounds(clicked!, paperSize(form.state.paper));
+      // The box ends on whole millimeters, so its center lies within half a millimeter of the click
+      expect(Math.abs((center.minX + center.maxX) / 2 - 50)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((center.minY + center.maxY) / 2 - 75)).toBeLessThanOrEqual(0.5);
+    });
+  });
+
+  describe('removeElementsById', () => {
+    it('removes the elements and numbers the remaining slots without gaps', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+
+      form.removeElementsById(['a']);
+
+      expect(ids(form.pageElements.value)).toEqual(['b']);
+      expect(photoIndices(form)).toEqual([1, 2]);
       expect(form.editor.selection.selected.value.size).toBe(0);
     });
   });
 
-  describe('removeSelectedSlots', () => {
-    it('removes the selected slots', async () => {
+  describe('removeSelected', () => {
+    it('removes the selected elements', async () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
+      form.selectLayer('a', false);
 
-      await form.removeSelectedSlots();
+      await form.removeSelected();
 
-      expect(form.activeSlots.value).toHaveLength(1);
-      expect(confirm).not.toHaveBeenCalled();
+      expect(ids(form.pageElements.value)).toEqual(['b']);
     });
 
     it('asks before the last slot of the page is removed', async () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.editor.selection.selectAll();
+      form.editor.selection.set(['a', 'b']);
       confirm.mockResolvedValue(false);
 
-      await form.removeSelectedSlots();
+      await form.removeSelected();
 
-      expect(form.activeSlots.value).toHaveLength(2);
+      expect(ids(form.pageElements.value)).toEqual(['a', 'b']);
     });
   });
 
   describe('toggleLock', () => {
-    it('locks the selected slots', () => {
+    it('locks the selected elements and unlocks them once all are locked', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.editor.selection.selectAll();
+      form.editor.selection.set(['a', 'b']);
 
       form.toggleLock();
-
-      expect(form.activeSlots.value.map((slot) => slot.locked)).toEqual([true, true]);
-    });
-
-    it('records the lock as one history entry', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.editor.selection.selectAll();
-      form.toggleLock();
-
-      form.editor.history.undo();
-
-      expect(form.activeSlots.value[0]!.locked).toBe(false);
-    });
-
-    it('unlocks the selection once every slot is locked', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.toggleLock();
+      expect(form.pageElements.value.slice(0, 2).map((element) => element.locked)).toEqual([
+        true,
+        true,
+      ]);
 
       form.toggleLock();
-
-      expect(form.activeSlots.value[0]!.locked).toBe(false);
+      expect(form.pageElements.value.slice(0, 2).map((element) => element.locked)).toEqual([
+        false,
+        false,
+      ]);
     });
   });
 
-  describe('setSlotLocked', () => {
-    it('locks a single slot', () => {
+  describe('setLocked', () => {
+    it('locks a single element', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
 
-      form.setSlotLocked(1, true);
+      form.setLocked('b', true);
 
-      expect(form.activeSlots.value.map((slot) => slot.locked)).toEqual([false, true]);
+      expect(form.locate('b')?.location.element.locked).toBe(true);
     });
   });
 
-  describe('moveSlot', () => {
-    it('moves a slot to another position and keeps it selected', () => {
+  describe('rename', () => {
+    it('names an element and removes the name with an empty one', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      const second = structuredClone(toRaw(form.activeSlots.value[1]!));
 
-      form.moveSlot(1, 0);
+      const name = faker.lorem.word();
 
-      expect(form.activeSlots.value[0]).toEqual(second);
-      expect([...form.editor.selection.selected.value]).toEqual([0]);
+      form.rename('a', ` ${name} `);
+      expect(form.locate('a')?.location.element.name).toBe(name);
+
+      form.rename('a', ' ');
+      expect(form.locate('a')?.location.element.name).toBe('');
+    });
+  });
+
+  describe('changePhotoIndex', () => {
+    it('swaps the number with the slot that had it', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+
+      form.changePhotoIndex('a', 3);
+
+      expect(photoIndices(form)).toEqual([3, 2, 1]);
+    });
+  });
+
+  describe('reverseNumbers', () => {
+    it('turns the photo numbers of all pages around', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+
+      form.reverseNumbers();
+
+      expect(photoIndices(form)).toEqual([3, 2, 1]);
+    });
+  });
+
+  describe('selectAllOfKind', () => {
+    it('selects every element of the kind of the selection on its level', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.editor.selection.set(['a']);
+
+      form.selectAllOfKind();
+
+      expect([...form.editor.selection.selected.value]).toEqual(['a', 'b']);
+    });
+  });
+
+  describe('restack', () => {
+    it('moves the selected elements within their list', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.selectLayer('a', false);
+
+      form.restack('front');
+
+      expect(ids(form.pageElements.value)).toEqual(['b', 'a']);
+    });
+  });
+
+  describe('moveLayer', () => {
+    it('moves an element before or after another one of its list', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+
+      form.moveLayer('b', 'a', false);
+      expect(ids(form.pageElements.value)).toEqual(['b', 'a']);
+
+      form.moveLayer('b', 'a', true);
+      expect(ids(form.pageElements.value)).toEqual(['a', 'b']);
     });
 
-    it('records the new order as one history entry', () => {
+    it('leaves elements of different lists alone', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      const first = structuredClone(toRaw(form.activeSlots.value[0]!));
-      form.moveSlot(1, 0);
 
-      form.editor.history.undo();
+      form.addSlot();
+      const added = form.pageElements.value.at(-1)!;
+      form.editor.selection.set(['a', 'b']);
+      form.groupSelection();
 
-      expect(form.activeSlots.value[0]).toEqual(first);
+      form.moveLayer('a', added.id, true);
+
+      expect(ids(form.pageElements.value[0]!.group!.children)).toEqual(['a', 'b']);
+    });
+  });
+
+  describe('groupSelection', () => {
+    it('puts the selected elements into a group and selects it', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.editor.selection.set(['a', 'b']);
+
+      form.groupSelection();
+
+      const group = form.pageElements.value[0]!;
+      expect(ids(group.group!.children)).toEqual(['a', 'b']);
+      expect(form.editor.selection.active.value).toBe(group.id);
+    });
+  });
+
+  describe('ungroupSelection', () => {
+    it('puts the children of the selected group in its place and selects them', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.editor.selection.set(['a', 'b']);
+      form.groupSelection();
+
+      form.ungroupSelection();
+
+      expect(ids(form.pageElements.value)).toEqual(['a', 'b']);
+      expect([...form.editor.selection.selected.value]).toEqual(['a', 'b']);
+    });
+  });
+
+  describe('pressElement', () => {
+    it('selects the outermost group of an element until the group is entered', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.editor.selection.set(['a', 'b']);
+      form.groupSelection();
+      const group = form.editor.selection.active.value;
+
+      form.clearSelection();
+      expect(form.pressElement('a', false)).toBe(group);
+
+      form.enterGroupAt('a');
+      expect(form.enteredGroup.value).toBe(group);
+      expect(form.pressElement('b', false)).toBe('b');
     });
 
-    it('shows every hidden slot again', () => {
+    it('leaves the entered group for a press outside it', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.editor.visibility.toggle(0);
+      form.addSlot();
+      const outside = form.pageElements.value.at(-1)!.id;
+      form.editor.selection.set(['a', 'b']);
+      form.groupSelection();
+      form.enterGroupAt('a');
 
-      form.moveSlot(1, 0);
+      const target = form.pressElement(outside, false);
 
-      expect(form.editor.visibility.isHidden(0)).toBe(false);
+      expect(target).toBe(outside);
+      expect(form.enteredGroup.value).toBeNull();
     });
+  });
 
-    it('ignores a position outside the page', () => {
+  describe('selectLayer', () => {
+    it('selects an element in a group and enters the group', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      const before = structuredClone(toRaw(form.activeSlots.value));
+      form.editor.selection.set(['a', 'b']);
+      form.groupSelection();
 
-      form.moveSlot(0, 5);
+      form.selectLayer('b', false);
 
-      expect(form.activeSlots.value).toEqual(before);
+      expect(form.editor.selection.active.value).toBe('b');
+      expect(form.enteredGroup.value).not.toBeNull();
     });
   });
 
   describe('duplicateInPlace', () => {
-    it('adds unlocked copies of the selection at their places and selects them', () => {
+    it('adds unlocked copies above the selection with new photo numbers and selects them', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.activeSlots.value[0]!.locked = true;
-      form.editor.selection.selectOnly(0);
+      form.setLocked('a', true);
+      form.selectLayer('a', false);
 
       form.duplicateInPlace();
 
-      expect(form.activeSlots.value[2]).toEqual({
-        ...form.activeSlots.value[0],
-        locked: false,
-      });
-      expect([...form.editor.selection.selected.value]).toEqual([2]);
-    });
-
-    it('leaves the slots alone without a selection', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.editor.selection.clear();
-
-      form.duplicateInPlace();
-
-      expect(form.activeSlots.value).toHaveLength(2);
+      const copy = form.pageElements.value[1]!;
+      expect(copy.id).not.toBe('a');
+      expect(copy.locked).toBe(false);
+      expect(copy.slot?.photoIndex).toBe(4);
+      expect([...form.editor.selection.selected.value]).toEqual([copy.id]);
     });
   });
 
   describe('transformSelection', () => {
-    it('moves and scales the selected slots into new bounds', () => {
+    it('moves and scales the selected elements into new bounds', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.editor.selection.selectAll();
+      form.editor.selection.set(['a', 'b']);
 
       form.transformSelection({
-        minX: 10,
-        maxX: 60,
+        minX: 0,
+        maxX: 50,
         minY: 0,
-        maxY: 150,
+        maxY: 75,
       });
 
-      expect(slotBounds(form.activeSlots.value[0]!, form.state.paper)).toMatchObject({
-        minX: expect.closeTo(10),
-        maxX: expect.closeTo(35),
+      const [a, b] = form.pageElements.value;
+      expect(boxBounds(a!, paperSize(form.state.paper))).toEqual({
+        minX: 0,
+        maxX: 25,
+        minY: 0,
+        maxY: 38,
       });
-      expect(slotBounds(form.activeSlots.value[1]!, form.state.paper)).toMatchObject({
-        minX: expect.closeTo(35),
-        maxX: expect.closeTo(60),
-      });
-    });
-
-    it('keeps a locked slot in place', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.activeSlots.value[1]!.locked = true;
-      const before = structuredClone(toRaw(form.activeSlots.value[1]!));
-      form.editor.selection.selectAll();
-
-      form.transformSelection({
-        minX: 10,
-        maxX: 20,
-        minY: 10,
-        maxY: 20,
-      });
-
-      expect(form.activeSlots.value[1]).toEqual(before);
+      expect(boxBounds(b!, paperSize(form.state.paper)).maxX).toBeCloseTo(50);
     });
   });
 
-  describe('nudgeSlots', () => {
-    it('moves the selected slots in whole millimeters', () => {
+  describe('nudgeElements', () => {
+    it('keeps the selected elements on the paper', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      const { widthMM, heightMM } = form.state.paper;
+      form.selectLayer('b', false);
 
-      form.nudgeSlots(3, 2);
+      form.nudgeElements(5, 1);
 
-      const moved = form.activeSlots.value[0]!;
-      expect(Math.round(moved.x * widthMM)).toBe(3);
-      expect(Math.round(moved.y * heightMM)).toBe(2);
+      expect(boxBounds(form.locate('b')!.location.element, paperSize(form.state.paper))).toEqual({
+        minX: 50,
+        maxX: 100,
+        minY: 75,
+        maxY: 150,
+      });
     });
 
-    it('keeps the selected slots on the paper', () => {
+    it('keeps a locked element in place', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      const { widthMM, heightMM } = form.state.paper;
-      form.nudgeSlots(3, 2);
+      form.setLocked('a', true);
+      form.selectLayer('a', false);
 
-      form.nudgeSlots(-widthMM, -heightMM);
+      form.nudgeElements(5, 5);
 
-      const moved = form.activeSlots.value[0]!;
-      expect(moved.x).toBe(0);
-      expect(moved.y).toBe(0);
-    });
-
-    it('keeps a locked slot in place', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.toggleLock();
-
-      form.nudgeSlots(3, 2);
-
-      expect(form.activeSlots.value[0]!.x).toBe(0);
-    });
-
-    it('leaves the slots alone without a selection', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.editor.selection.clear();
-      const before = structuredClone(toRaw(form.activeSlots.value));
-
-      form.nudgeSlots(1, 1);
-
-      expect(form.activeSlots.value).toEqual(before);
+      expect(form.locate('a')?.location.element.x).toBe(0);
     });
   });
 
   describe('alignSelection', () => {
-    it('lines up the selected slots at an edge', () => {
+    it('lines up the selected elements at an edge', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.editor.selection.selectAll();
+      form.editor.selection.set(['a', 'b']);
 
-      form.alignSelection('right');
+      form.alignSelection('left');
 
-      expect(form.activeSlots.value[0]!.x).toBe(0.5);
-    });
-
-    it('records the alignment as one history entry', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.editor.selection.selectAll();
-      form.alignSelection('right');
-
-      form.editor.history.undo();
-
-      expect(form.activeSlots.value[0]!.x).toBe(0);
-    });
-
-    it('centers a single slot on the paper', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-
-      form.alignSelection('centerX');
-
-      expect(form.activeSlots.value[0]!.x).toBe(0.25);
-    });
-
-    it('keeps a locked slot in place', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.activeSlots.value[0]!.locked = true;
-      form.editor.selection.selectAll();
-
-      form.alignSelection('right');
-
-      expect(form.activeSlots.value[0]!.x).toBe(0);
+      expect(form.locate('b')?.location.element.x).toBe(0);
     });
   });
 
   describe('distributeSelection', () => {
-    it('evens out the gaps between the selected slots', () => {
+    it('evens out the gaps between the selected elements', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
       form.addSlot();
-      Object.assign(form.activeSlots.value[2]!, {
-        x: 0.7,
-        y: 0,
-        w: 0.1,
-        h: 0.1,
-      });
-      Object.assign(form.activeSlots.value[1]!, {
-        x: 0.9,
-        w: 0.1,
-      });
-      form.editor.selection.selectAll();
+      const middle = form.pageElements.value.at(-1)!;
+      middle.x = 0.1;
+      middle.w = 0.1;
+      form.editor.selection.set(['a', 'b', middle.id]);
 
       form.distributeSelection('x');
 
-      expect(slotBounds(form.activeSlots.value[2]!, form.state.paper).minX).toBeCloseTo(65);
+      expect(middle.x).toBeCloseTo(0.45);
     });
   });
 
-  describe('copySlots', () => {
-    it('keeps the selected slots for pasting', () => {
+  describe('copyElements', () => {
+    it('keeps the selected elements for pasting', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.copySlots();
-      form.setActivePage(1);
+      form.selectLayer('a', false);
 
-      form.pasteSlots();
+      form.copyElements();
+      form.pasteElements();
 
-      expect(form.activeSlots.value).toHaveLength(2);
+      expect(form.pageElements.value).toHaveLength(3);
+      expect(form.pageElements.value.at(-1)?.slot?.photoIndex).toBe(4);
     });
   });
 
-  describe('pasteSlots', () => {
-    it('adds shifted, unlocked copies and selects them', () => {
+  describe('pasteElements', () => {
+    it('adds shifted copies with new IDs and shifts the next copies further', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.toggleLock();
-      form.copySlots();
+      form.selectLayer('a', false);
+      form.copyElements();
 
-      form.pasteSlots();
+      form.pasteElements();
+      form.pasteElements();
 
-      const pasted = form.activeSlots.value[2]!;
-      expect(slotBounds(pasted, form.state.paper).minX).toBeCloseTo(5);
-      expect(pasted.locked).toBe(false);
-      expect([...form.editor.selection.selected.value]).toEqual([2]);
+      const [first, second] = form.pageElements.value.slice(-2);
+      expect(first!.id).not.toBe('a');
+      expect(first!.x * 100).toBeCloseTo(5);
+      expect(second!.x * 100).toBeCloseTo(10);
+      expect([first!.slot?.photoIndex, second!.slot?.photoIndex]).toEqual([4, 5]);
     });
 
-    it('shifts the next copies further', () => {
+    it('adds no copies beyond the most slots a page holds and tells why', () => {
       const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.copySlots();
-      form.pasteSlots();
+      form.applyLayout(fullLayout());
+      form.selectLayer('s0', false);
+      form.copyElements();
 
-      form.pasteSlots();
+      form.pasteElements();
 
-      expect(slotBounds(form.activeSlots.value[3]!, form.state.paper).minX).toBeCloseTo(10);
+      expect(form.pageElements.value).toHaveLength(LAYOUT_KINDS.slot.count!.max!);
+      expect(toast.add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'pages.editor.slotLimit',
+        }),
+      );
     });
 
     it('ignores an empty clipboard', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
 
-      form.pasteSlots();
+      form.pasteElements();
 
-      expect(form.activeSlots.value).toHaveLength(2);
+      expect(form.pageElements.value).toHaveLength(2);
     });
   });
 
-  describe('duplicateSlots', () => {
-    it('adds shifted copies of the selected slots and selects them', () => {
+  describe('duplicateElements', () => {
+    it('adds shifted copies of the selected elements and selects them', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.editor.selection.selectAll();
+      form.selectLayer('a', false);
 
-      form.duplicateSlots();
+      form.duplicateElements();
 
-      expect(form.activeSlots.value).toHaveLength(4);
-      expect([...form.editor.selection.selected.value]).toEqual([2, 3]);
+      const copy = form.pageElements.value.at(-1)!;
+      expect(copy.id).not.toBe('a');
+      expect(form.editor.selection.active.value).toBe(copy.id);
     });
   });
 
@@ -962,68 +1182,69 @@ describe('provideLayoutForm', () => {
     it('shows the other page and clears the selection', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
+      form.selectLayer('a', false);
 
       form.setActivePage(1);
 
-      expect(form.activeSlots.value).toHaveLength(1);
+      expect(ids(form.pageElements.value)).toEqual(['c']);
       expect(form.editor.selection.selected.value.size).toBe(0);
     });
   });
 
   describe('addPage', () => {
-    it('adds a page and shows it', () => {
+    it('adds a page with a slot for the next photo and shows it', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
 
       form.addPage();
 
-      expect(form.state.pages).toHaveLength(3);
       expect(form.activePageIndex.value).toBe(2);
+      expect(form.pageElements.value[0]?.slot?.photoIndex).toBe(4);
+    });
+
+    it('shows the last page left once undo takes the added page away', async () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.addPage();
+
+      form.editor.history.undo();
+      await nextTick();
+
+      expect(form.activePageIndex.value).toBe(1);
+      expect(ids(form.pageElements.value)).toEqual(['c']);
+    });
+
+    it('adds no page beyond the most a layout holds', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      for (let page = 2; page < LAYOUT_LIMITS.pages; page++) form.addPage();
+
+      form.addPage();
+
+      expect(form.canAddPage.value).toBe(false);
+      expect(form.state.pages).toHaveLength(LAYOUT_LIMITS.pages);
     });
   });
 
   describe('removeActivePage', () => {
-    it('removes the shown page and shows the page before it', () => {
+    it('removes the shown page and numbers the remaining slots without gaps', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
-      form.addPage();
-
-      form.removeActivePage();
-
-      expect(form.state.pages).toHaveLength(2);
-      expect(form.activePageIndex.value).toBe(1);
-    });
-
-    it('keeps the last page', () => {
-      const form = mountForm();
-      form.applyLayout(storedLayout());
-      form.addPage();
-      form.removeActivePage();
-      form.removeActivePage();
 
       form.removeActivePage();
 
       expect(form.state.pages).toHaveLength(1);
+      expect(ids(form.pageElements.value)).toEqual(['c']);
+      expect(photoIndices(form)).toEqual([1]);
     });
-  });
 
-  describe('brandingFontSizePt', () => {
-    it('shows the default caption size while the layout sets none', () => {
+    it('keeps the last page', () => {
       const form = mountForm();
+      form.startNewLayout();
 
-      form.applyLayout(storedLayout());
+      form.removeActivePage();
 
-      expect(form.brandingFontSizePt.value).toBe(14);
-    });
-  });
-
-  describe('brandingColor', () => {
-    it('shows the default caption color while the layout sets none', () => {
-      const form = mountForm();
-
-      form.applyLayout(storedLayout());
-
-      expect(form.brandingColor.value).toBe('#000000');
+      expect(form.state.pages).toHaveLength(1);
     });
   });
 

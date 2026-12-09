@@ -15,14 +15,14 @@ const open = defineModel<boolean>('open', {
 const { t } = useI18n();
 
 // The number of steps of the guide in the locales
-const STEP_COUNT = 6;
+const STEP_COUNT = 5;
 
 const steps = computed(() =>
   Array.from(
     {
       length: STEP_COUNT,
     },
-    (_, index) => t(`pages.layouts.guide.steps.${index + 1}`),
+    (_, index) => t(`pages.editor.guide.steps.${index + 1}`),
   ),
 );
 
@@ -30,31 +30,31 @@ const steps = computed(() =>
 const shortcuts = computed<HelpShortcut[]>(() => [
   ...objectKeys(LAYOUT_EDITOR_SHORTCUTS).map((shortcut) => ({
     keys: shortcutKeys(LAYOUT_EDITOR_SHORTCUTS[shortcut]),
-    label: t(`pages.layouts.guide.shortcuts.${shortcut}`),
+    label: t(`pages.editor.guide.shortcuts.${shortcut}`),
   })),
   {
     keys: ['1', '…', '9'],
-    label: t('pages.layouts.guide.shortcuts.selectSlot'),
+    label: t('pages.editor.guide.shortcuts.selectSlot'),
   },
   {
     keys: ['arrows'],
-    label: t('pages.layouts.guide.shortcuts.nudge'),
+    label: t('pages.editor.guide.shortcuts.nudge'),
   },
   {
     keys: ['shift', 'arrows'],
-    label: t('pages.layouts.guide.shortcuts.nudgeLarge'),
+    label: t('pages.editor.guide.shortcuts.nudgeLarge'),
   },
   {
     keys: ['shift'],
-    label: t('pages.layouts.guide.shortcuts.shiftSelect'),
+    label: t('pages.editor.guide.shortcuts.shiftSelect'),
   },
   {
     keys: ['shift'],
-    label: t('pages.layouts.guide.shortcuts.shiftResize'),
+    label: t('pages.editor.guide.shortcuts.shiftResize'),
   },
   {
     keys: ['alt'],
-    label: t('pages.layouts.guide.shortcuts.alt'),
+    label: t('pages.editor.guide.shortcuts.alt'),
   },
 ]);
 </script>
@@ -62,7 +62,7 @@ const shortcuts = computed<HelpShortcut[]>(() => [
 <template>
   <EditorHelpFrame v-model:open="open" :shortcuts="shortcuts">
     <template #guide>
-      <p>{{ t('pages.layouts.guide.intro') }}</p>
+      <p>{{ t('pages.editor.guide.intro') }}</p>
 
       <ol class="flex list-decimal flex-col gap-2 pl-5">
         <li v-for="(step, index) in steps" :key="index">{{ step }}</li>
@@ -70,17 +70,17 @@ const shortcuts = computed<HelpShortcut[]>(() => [
 
       <div class="flex flex-col gap-2">
         <h3 class="text-highlighted heading-card">
-          {{ t('pages.layouts.guide.layoutsTitle') }}
+          {{ t('pages.editor.guide.layoutsTitle') }}
         </h3>
-        <p>{{ t('pages.layouts.guide.layouts') }}</p>
-        <p>{{ t('pages.layouts.guide.importExport') }}</p>
+        <p>{{ t('pages.editor.guide.layouts') }}</p>
+        <p>{{ t('pages.editor.guide.importExport') }}</p>
       </div>
 
       <div class="flex flex-col gap-2">
         <h3 class="text-highlighted heading-card">
-          {{ t('pages.layouts.guide.viewTitle') }}
+          {{ t('pages.editor.guide.viewTitle') }}
         </h3>
-        <p class="whitespace-pre-line">{{ t('pages.layouts.guide.view') }}</p>
+        <p class="whitespace-pre-line">{{ t('pages.editor.guide.view') }}</p>
       </div>
     </template>
   </EditorHelpFrame>

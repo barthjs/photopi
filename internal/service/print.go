@@ -7,8 +7,8 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -55,7 +55,7 @@ type PrintOptions struct {
 	PaperSize string
 	// MediaCapacity is the number of prints per media roll, 0 turns the count of the prints left off.
 	MediaCapacity int
-	// EventName is drawn onto collages that carry branding and names the folder of the collages.
+	// EventName names the folder of the collages.
 	EventName string
 	// FilePrefix starts the file name of every collage, like the captures of a run.
 	FilePrefix string
@@ -173,11 +173,9 @@ func (s *PrintService) GetPreview(ctx context.Context, run, page int) ([]byte, e
 
 // filledPage is a page of a layout that at least one capture of a run reaches.
 type filledPage struct {
+	// index is the position of the page in the layout, starting at zero.
 	index int
-	// slots are the slots of the page that receive a capture.
-	slots []domain.LayoutSlot
-	// firstCapture is the index of the capture that fills the first slot.
-	firstCapture int
+	page  domain.LayoutPage
 }
 
 // Begin marks the print of a run as pending and reports whether the caller should start it,
@@ -327,7 +325,7 @@ func (s *PrintService) collagePages(ctx context.Context, run int, layout domain.
 		return nil, apperr.ErrNotFound
 	}
 
-	hash, err := layoutHash(layout, s.options.EventName)
+	hash, err := layoutHash(layout)
 	if err != nil {
 		return nil, err
 	}
@@ -367,33 +365,23 @@ func (s *PrintService) collagePages(ctx context.Context, run int, layout domain.
 		WidthMM:  layout.Paper.WidthMM,
 		HeightMM: layout.Paper.HeightMM,
 		DPI:      renderDPI,
-		Caption:  s.caption(layout.Branding),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("service: preparing collage of layout %q: %w", layout.Name, err)
 	}
-	defer renderer.Close()
+
+	photos := &collagePhotos{
+		runs:         s.runs,
+		capturePaths: capturePaths,
+	}
 
 	for i, page := range pages {
-		photos := make([]collage.Photo, 0, len(page.slots))
-		for slotIndex, slot := range page.slots {
-			capturePath := capturePaths[page.firstCapture+slotIndex]
-			data, err := s.runs.GetFile(ctx, capturePath)
-			if err != nil {
-				return nil, fmt.Errorf("service: reading %q: %w", capturePath, err)
-			}
-			photos = append(photos, collage.Photo{
-				Rect: collage.Rect{
-					X: slot.X,
-					Y: slot.Y,
-					W: slot.W,
-					H: slot.H,
-				},
-				Data: data,
-			})
+		items, err := photos.of(ctx, page.page.Elements)
+		if err != nil {
+			return nil, fmt.Errorf("service: preparing page %d of run %d: %w", page.index, run, err)
 		}
 
-		canvas, err := renderer.Render(ctx, photos)
+		canvas, err := renderer.Render(ctx, items)
 		if err != nil {
 			return nil, fmt.Errorf("service: rendering collage for run %d page %d: %w", run, page.index, err)
 		}
@@ -411,63 +399,32 @@ func (s *PrintService) collagePages(ctx context.Context, run int, layout domain.
 	return renderedPaths, nil
 }
 
-// caption returns the caption the branding of a layout draws, with the event name and the date filled in,
-// or nil without branding.
-func (s *PrintService) caption(branding domain.LayoutBranding) *collage.Caption {
-	if !branding.Enabled {
-		return nil
-	}
-
-	sizePt := branding.FontSizePt
-	if sizePt <= 0 {
-		sizePt = domain.DefaultBrandingFontSizePt
-	}
-
-	return &collage.Caption{
-		Text:        strings.NewReplacer("{{eventName}}", s.options.EventName, "{{date}}", time.Now().Format("02.01.2006")).Replace(branding.Template),
-		X:           branding.X,
-		Y:           branding.Y,
-		RotationDeg: branding.RotationDeg,
-		SizePt:      sizePt,
-		Color:       branding.Color,
-	}
-}
-
-// layoutHash returns a short hash of the layout and the event name its caption shows,
-// which keys the collage cache, so a changed layout or event name renders new pages.
-func layoutHash(layout domain.Layout, eventName string) (string, error) {
+// layoutHash returns a short hash of the layout, which keys the collage cache, so a changed layout renders new pages.
+func layoutHash(layout domain.Layout) (string, error) {
 	data, err := json.Marshal(layout)
 	if err != nil {
 		return "", fmt.Errorf("service: hashing layout %q: %w", layout.Name, err)
 	}
 
-	sum := sha256.New()
-	_, _ = sum.Write(data)
-	_, _ = sum.Write([]byte{0})
-	_, _ = sum.Write([]byte(eventName))
-	return hex.EncodeToString(sum.Sum(nil))[:layoutHashLength], nil
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])[:layoutHashLength], nil
 }
 
-// filledPages distributes captures over the pages of layout in order and leaves out pages without a capture.
+// filledPages returns the pages of layout with a slot whose photo is among the captures, in their order.
 func filledPages(layout domain.Layout, captures int) []filledPage {
 	var pages []filledPage
-	next := 0
 	for index, page := range layout.Pages {
-		if next >= captures {
-			break
-		}
-
-		count := min(len(page.Slots), captures-next)
-		if count == 0 {
+		filled := slices.ContainsFunc(page.Slots(), func(slot domain.LayoutElement) bool {
+			return slot.Slot.PhotoIndex <= captures
+		})
+		if !filled {
 			continue
 		}
 
 		pages = append(pages, filledPage{
-			index:        index,
-			slots:        page.Slots[:count],
-			firstCapture: next,
+			index: index,
+			page:  page,
 		})
-		next += count
 	}
 
 	return pages
@@ -582,4 +539,46 @@ func queueError(action, printerName string, err error) error {
 		return apperr.ErrNotFound
 	}
 	return fmt.Errorf("service: %s printer %q: %w", action, printerName, err)
+}
+
+// collagePhotos turns the slots of a layout into the photos of a collage.
+type collagePhotos struct {
+	runs *store.RunStore
+	// capturePaths are the captures of the run in their order, the first one the photo with index 1.
+	capturePaths []string
+}
+
+// of returns the photos of the slots of elements in their stacking order, the slots of a group at its place.
+// A slot whose photo the run does not have stays empty.
+func (c *collagePhotos) of(ctx context.Context, elements []domain.LayoutElement) ([]collage.Photo, error) {
+	var photos []collage.Photo
+	for _, element := range elements {
+		switch element.Kind {
+		case domain.LayoutElementSlot:
+			index := element.Slot.PhotoIndex - 1
+			if index < 0 || index >= len(c.capturePaths) {
+				continue
+			}
+			data, err := c.runs.GetFile(ctx, c.capturePaths[index])
+			if err != nil {
+				return nil, fmt.Errorf("reading %q: %w", c.capturePaths[index], err)
+			}
+			photos = append(photos, collage.Photo{
+				Rect: collage.Rect{
+					X: element.X,
+					Y: element.Y,
+					W: element.W,
+					H: element.H,
+				},
+				Data: data,
+			})
+		case domain.LayoutElementGroup:
+			children, err := c.of(ctx, element.Group.Children)
+			if err != nil {
+				return nil, err
+			}
+			photos = append(photos, children...)
+		}
+	}
+	return photos, nil
 }

@@ -4,8 +4,8 @@
     "nav": {
       "config": "Config",
       "dashboard": "Dashboard",
+      "editor": "Editor",
       "gallery": "Gallery",
-      "layouts": "Layouts",
       "system": "System"
     },
     "openApp": "Open app",
@@ -14,6 +14,7 @@
   "common": {
     "back": "Back",
     "cancel": "Cancel",
+    "close": "Close",
     "confirm": "Confirm",
     "copyFailed": "Copying failed",
     "create": "Create",
@@ -22,11 +23,13 @@
     "discardDescription": "Your unsaved changes will be lost.",
     "discardTitle": "Discard changes?",
     "docs": "Documentation",
+    "done": "Done",
     "help": "Help",
     "hidePassword": "Hide password",
     "keepSecret": "Keep the saved value",
     "ok": "OK",
     "pickColor": "Pick a color",
+    "remove": "Remove",
     "removeSecret": "Remove the saved value",
     "repository": "Source code",
     "reset": "Reset",
@@ -47,12 +50,14 @@
       "top": "Align top edges"
     },
     "collapse": "Collapse",
+    "contextBar": "Selection",
     "distribute": {
       "x": "Distribute horizontally",
       "y": "Distribute vertically"
     },
     "draft": {
       "description": "This browser holds changes that were not saved yet. Restore takes them over, discard deletes them.",
+      "discard": "Discard",
       "restore": "Restore",
       "title": "Restore unsaved changes?"
     },
@@ -60,6 +65,11 @@
     "exitViewMode": "Leave the view mode",
     "expand": "Expand",
     "fullscreen": "Fullscreen",
+    "grid": {
+      "step": "Distance ({unit})",
+      "subdivisions": "Subdivisions",
+      "title": "Grid"
+    },
     "guideLines": {
       "clear": "Remove all guides"
     },
@@ -77,20 +87,31 @@
       "show": "Show",
       "unlock": "Unlock"
     },
+    "layers": {
+      "collapse": "Collapse group",
+      "expand": "Expand group",
+      "rename": "Name"
+    },
+    "nothingSelected": "Nothing selected",
     "redo": "Redo",
     "resetZoom": "Fit canvas",
     "resizeSidebar": "Change the width of the settings, a double click restores it",
+    "reverseNumbers": "Reverse numbers",
+    "selectAllOfKind": "Select all of this kind",
+    "settings": "Settings",
     "shortcuts": {
+      "actualSize": "Zoom to the actual size",
       "clearSelection": "Clear the selection",
       "constrain": "Hold while dragging to move only horizontally or vertically",
       "fullscreen": "Show the toolbar, the canvas, and the settings in fullscreen, Esc ends it",
       "grid": "Show or hide the grid",
       "guides": "Show or hide the guides",
+      "handTool": "Choose the hand tool",
       "help": "Open this help",
       "image": "Choose an image",
       "loupe": "Switch the loupe on or off",
       "noSnapping": "Hold while dragging to place without magnets",
-      "pan": "Hold and drag to move the canvas, or drag with the right or middle mouse button",
+      "pan": "Hold and drag to move the canvas, or drag with the middle mouse button or the hand tool",
       "panSideways": "Move the canvas sideways",
       "panWheel": "Move the canvas, also with two fingers on the touchpad",
       "preview": "Show or hide the preview",
@@ -100,22 +121,40 @@
       "rulers": "Show or hide the rulers",
       "save": "Save",
       "selectAll": "Select all",
+      "selectTool": "Choose the select tool",
       "sidebar": "Show or hide the settings beside the canvas",
       "snapping": "Turn the magnets on or off",
       "undo": "Undo",
       "viewMode": "View mode: show the content without editing aids",
       "zoom": "Zoom around the pointer, also by pinching on the touchpad",
       "zoomIn": "Zoom in",
+      "zoomInAlternative": "Zoom in",
       "zoomOut": "Zoom out",
-      "zoomToSelection": "Zoom to the selection"
+      "zoomToSelection": "Zoom to the selection",
+      "zoomTool": "Choose the zoom tool, a click zooms in, with Alt out"
     },
     "shortcutsTab": "Shortcuts and mouse",
     "showSidebar": "Show settings",
+    "tools": {
+      "hand": "Move canvas",
+      "handTooltip": "Move canvas, or hold Space",
+      "select": "Select",
+      "zoom": "Zoom"
+    },
     "transform": {
+      "empty": "Select an unlocked object to place it here.",
       "height": "Height ({unit})",
+      "heightShort": "H",
+      "lockRatio": "Lock aspect ratio",
+      "rotationDeg": "Rotation (°)",
+      "title": "Transform",
+      "unlockRatio": "Unlock aspect ratio",
       "width": "Width ({unit})",
+      "widthShort": "W",
       "x": "X ({unit})",
-      "y": "Y ({unit})"
+      "xShort": "X",
+      "y": "Y ({unit})",
+      "yShort": "Y"
     },
     "undo": "Undo",
     "view": {
@@ -124,7 +163,8 @@
       "loupe": "Loupe",
       "preview": "Preview",
       "rulers": "Rulers",
-      "snapping": "Magnets"
+      "snapping": "Magnets",
+      "title": "View"
     },
     "viewMode": "View mode",
     "zoomIn": "Zoom in",
@@ -155,13 +195,6 @@
       "language": "Language",
       "name": "Application name",
       "secret": "Admin password"
-    },
-    "branding": {
-      "color": "Color",
-      "enabled": "Show branding",
-      "fontSizePt": "Font size (pt)",
-      "rotationDeg": "Rotation (°)",
-      "template": "Text template"
     },
     "camera": {
       "analogueGain": "Analogue gain",
@@ -217,6 +250,7 @@
     "name": "Name",
     "paper": {
       "heightMM": "Height (mm)",
+      "safeMarginMM": "Safe margin (mm)",
       "widthMM": "Width (mm)"
     },
     "password": "Password",
@@ -387,7 +421,7 @@
       },
       "capture": {
         "adminEmailHint": "Shown to a guest with their run number when sending their photos by email fails.",
-        "eventNameHint": "Appears in the emails to guests and in the branding of the layouts.",
+        "eventNameHint": "Appears in the emails to guests and in the texts of the layouts.",
         "saveOriginalsHint": "Also stores a copy of each photo without the overlay while an overlay is active. Guests never receive these originals, the gallery can download them."
       },
       "file": {
@@ -533,6 +567,114 @@
       "title": "Dashboard",
       "uptime": "Application uptime"
     },
+    "editor": {
+      "addPage": "Add page",
+      "addSlot": "Add slot",
+      "context": {
+        "copy": "Copy",
+        "duplicate": "Duplicate",
+        "hide": "Hide",
+        "order": "Order",
+        "paste": "Paste"
+      },
+      "deleteConfirmText": "This layout will be permanently deleted.",
+      "deleteConfirmTitle": "Delete layout?",
+      "deleteInUse": "This layout is selected in the print settings and cannot be deleted. Choose a different layout there first.",
+      "document": "Document",
+      "documentSetup": "Document setup",
+      "download": "Export",
+      "draft": "Draft",
+      "element": {
+        "name": "Name",
+        "namePlaceholder": "Name"
+      },
+      "file": "File",
+      "group": "Group",
+      "guide": {
+        "importExport": "Export saves the layout with all unsaved changes as a JSON file. Import opens such a file as a new layout. Saving it replaces a layout with the same name.",
+        "intro": "The layout editor arranges the photos of a run on the paper of the printer. Positions and sizes are in millimeters of the paper, so the print matches the editor.",
+        "layouts": "A layout arranges the photos of a run in slots on the paper of the printer, together with texts and images. The print settings choose which layout is printed and shared.",
+        "layoutsTitle": "Layouts",
+        "shortcuts": {
+          "alt": "Hold while moving to duplicate the objects, while resizing to scale from the center",
+          "bringForward": "Move the selected objects one layer up",
+          "bringToFront": "Move the selected objects to the top",
+          "copy": "Copy the selected objects",
+          "documentSetup": "Set up the name, the paper, and the safe margin of the layout",
+          "duplicate": "Duplicate the selected objects, shifted",
+          "group": "Group the selected objects",
+          "lock": "Lock or unlock the selected objects",
+          "nextElement": "Select the next object",
+          "nudge": "Move the selected objects by 1 millimeter",
+          "nudgeLarge": "Move the selected objects by 10 millimeters",
+          "paste": "Paste the copied objects, shifted",
+          "previousElement": "Select the previous object",
+          "remove": "Remove the selected objects",
+          "removeAlternative": "Remove the selected objects",
+          "selectSlot": "Select the slot of the page with the photo number",
+          "sendBackward": "Move the selected objects one layer down",
+          "sendToBack": "Move the selected objects to the bottom",
+          "shiftResize": "Hold while resizing to keep the ratio",
+          "shiftSelect": "Click with Shift, Ctrl, or Cmd held to add an object to the selection or remove it. Drag on the empty canvas to select every unlocked object it touches. A double click enters a group or edits a text.",
+          "slotTool": "Choose the slot tool",
+          "ungroup": "Ungroup the selected groups"
+        },
+        "steps": {
+          "1": "Choose a layout, or create a new one with its name, its paper, and the number of slots, which fill the paper in an even grid.",
+          "2": "Change the name, the paper size, and the safe margin later in the document setup of the file menu.",
+          "3": "Add slots with the slot tool on the left. Drag a slot to move it and its corners to resize it, or enter exact millimeters in the transform panel beside the canvas.",
+          "4": "Add pages if a run takes more photos than one page holds. Each slot shows the photo with its number, counted over all pages.",
+          "5": "Save, then choose the layout in the print settings."
+        },
+        "view": "These aids only exist in the editor and are not part of the layout.\n\nThe grid shows steps of 10 millimeters, the rulers show millimeters on the paper, and lines show the coordinates of the pointer while dragging. With magnets, dragged objects snap onto the edges and centers of the other objects and of the paper, and a line shows the alignment. Holding Ctrl or Cmd places freely. While resizing, a loupe magnifies the area around the corner, which the toolbar can switch off. A click on a ruler places a guide across it that follows a drag: the top ruler places vertical guides, the left one horizontal guides. Objects snap to guides. A guide disappears when it is dragged back onto the ruler or double-clicked, all of them through the eraser in the toolbar. While moving, lines with measures show the distances to the neighbors, and even distances snap.\n\nThe preview shows the page as printed and keeps the objects above it editable. The view mode shows the page as printed and without the aids.\n\nA sample photo appears in every slot the way the print crops it: from the center to the aspect ratio of the slot. It is kept in this browser for each saved layout, never uploaded, and never printed. Its opacity can be set in the toolbar.\n\nA locked object cannot be moved or resized and is skipped by the selection rectangle and the alignment. The align menu lines up the selected objects at an edge or a center line, or spaces them evenly. A single object is aligned with the paper.\n\nThe layers list the objects of the page, the topmost first. Dragging changes the order, a double click renames, the eye hides an object for editing, the lock locks it.\n\nThe tool column on the left selects, moves the canvas with the hand, zooms with a click and out with Alt, or draws a new slot: drag to set its box, or click to place it in its default size. The chosen tool is filled. A right click opens the actions of the selection, such as copying, the order, grouping, and aligning. The grid button sets the distance of the grid and its subdivision, and objects snap to its lines while it shows. The safe margin of the paper shows as a dashed frame.\n\nThe context bar below the toolbar shows the fields and actions of the selection, such as the name, the photo, and the shape of the slots, and selects all objects of the kind. Several slots are edited together. Beside the canvas, the transform panel shows the position and size of the selection, and the layers list all objects. A click on the name of a panel collapses it.",
+        "viewTitle": "Display aids"
+      },
+      "import": "Import",
+      "importError": "{name} is not a layout file.",
+      "importReplace": "Import",
+      "importReplaceDescription": "A layout with the name \"{name}\" already exists. Saving the imported layout replaces it.",
+      "importReplaceTitle": "Replace layout?",
+      "kind": {
+        "group": "Group"
+      },
+      "layers": "Layers",
+      "layoutExists": "A layout with this name already exists.",
+      "lockRatio": "Lock aspect ratio",
+      "multipleSelected": "{n} objects selected",
+      "new": "New",
+      "newLayout": "New layout",
+      "newSlots": "Slots",
+      "newSlotsHint": "The slots fill the paper in an even grid and can be moved, added, and removed afterwards.",
+      "pageLabel": "Page {n}",
+      "removeLastSlotConfirm": "This is the last slot of this page. Remove it anyway?",
+      "removeLastSlotTitle": "Remove the last slot?",
+      "removePage": "Remove page",
+      "renameInUse": "This layout is selected in the print settings and cannot be renamed. Choose a different layout there first.",
+      "reverseNumbersHint": "Turns the photo numbers of all slots around, so the last photo of a run fills the first slot.",
+      "safeMarginHint": "A guide for the edge a printer may cut off. Printing ignores it.",
+      "sampleImage": "Sample photo",
+      "saveSuccess": "Layout saved",
+      "selectLabel": "Layout",
+      "selectPlaceholder": "Select a layout",
+      "slot": {
+        "photoIndex": "Photo"
+      },
+      "slotLabel": "Slot {n}",
+      "slotLimit": "A page holds at most {max} slots.",
+      "slotRatioCurrent": "Aspect ratio: {ratio}",
+      "slotRatioCustom": "Custom ratio",
+      "slotRatioCustomPlaceholder": "Custom, e.g. 5:4",
+      "stack": {
+        "back": "Send to back",
+        "backward": "Send backward",
+        "forward": "Bring forward",
+        "front": "Bring to front"
+      },
+      "title": "Editor",
+      "toggleLock": "Lock or unlock",
+      "ungroup": "Ungroup",
+      "unlockRatio": "Unlock aspect ratio"
+    },
     "gallery": {
       "currentEvent": "current",
       "deleteConfirmText": "This permanently deletes every photo of this run with its originals. Files already uploaded to Nextcloud remain there.",
@@ -563,90 +705,6 @@
       "downloadZip": "Download all as zip",
       "loadError": "These photos could not be loaded.",
       "title": "Your photos"
-    },
-    "layouts": {
-      "addPage": "Add page",
-      "addSlot": "Add slot",
-      "brandingPreviewEventName": "Sample event",
-      "brandingTemplateHint": "Available placeholders:",
-      "changed": "Changed",
-      "deleteConfirmText": "This layout will be permanently deleted.",
-      "deleteConfirmTitle": "Delete layout?",
-      "deleteInUse": "This layout is selected in the print settings and cannot be deleted. Choose a different layout there first.",
-      "download": "Download",
-      "draft": "Draft",
-      "guide": {
-        "importExport": "Download saves the layout with all unsaved changes as a JSON file. Import opens such a file as a new layout. Saving it replaces a layout with the same ID.",
-        "intro": "The layout editor arranges the photos of a run on the paper of the printer. Positions and sizes are in millimeters of the paper, so the print matches the editor.",
-        "layouts": "A layout arranges the photos of a run in slots on the paper of the printer, in the order they were taken and with an optional branding. The print settings choose which layout is printed and shared.",
-        "layoutsTitle": "Layouts",
-        "shortcuts": {
-          "addSlot": "Add a slot",
-          "alt": "Hold while moving to duplicate the slots, while resizing to scale from the center",
-          "copy": "Copy the selected slots",
-          "duplicate": "Duplicate the selected slots, shifted",
-          "lock": "Lock or unlock the selected slots",
-          "nextSlot": "Select the next slot",
-          "nudge": "Move the selected slots by 1 millimeter",
-          "nudgeLarge": "Move the selected slots by 10 millimeters",
-          "paste": "Paste the copied slots, shifted",
-          "previousSlot": "Select the previous slot",
-          "removeSlots": "Remove the selected slots",
-          "removeSlotsAlternative": "Remove the selected slots",
-          "selectSlot": "Select a slot of the page",
-          "shiftResize": "Hold while resizing to keep the ratio",
-          "shiftSelect": "Click with Shift, Ctrl, or Cmd held to add a slot to the selection or remove it. Drag on the empty canvas to select every unlocked slot it touches."
-        },
-        "steps": {
-          "1": "Choose a layout or create a new one, and give it a name.",
-          "2": "Set the paper size to the paper of the printer, or choose one of the common sizes.",
-          "3": "Add a slot for every photo. Drag a slot to move it and its corners to resize it, or enter exact millimeters in the settings beside the canvas.",
-          "4": "Add pages if a run takes more photos than one page holds. A run continues on the next page once the slots of one are filled.",
-          "5": "Turn on the branding to print the name of the event and the date, and drag it to its place on the page.",
-          "6": "Save, then choose the layout in the print settings."
-        },
-        "view": "These aids only exist in the editor and are not part of the layout.\n\nThe grid shows steps of 10 millimeters, the rulers show millimeters on the paper, and lines show the coordinates of the pointer while dragging. With magnets, dragged slots snap onto the edges and centers of the other slots and of the paper, and a line shows the alignment. Holding Ctrl or Cmd places freely. While resizing, a loupe magnifies the area around the corner, which the toolbar can switch off. A click on a ruler places a guide across it that follows a drag: the top ruler places vertical guides, the left one horizontal guides. Slots snap to guides. A guide disappears when it is dragged back onto the ruler or double-clicked, all of them through the eraser in the toolbar. While moving, lines with measures show the distances to the neighbors, and even distances snap.\n\nThe preview shows the page as printed and keeps the slots above it editable. The view mode shows the page as printed and without the aids.\n\nA sample photo appears in every slot the way the print crops it: from the center to the aspect ratio of the slot. It is kept in this browser for each saved layout, never uploaded, and never printed. Its opacity can be set in the toolbar.\n\nA locked slot cannot be moved or resized and is skipped by the selection rectangle and the alignment. The align menu lines up the selected slots at an edge or a center line, or spaces them evenly. A single slot is aligned with the paper.\n\nThe list of the slots shows the order in which the photos of a run fill them. Dragging changes the order, the eye hides a slot for editing, the lock locks it. With several slots selected, position and size move and scale them together.",
-        "viewTitle": "Display aids"
-      },
-      "import": "Import layout",
-      "importError": "{name} is not a layout file.",
-      "importReplace": "Import",
-      "importReplaceDescription": "A layout with the name \"{name}\" already exists. Saving the imported layout replaces it.",
-      "importReplaceTitle": "Replace layout?",
-      "layoutExists": "A layout with this name already exists.",
-      "lockRatio": "Lock aspect ratio",
-      "lockSlot": "Lock slot",
-      "multipleSelected": "{n} slots selected",
-      "new": "New",
-      "newLayout": "New layout",
-      "noSlots": "This page has no slots yet.",
-      "pageLabel": "Page {n}",
-      "panel": {
-        "branding": "Branding",
-        "layout": "Layout",
-        "slot": "Slot"
-      },
-      "removeLastSlotConfirm": "This is the last slot of this page. Remove it anyway?",
-      "removeLastSlotTitle": "Remove the last slot?",
-      "removePage": "Remove page",
-      "removeSlot": "Remove slot",
-      "renameInUse": "This layout is selected in the print settings and cannot be renamed. Choose a different layout there first.",
-      "sampleImage": "Sample photo",
-      "saveSuccess": "Layout saved",
-      "selectLabel": "Layout",
-      "selectPlaceholder": "Select a layout",
-      "slot": {
-        "hMm": "Height (mm)",
-        "wMm": "Width (mm)",
-        "xMm": "Position X (mm)",
-        "yMm": "Position Y (mm)"
-      },
-      "slotLabel": "Slot {n}",
-      "slotRatioCurrent": "Aspect ratio: {ratio}",
-      "slotRatioCustomPlaceholder": "Custom ratio, e.g. 4:3",
-      "title": "Layouts",
-      "unlockRatio": "Unlock aspect ratio",
-      "unlockSlot": "Unlock slot"
     },
     "login": {
       "submit": "Log in",
@@ -832,6 +890,7 @@
   "validation": {
     "email": "Please enter a valid email address.",
     "excludesall": "{field} must not contain the characters {param}.",
+    "exists": "{field} does not exist.",
     "explicit_origins": "{field} requires explicit origins instead of *.",
     "gt": "{field} must be greater than {param}.",
     "gte": "{field} must be at least {param}.",
@@ -842,11 +901,14 @@
     "lte": "{field} must be at most {param}.",
     "max": "{field} must be at most {param}.",
     "max_array": "{field} must have at most {param} entries.",
+    "max_depth": "{field} is nested too deep.",
     "max_string": "{field} must be at most {param} characters.",
     "min": "{field} must be at least {param}.",
     "min_array": "{field} must have at least {param} entries.",
     "min_string": "{field} must be at least {param} characters.",
     "networks": "{field} must list IP addresses or CIDR ranges, separated by commas.",
+    "not_rotatable": "{field} cannot be turned.",
+    "on_page": "{field} reaches beyond the edge.",
     "oneof": "{field} must be one of: {param}.",
     "origin": "{field} must be * or an origin like https://example.com, without a path.",
     "required": "{field} is required.",
@@ -856,6 +918,7 @@
     "resolution_too_high": "{field} must be at most {param} pixels.",
     "rgbcolor": "{field} must be a color like #ff8800.",
     "too_large": "{field} is too large.",
+    "unique": "{field} must not contain duplicates.",
     "unsupported_type": "{field} has an unsupported file type."
   }
 }

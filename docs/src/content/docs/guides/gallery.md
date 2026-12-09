@@ -2,7 +2,7 @@
 title: Gallery
 description: Browse, download, and delete the photos of past runs.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 The gallery shows the runs of one event as a timeline, the most recent first,

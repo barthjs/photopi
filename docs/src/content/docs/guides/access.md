@@ -2,7 +2,7 @@
 title: Login and network access
 description: Protect the web interface, serve it over HTTPS, and run it behind a reverse proxy.
 sidebar:
-  order: 10
+  order: 11
 ---
 
 PhotoPi is meant for a local network. This page describes the login, HTTPS, and what to set when a reverse proxy
@@ -10,10 +10,10 @@ or another website sits in front of it.
 
 ## Login
 
-| Pages                                                             | Login        |
-| ----------------------------------------------------------------- | ------------ |
-| Dashboard, configuration page, gallery, Layouts page, System page | Required     |
-| Screens for the guests, shared links                              | Not required |
+| Pages                                                            | Login        |
+| ---------------------------------------------------------------- | ------------ |
+| Dashboard, configuration page, gallery, Editor page, System page | Required     |
+| Screens for the guests, shared links                             | Not required |
 
 - The password is the setting `APP_SECRET`. Without it, the login accepts an empty password.
 - Set a password whenever PhotoPi is reachable from a network you do not control.

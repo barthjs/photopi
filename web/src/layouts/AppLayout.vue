@@ -37,7 +37,8 @@ const router = useRouter();
 const authStore = useAuthStore();
 const metaStore = useMetaStore();
 
-// From lg up, a page that fills the viewport keeps its height inside the panel, so its table scrolls on its own
+// Every page fills the panel, so its last section can grow to the bottom.
+// From lg up, a page that fills the viewport keeps its height inside the panel, so its table scrolls on its own.
 const fillViewport = computed(() => {
   const fill = route.meta.fillViewport;
   return typeof fill === 'function' ? fill(route) : !!fill;
@@ -61,10 +62,10 @@ const navItems = computed<NavigationMenuItem[]>(() => [
     },
   },
   {
-    label: t('admin.nav.layouts'),
+    label: t('admin.nav.editor'),
     icon: 'i-lucide-layout-grid',
     to: {
-      name: 'layouts',
+      name: 'editor',
     },
   },
   {
@@ -150,7 +151,7 @@ const { mutate: logout, pending: loggingOut } = useMutation(async () => authStor
       </div>
     </template>
 
-    <div class="flex flex-col" :class="{ 'lg:min-h-0 lg:flex-1': fillViewport }">
+    <div class="flex flex-1 flex-col" :class="{ 'lg:min-h-0': fillViewport }">
       <RouterView />
     </div>
   </AppFrame>

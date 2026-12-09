@@ -61,7 +61,7 @@ describe('routes', () => {
     expect(hasKey(de, titleKey ?? '')).toBe(true);
   });
 
-  it.each(['dashboard', 'config', 'gallery', 'layouts', 'system'])(
+  it.each(['dashboard', 'config', 'gallery', 'editor', 'system'])(
     'shows %s in the admin layout',
     (name) => {
       const layout = routes.find((record) => record.component === AppLayout);
@@ -70,7 +70,7 @@ describe('routes', () => {
     },
   );
 
-  it.each(['dashboard', 'config', 'gallery', 'layouts', 'system'])(
+  it.each(['dashboard', 'config', 'gallery', 'editor', 'system'])(
     'requires a login for %s',
     (name) => {
       const meta = byName.get(name)?.meta;
@@ -94,7 +94,7 @@ describe('routes', () => {
 
   it('gives only the layout editor the viewport height', () => {
     for (const [name, route] of byName) {
-      const expected = name === 'layouts' ? true : undefined;
+      const expected = name === 'editor' ? true : undefined;
       expect(route.meta?.fillViewport).toBe(expected);
     }
   });

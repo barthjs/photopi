@@ -4,8 +4,8 @@
     "nav": {
       "config": "Konfiguration",
       "dashboard": "Dashboard",
+      "editor": "Editor",
       "gallery": "Galerie",
-      "layouts": "Layouts",
       "system": "System"
     },
     "openApp": "App öffnen",
@@ -14,6 +14,7 @@
   "common": {
     "back": "Zurück",
     "cancel": "Abbrechen",
+    "close": "Schließen",
     "confirm": "Bestätigen",
     "copyFailed": "Kopieren fehlgeschlagen",
     "create": "Anlegen",
@@ -22,11 +23,13 @@
     "discardDescription": "Deine ungespeicherten Änderungen gehen verloren.",
     "discardTitle": "Änderungen verwerfen?",
     "docs": "Dokumentation",
+    "done": "Fertig",
     "help": "Hilfe",
     "hidePassword": "Passwort verbergen",
     "keepSecret": "Gespeicherten Wert behalten",
     "ok": "OK",
     "pickColor": "Farbe wählen",
+    "remove": "Entfernen",
     "removeSecret": "Gespeicherten Wert entfernen",
     "repository": "Quellcode",
     "reset": "Zurücksetzen",
@@ -47,12 +50,14 @@
       "top": "Obere Kanten ausrichten"
     },
     "collapse": "Einklappen",
+    "contextBar": "Auswahl",
     "distribute": {
       "x": "Waagrecht verteilen",
       "y": "Senkrecht verteilen"
     },
     "draft": {
       "description": "In diesem Browser liegen Änderungen, die noch nicht gespeichert wurden. Wiederherstellen übernimmt sie, Verwerfen löscht sie.",
+      "discard": "Verwerfen",
       "restore": "Wiederherstellen",
       "title": "Ungespeicherte Änderungen wiederherstellen?"
     },
@@ -60,6 +65,11 @@
     "exitViewMode": "Ansichtsmodus verlassen",
     "expand": "Aufklappen",
     "fullscreen": "Vollbild",
+    "grid": {
+      "step": "Abstand ({unit})",
+      "subdivisions": "Unterteilung",
+      "title": "Raster"
+    },
     "guideLines": {
       "clear": "Alle Hilfslinien entfernen"
     },
@@ -77,20 +87,31 @@
       "show": "Einblenden",
       "unlock": "Entsperren"
     },
+    "layers": {
+      "collapse": "Gruppe zuklappen",
+      "expand": "Gruppe aufklappen",
+      "rename": "Name"
+    },
+    "nothingSelected": "Nichts ausgewählt",
     "redo": "Wiederholen",
     "resetZoom": "Leinwand einpassen",
     "resizeSidebar": "Breite der Einstellungen ändern, Doppelklick stellt sie zurück",
+    "reverseNumbers": "Nummern umkehren",
+    "selectAllOfKind": "Alle dieser Art auswählen",
+    "settings": "Einstellungen",
     "shortcuts": {
+      "actualSize": "Auf Originalgröße zoomen",
       "clearSelection": "Auswahl aufheben",
       "constrain": "Beim Ziehen gedrückt halten, um nur waagrecht oder senkrecht zu verschieben",
       "fullscreen": "Werkzeugleiste, Leinwand und Einstellungen im Vollbild zeigen, Esc beendet es",
       "grid": "Raster ein- oder ausblenden",
       "guides": "Hilfslinien ein- oder ausblenden",
+      "handTool": "Hand-Werkzeug wählen",
       "help": "Diese Hilfe öffnen",
       "image": "Bild wählen",
       "loupe": "Lupe ein- oder ausschalten",
       "noSnapping": "Beim Ziehen gedrückt halten, um ohne Magnete zu platzieren",
-      "pan": "Gedrückt halten und ziehen, um die Leinwand zu verschieben, oder mit der rechten oder mittleren Maustaste ziehen",
+      "pan": "Gedrückt halten und ziehen, um die Leinwand zu verschieben, oder mit der mittleren Maustaste oder dem Hand-Werkzeug ziehen",
       "panSideways": "Leinwand waagrecht verschieben",
       "panWheel": "Leinwand verschieben, auch mit zwei Fingern auf dem Touchpad",
       "preview": "Vorschau ein- oder ausblenden",
@@ -100,22 +121,40 @@
       "rulers": "Lineale ein- oder ausblenden",
       "save": "Speichern",
       "selectAll": "Alles auswählen",
+      "selectTool": "Auswahlwerkzeug wählen",
       "sidebar": "Einstellungen neben der Leinwand ein- oder ausblenden",
       "snapping": "Magnete ein- oder ausschalten",
       "undo": "Rückgängig",
       "viewMode": "Ansichtsmodus: Inhalt ohne Bearbeitungshilfen zeigen",
       "zoom": "Um den Zeiger herum zoomen, auch mit zwei Fingern auf dem Touchpad",
       "zoomIn": "Vergrößern",
+      "zoomInAlternative": "Vergrößern",
       "zoomOut": "Verkleinern",
-      "zoomToSelection": "Auf die Auswahl zoomen"
+      "zoomToSelection": "Auf die Auswahl zoomen",
+      "zoomTool": "Zoomwerkzeug wählen, ein Klick vergrößert, mit Alt verkleinert"
     },
     "shortcutsTab": "Tastenkürzel und Maus",
     "showSidebar": "Einstellungen einblenden",
+    "tools": {
+      "hand": "Leinwand verschieben",
+      "handTooltip": "Leinwand verschieben, oder Leertaste halten",
+      "select": "Auswählen",
+      "zoom": "Zoom"
+    },
     "transform": {
+      "empty": "Wähle ein entsperrtes Objekt, um es hier zu platzieren.",
       "height": "Höhe ({unit})",
+      "heightShort": "H",
+      "lockRatio": "Seitenverhältnis sperren",
+      "rotationDeg": "Drehung (°)",
+      "title": "Transformieren",
+      "unlockRatio": "Seitenverhältnis entsperren",
       "width": "Breite ({unit})",
+      "widthShort": "B",
       "x": "X ({unit})",
-      "y": "Y ({unit})"
+      "xShort": "X",
+      "y": "Y ({unit})",
+      "yShort": "Y"
     },
     "undo": "Rückgängig",
     "view": {
@@ -124,7 +163,8 @@
       "loupe": "Lupe",
       "preview": "Vorschau",
       "rulers": "Lineale",
-      "snapping": "Magnete"
+      "snapping": "Magnete",
+      "title": "Ansicht"
     },
     "viewMode": "Ansichtsmodus",
     "zoomIn": "Vergrößern",
@@ -155,13 +195,6 @@
       "language": "Sprache",
       "name": "Anwendungsname",
       "secret": "Admin-Passwort"
-    },
-    "branding": {
-      "color": "Farbe",
-      "enabled": "Beschriftung anzeigen",
-      "fontSizePt": "Schriftgröße (pt)",
-      "rotationDeg": "Rotation (°)",
-      "template": "Textvorlage"
     },
     "camera": {
       "analogueGain": "Analoge Verstärkung",
@@ -217,6 +250,7 @@
     "name": "Name",
     "paper": {
       "heightMM": "Höhe (mm)",
+      "safeMarginMM": "Sicherheitsrand (mm)",
       "widthMM": "Breite (mm)"
     },
     "password": "Passwort",
@@ -387,7 +421,7 @@
       },
       "capture": {
         "adminEmailHint": "Wird einem Gast mit seiner Durchgangsnummer angezeigt, wenn der Versand seiner Fotos per E-Mail fehlschlägt.",
-        "eventNameHint": "Erscheint in den E-Mails an Gäste und in der Beschriftung der Layouts.",
+        "eventNameHint": "Erscheint in den E-Mails an Gäste und in den Texten der Layouts.",
         "saveOriginalsHint": "Speichert bei aktivem Overlay zusätzlich eine Kopie jedes Fotos ohne Overlay. Gäste erhalten diese Originale nie, in der Galerie lassen sie sich herunterladen."
       },
       "file": {
@@ -533,6 +567,114 @@
       "title": "Dashboard",
       "uptime": "Laufzeit der Anwendung"
     },
+    "editor": {
+      "addPage": "Seite hinzufügen",
+      "addSlot": "Slot hinzufügen",
+      "context": {
+        "copy": "Kopieren",
+        "duplicate": "Duplizieren",
+        "hide": "Ausblenden",
+        "order": "Reihenfolge",
+        "paste": "Einfügen"
+      },
+      "deleteConfirmText": "Dieses Layout wird dauerhaft gelöscht.",
+      "deleteConfirmTitle": "Layout löschen?",
+      "deleteInUse": "Dieses Layout ist in den Druckeinstellungen ausgewählt und kann nicht gelöscht werden. Dort zuerst ein anderes Layout wählen.",
+      "document": "Dokument",
+      "documentSetup": "Dokument einrichten",
+      "download": "Exportieren",
+      "draft": "Entwurf",
+      "element": {
+        "name": "Name",
+        "namePlaceholder": "Name"
+      },
+      "file": "Datei",
+      "group": "Gruppieren",
+      "guide": {
+        "importExport": "Exportieren speichert das Layout mit allen ungespeicherten Änderungen als JSON-Datei. Importieren öffnet eine solche Datei als neues Layout. Beim Speichern ersetzt es ein Layout mit gleichem Namen.",
+        "intro": "Der Layout-Editor ordnet die Fotos eines Durchgangs auf dem Papier des Druckers an. Positionen und Größen sind Millimeter auf dem Papier, sodass der Druck dem Editor entspricht.",
+        "layouts": "Ein Layout ordnet die Fotos eines Durchgangs in Slots auf dem Papier des Druckers an, zusammen mit Texten und Bildern. In den Druckeinstellungen wird gewählt, welches Layout gedruckt und geteilt wird.",
+        "layoutsTitle": "Layouts",
+        "shortcuts": {
+          "alt": "Beim Verschieben gedrückt halten, um die Objekte zu duplizieren, beim Ändern der Größe, um von der Mitte aus zu skalieren",
+          "bringForward": "Ausgewählte Objekte eine Ebene nach vorn",
+          "bringToFront": "Ausgewählte Objekte ganz nach vorn",
+          "copy": "Ausgewählte Objekte kopieren",
+          "documentSetup": "Name, Papier und Sicherheitsrand des Layouts einrichten",
+          "duplicate": "Ausgewählte Objekte versetzt duplizieren",
+          "group": "Ausgewählte Objekte gruppieren",
+          "lock": "Ausgewählte Objekte sperren oder entsperren",
+          "nextElement": "Nächstes Objekt auswählen",
+          "nudge": "Ausgewählte Objekte um 1 Millimeter verschieben",
+          "nudgeLarge": "Ausgewählte Objekte um 10 Millimeter verschieben",
+          "paste": "Kopierte Objekte versetzt einfügen",
+          "previousElement": "Vorheriges Objekt auswählen",
+          "remove": "Ausgewählte Objekte entfernen",
+          "removeAlternative": "Ausgewählte Objekte entfernen",
+          "selectSlot": "Den Slot der Seite mit der Fotonummer auswählen",
+          "sendBackward": "Ausgewählte Objekte eine Ebene nach hinten",
+          "sendToBack": "Ausgewählte Objekte ganz nach hinten",
+          "shiftResize": "Beim Ändern der Größe gedrückt halten, um das Seitenverhältnis zu halten",
+          "shiftSelect": "Mit gedrückter Umschalt-, Strg- oder Cmd-Taste klicken, um ein Objekt zur Auswahl hinzuzufügen oder zu entfernen. Auf der leeren Leinwand ziehen, um alle berührten, nicht gesperrten Objekte auszuwählen. Ein Doppelklick öffnet eine Gruppe oder bearbeitet einen Text.",
+          "slotTool": "Slot-Werkzeug wählen",
+          "ungroup": "Gruppierung der ausgewählten Gruppen lösen"
+        },
+        "steps": {
+          "1": "Ein Layout wählen oder ein neues anlegen, mit Namen, Papier und der Zahl der Slots, die das Papier in einem gleichmäßigen Raster füllen.",
+          "2": "Name, Papiergröße und Sicherheitsrand lassen sich später unter „Dokument einrichten“ im Dateimenü ändern.",
+          "3": "Slots mit dem Slot-Werkzeug links hinzufügen. Slots zum Verschieben ziehen und an den Ecken in der Größe ändern, oder genaue Millimeter im Panel „Transformieren“ neben der Leinwand eingeben.",
+          "4": "Seiten hinzufügen, wenn ein Durchgang mehr Fotos aufnimmt, als eine Seite fasst. Jeder Slot zeigt das Foto mit seiner Nummer, gezählt über alle Seiten.",
+          "5": "Speichern und das Layout anschließend in den Druckeinstellungen wählen."
+        },
+        "view": "Diese Hilfen gibt es nur im Editor, sie gehören nicht zum Layout.\n\nDas Raster zeigt Schritte von 10 Millimetern, die Lineale zeigen Millimeter auf dem Papier, und Linien zeigen beim Ziehen die Koordinaten des Zeigers. Mit Magneten rasten gezogene Objekte an den Kanten und Mitten der anderen Objekte und des Papiers ein, und eine Linie zeigt die Ausrichtung. Mit gedrückter Strg- oder Cmd-Taste wird frei platziert. Beim Ändern der Größe vergrößert eine Lupe die Umgebung der Ecke, sie lässt sich in der Werkzeugleiste abschalten. Ein Klick auf ein Lineal setzt eine Hilfslinie quer dazu, die beim Ziehen mitwandert: das obere Lineal senkrechte, das linke waagrechte. Objekte rasten an Hilfslinien ein. Eine Hilfslinie verschwindet, wenn sie zurück ins Lineal gezogen oder doppelt angeklickt wird, alle zusammen über den Radierer in der Werkzeugleiste. Beim Verschieben zeigen Linien mit Maßen die Abstände zu den Nachbarn, und gleiche Abstände rasten ein.\n\nDie Vorschau zeigt die Seite wie gedruckt und lässt die Objekte darüber bearbeitbar. Der Ansichtsmodus zeigt die Seite wie gedruckt und ohne die Hilfen.\n\nEin Beispielfoto erscheint in jedem Slot, wie der Druck es zuschneidet: aus der Mitte auf das Seitenverhältnis des Slots. Es wird für jedes gespeicherte Layout in diesem Browser aufbewahrt, nie hochgeladen und nicht gedruckt. Seine Deckkraft lässt sich in der Werkzeugleiste einstellen.\n\nEin gesperrtes Objekt lässt sich nicht verschieben oder in der Größe ändern und wird bei der Rahmenauswahl und beim Ausrichten übergangen. Das Menü Ausrichten richtet die ausgewählten Objekte an einer Kante oder Mittellinie aus oder verteilt sie gleichmäßig. Ein einzelnes Objekt wird am Papier ausgerichtet.\n\nDie Ebenen listen die Objekte der Seite, das oberste zuerst. Ziehen ändert die Reihenfolge, ein Doppelklick benennt um, das Auge blendet ein Objekt zum Bearbeiten aus, das Schloss sperrt es.\n\nDie Werkzeugspalte links wählt aus, verschiebt mit der Hand die Leinwand, zoomt mit einem Klick hinein und mit Alt heraus oder zieht einen neuen Slot auf: Ziehen legt die Box fest, ein Klick setzt den Slot in seiner Standardgröße. Das gewählte Werkzeug ist gefüllt. Ein Rechtsklick öffnet die Aktionen der Auswahl, etwa Kopieren, Reihenfolge, Gruppieren und Ausrichten. Der Raster-Button stellt Abstand und Unterteilung des Rasters ein, und Objekte rasten an seinen Linien ein, solange es sichtbar ist. Der Sicherheitsrand des Papiers erscheint als gestrichelter Rahmen.\n\nDie Kontextleiste unter der Werkzeugleiste zeigt Felder und Aktionen der Auswahl, etwa Name, Foto und Form der Slots, und wählt alle Objekte der Art aus. Mehrere Slots werden gemeinsam bearbeitet. Neben der Leinwand zeigt das Panel „Transformieren“ Position und Größe der Auswahl, die Ebenen listen alle Objekte. Ein Klick auf den Namen eines Panels klappt es zu.",
+        "viewTitle": "Anzeigehilfen"
+      },
+      "import": "Importieren",
+      "importError": "{name} ist keine Layout-Datei.",
+      "importReplace": "Importieren",
+      "importReplaceDescription": "Ein Layout mit dem Namen „{name}“ existiert bereits. Beim Speichern ersetzt das importierte Layout es.",
+      "importReplaceTitle": "Layout ersetzen?",
+      "kind": {
+        "group": "Gruppe"
+      },
+      "layers": "Ebenen",
+      "layoutExists": "Ein Layout mit diesem Namen existiert bereits.",
+      "lockRatio": "Seitenverhältnis sperren",
+      "multipleSelected": "{n} Objekte ausgewählt",
+      "new": "Neu",
+      "newLayout": "Neues Layout",
+      "newSlots": "Slots",
+      "newSlotsHint": "Die Slots füllen das Papier in einem gleichmäßigen Raster und lassen sich danach verschieben, ergänzen und entfernen.",
+      "pageLabel": "Seite {n}",
+      "removeLastSlotConfirm": "Das ist der letzte Slot dieser Seite. Trotzdem entfernen?",
+      "removeLastSlotTitle": "Letzten Slot entfernen?",
+      "removePage": "Seite entfernen",
+      "renameInUse": "Dieses Layout ist in den Druckeinstellungen ausgewählt und kann nicht umbenannt werden. Dort zuerst ein anderes Layout wählen.",
+      "reverseNumbersHint": "Kehrt die Fotonummern aller Slots um, sodass das letzte Foto eines Laufs den ersten Slot füllt.",
+      "safeMarginHint": "Eine Hilfslinie für den Rand, den ein Drucker abschneiden kann. Der Druck ignoriert sie.",
+      "sampleImage": "Beispielfoto",
+      "saveSuccess": "Layout gespeichert",
+      "selectLabel": "Layout",
+      "selectPlaceholder": "Layout wählen",
+      "slot": {
+        "photoIndex": "Foto"
+      },
+      "slotLabel": "Slot {n}",
+      "slotLimit": "Eine Seite hat höchstens {max} Slots.",
+      "slotRatioCurrent": "Seitenverhältnis: {ratio}",
+      "slotRatioCustom": "Eigenes Verhältnis",
+      "slotRatioCustomPlaceholder": "Eigenes, z. B. 5:4",
+      "stack": {
+        "back": "Ganz nach hinten",
+        "backward": "Eine Ebene nach hinten",
+        "forward": "Eine Ebene nach vorn",
+        "front": "Ganz nach vorn"
+      },
+      "title": "Editor",
+      "toggleLock": "Sperren oder entsperren",
+      "ungroup": "Gruppierung lösen",
+      "unlockRatio": "Seitenverhältnis lösen"
+    },
     "gallery": {
       "currentEvent": "aktuell",
       "deleteConfirmText": "Dies löscht dauerhaft alle Fotos dieses Durchgangs samt Originalen. Bereits zu Nextcloud hochgeladene Dateien bleiben dort erhalten.",
@@ -563,90 +705,6 @@
       "downloadZip": "Alle als ZIP herunterladen",
       "loadError": "Diese Fotos konnten nicht geladen werden.",
       "title": "Deine Fotos"
-    },
-    "layouts": {
-      "addPage": "Seite hinzufügen",
-      "addSlot": "Slot hinzufügen",
-      "brandingPreviewEventName": "Musterevent",
-      "brandingTemplateHint": "Verfügbare Platzhalter:",
-      "changed": "Geändert",
-      "deleteConfirmText": "Dieses Layout wird dauerhaft gelöscht.",
-      "deleteConfirmTitle": "Layout löschen?",
-      "deleteInUse": "Dieses Layout ist in den Druckeinstellungen ausgewählt und kann nicht gelöscht werden. Dort zuerst ein anderes Layout wählen.",
-      "download": "Herunterladen",
-      "draft": "Entwurf",
-      "guide": {
-        "importExport": "Herunterladen speichert das Layout mit allen ungespeicherten Änderungen als JSON-Datei. Importieren öffnet eine solche Datei als neues Layout. Beim Speichern ersetzt es ein Layout mit gleicher ID.",
-        "intro": "Der Layout-Editor ordnet die Fotos eines Durchgangs auf dem Papier des Druckers an. Positionen und Größen sind Millimeter auf dem Papier, sodass der Druck dem Editor entspricht.",
-        "layouts": "Ein Layout ordnet die Fotos eines Durchgangs in Slots auf dem Papier des Druckers an, in der Reihenfolge der Aufnahme und mit einer optionalen Beschriftung. In den Druckeinstellungen wird gewählt, welches Layout gedruckt und geteilt wird.",
-        "layoutsTitle": "Layouts",
-        "shortcuts": {
-          "addSlot": "Slot hinzufügen",
-          "alt": "Beim Verschieben gedrückt halten, um die Slots zu duplizieren, beim Ändern der Größe, um von der Mitte aus zu skalieren",
-          "copy": "Ausgewählte Slots kopieren",
-          "duplicate": "Ausgewählte Slots versetzt duplizieren",
-          "lock": "Ausgewählte Slots sperren oder entsperren",
-          "nextSlot": "Nächsten Slot auswählen",
-          "nudge": "Ausgewählte Slots um 1 Millimeter verschieben",
-          "nudgeLarge": "Ausgewählte Slots um 10 Millimeter verschieben",
-          "paste": "Kopierte Slots versetzt einfügen",
-          "previousSlot": "Vorherigen Slot auswählen",
-          "removeSlots": "Ausgewählte Slots entfernen",
-          "removeSlotsAlternative": "Ausgewählte Slots entfernen",
-          "selectSlot": "Einen Slot der Seite auswählen",
-          "shiftResize": "Beim Ändern der Größe gedrückt halten, um das Seitenverhältnis zu halten",
-          "shiftSelect": "Mit gedrückter Umschalt-, Strg- oder Cmd-Taste klicken, um einen Slot zur Auswahl hinzuzufügen oder zu entfernen. Auf der leeren Leinwand ziehen, um alle berührten, nicht gesperrten Slots auszuwählen."
-        },
-        "steps": {
-          "1": "Ein Layout wählen oder ein neues anlegen und ihm einen Namen geben.",
-          "2": "Die Papiergröße auf das Papier des Druckers einstellen oder eine der üblichen Größen wählen.",
-          "3": "Für jedes Foto einen Slot hinzufügen. Slots zum Verschieben ziehen und an den Ecken in der Größe ändern, oder genaue Millimeter in den Einstellungen neben der Leinwand eingeben.",
-          "4": "Seiten hinzufügen, wenn ein Durchgang mehr Fotos aufnimmt, als eine Seite fasst. Ein Durchgang wird auf der nächsten Seite fortgesetzt, sobald die Slots einer Seite gefüllt sind.",
-          "5": "Die Beschriftung einschalten, um den Namen der Veranstaltung und das Datum zu drucken, und sie an ihre Stelle auf der Seite ziehen.",
-          "6": "Speichern und das Layout anschließend in den Druckeinstellungen wählen."
-        },
-        "view": "Diese Hilfen gibt es nur im Editor, sie gehören nicht zum Layout.\n\nDas Raster zeigt Schritte von 10 Millimetern, die Lineale zeigen Millimeter auf dem Papier, und Linien zeigen beim Ziehen die Koordinaten des Zeigers. Mit Magneten rasten gezogene Slots an den Kanten und Mitten der anderen Slots und des Papiers ein, und eine Linie zeigt die Ausrichtung. Mit gedrückter Strg- oder Cmd-Taste wird frei platziert. Beim Ändern der Größe vergrößert eine Lupe die Umgebung der Ecke, sie lässt sich in der Werkzeugleiste abschalten. Ein Klick auf ein Lineal setzt eine Hilfslinie quer dazu, die beim Ziehen mitwandert: das obere Lineal senkrechte, das linke waagrechte. Slots rasten an Hilfslinien ein. Eine Hilfslinie verschwindet, wenn sie zurück ins Lineal gezogen oder doppelt angeklickt wird, alle zusammen über den Radierer in der Werkzeugleiste. Beim Verschieben zeigen Linien mit Maßen die Abstände zu den Nachbarn, und gleiche Abstände rasten ein.\n\nDie Vorschau zeigt die Seite wie gedruckt und lässt die Slots darüber bearbeitbar. Der Ansichtsmodus zeigt die Seite wie gedruckt und ohne die Hilfen.\n\nEin Beispielfoto erscheint in jedem Slot, wie der Druck es zuschneidet: aus der Mitte auf das Seitenverhältnis des Slots. Es wird für jedes gespeicherte Layout in diesem Browser aufbewahrt, nie hochgeladen und nicht gedruckt. Seine Deckkraft lässt sich in der Werkzeugleiste einstellen.\n\nEin gesperrter Slot lässt sich nicht verschieben oder in der Größe ändern und wird bei der Rahmenauswahl und beim Ausrichten übergangen. Das Menü Ausrichten richtet die ausgewählten Slots an einer Kante oder Mittellinie aus oder verteilt sie gleichmäßig. Ein einzelner Slot wird am Papier ausgerichtet.\n\nDie Liste der Slots zeigt ihre Reihenfolge, in der die Fotos eines Durchgangs sie füllen. Ziehen ändert die Reihenfolge, das Auge blendet einen Slot zum Bearbeiten aus, das Schloss sperrt ihn. Sind mehrere Slots ausgewählt, verschieben und skalieren Position und Größe sie gemeinsam.",
-        "viewTitle": "Anzeigehilfen"
-      },
-      "import": "Layout importieren",
-      "importError": "{name} ist keine Layout-Datei.",
-      "importReplace": "Importieren",
-      "importReplaceDescription": "Ein Layout mit dem Namen „{name}“ existiert bereits. Beim Speichern ersetzt das importierte Layout es.",
-      "importReplaceTitle": "Layout ersetzen?",
-      "layoutExists": "Ein Layout mit diesem Namen existiert bereits.",
-      "lockRatio": "Seitenverhältnis sperren",
-      "lockSlot": "Slot sperren",
-      "multipleSelected": "{n} Slots ausgewählt",
-      "new": "Neu",
-      "newLayout": "Neues Layout",
-      "noSlots": "Diese Seite hat noch keine Slots.",
-      "pageLabel": "Seite {n}",
-      "panel": {
-        "branding": "Beschriftung",
-        "layout": "Layout",
-        "slot": "Slot"
-      },
-      "removeLastSlotConfirm": "Das ist der letzte Slot dieser Seite. Trotzdem entfernen?",
-      "removeLastSlotTitle": "Letzten Slot entfernen?",
-      "removePage": "Seite entfernen",
-      "removeSlot": "Slot entfernen",
-      "renameInUse": "Dieses Layout ist in den Druckeinstellungen ausgewählt und kann nicht umbenannt werden. Dort zuerst ein anderes Layout wählen.",
-      "sampleImage": "Beispielfoto",
-      "saveSuccess": "Layout gespeichert",
-      "selectLabel": "Layout",
-      "selectPlaceholder": "Layout wählen",
-      "slot": {
-        "hMm": "Höhe (mm)",
-        "wMm": "Breite (mm)",
-        "xMm": "Position X (mm)",
-        "yMm": "Position Y (mm)"
-      },
-      "slotLabel": "Slot {n}",
-      "slotRatioCurrent": "Seitenverhältnis: {ratio}",
-      "slotRatioCustomPlaceholder": "Eigenes Verhältnis, z. B. 4:3",
-      "title": "Layouts",
-      "unlockRatio": "Seitenverhältnis lösen",
-      "unlockSlot": "Slot entsperren"
     },
     "login": {
       "submit": "Anmelden",
@@ -832,6 +890,7 @@
   "validation": {
     "email": "Bitte gib eine gültige E-Mail-Adresse ein.",
     "excludesall": "{field} darf die Zeichen {param} nicht enthalten.",
+    "exists": "{field} existiert nicht.",
     "explicit_origins": "{field} erfordert konkrete Domains statt *.",
     "gt": "{field} muss größer als {param} sein.",
     "gte": "{field} muss mindestens {param} sein.",
@@ -842,11 +901,14 @@
     "lte": "{field} darf höchstens {param} sein.",
     "max": "{field} darf höchstens {param} sein.",
     "max_array": "{field} darf höchstens {param} Einträge enthalten.",
+    "max_depth": "{field} ist zu tief verschachtelt.",
     "max_string": "{field} darf höchstens {param} Zeichen lang sein.",
     "min": "{field} muss mindestens {param} sein.",
     "min_array": "{field} muss mindestens {param} Einträge enthalten.",
     "min_string": "{field} muss mindestens {param} Zeichen lang sein.",
     "networks": "{field} muss IP-Adressen oder Netze in CIDR-Schreibweise enthalten, durch Kommas getrennt.",
+    "not_rotatable": "{field} lässt sich nicht drehen.",
+    "on_page": "{field} reicht über den Rand hinaus.",
     "oneof": "{field} muss eines von: {param} sein.",
     "origin": "{field} muss * oder eine Domain wie https://example.com ohne Pfad sein.",
     "required": "{field} wird benötigt.",
@@ -856,6 +918,7 @@
     "resolution_too_high": "{field} darf höchstens {param} Pixel groß sein.",
     "rgbcolor": "{field} muss eine Farbe wie #ff8800 sein.",
     "too_large": "{field} ist zu groß.",
+    "unique": "{field} darf keine Einträge doppelt enthalten.",
     "unsupported_type": "{field} hat einen nicht unterstützten Dateityp."
   }
 }

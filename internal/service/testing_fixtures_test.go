@@ -169,7 +169,8 @@ func newCaptureServiceOn(storage media.Storage, runs *store.RunStore, captures *
 	return NewCaptureService(zerolog.Nop(), cfg, runs, captures, store.NewOverlayStore(storage))
 }
 
-// twoSlotLayout has pages of 2 x 1 inch with a slot on the left and a slot on the right half.
+// twoSlotLayout has pages of 2 x 1 inch with a slot on the left and a slot on the right half,
+// which number the photos in the order of the pages.
 func twoSlotLayout(pages int) domain.Layout {
 	layout := domain.Layout{
 		Name: "two",
@@ -178,25 +179,30 @@ func twoSlotLayout(pages int) domain.Layout {
 			HeightMM: 25.4,
 		},
 	}
-	for range pages {
+	for page := range pages {
 		layout.Pages = append(layout.Pages, domain.LayoutPage{
-			Slots: []domain.LayoutSlot{
-				{
-					X: 0,
-					Y: 0,
-					W: 0.5,
-					H: 1,
-				},
-				{
-					X: 0.5,
-					Y: 0,
-					W: 0.5,
-					H: 1,
-				},
+			Elements: []domain.LayoutElement{
+				slotElement(2*page+1, 0, 0, 0.5, 1),
+				slotElement(2*page+2, 0.5, 0, 0.5, 1),
 			},
 		})
 	}
 	return layout
+}
+
+// slotElement returns a slot for the photo with the given index at the box relative to the page.
+func slotElement(photoIndex int, x, y, w, h float64) domain.LayoutElement {
+	return domain.LayoutElement{
+		ID:   fmt.Sprintf("slot-%d", photoIndex),
+		Kind: domain.LayoutElementSlot,
+		X:    x,
+		Y:    y,
+		W:    w,
+		H:    h,
+		Slot: &domain.LayoutSlot{
+			PhotoIndex: photoIndex,
+		},
+	}
 }
 
 // marshalLayout encodes layout as JSON.

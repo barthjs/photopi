@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { faker } from '@faker-js/faker';
 
 import type { LayoutResponse } from '@/api/types/layout';
 import { layoutMenuItems } from '@/lib/layout/layoutItems';
@@ -6,8 +7,8 @@ import { layoutMenuItems } from '@/lib/layout/layoutItems';
 describe('layoutMenuItems', () => {
   it('keeps a description and leaves out a missing one', () => {
     const layout: LayoutResponse = {
-      name: 'Strip',
-      description: 'Three photos',
+      name: faker.lorem.word(),
+      description: faker.lorem.sentence(),
       paperWidthMM: 50,
       paperHeightMM: 152,
       slots: 3,
@@ -15,11 +16,13 @@ describe('layoutMenuItems', () => {
       inUse: false,
     };
 
+    const otherName = faker.lorem.words(2);
+
     const items = layoutMenuItems([
       layout,
       {
         ...layout,
-        name: 'Single',
+        name: otherName,
         description: null,
       },
     ]);
@@ -27,7 +30,7 @@ describe('layoutMenuItems', () => {
     expect(items).toEqual([
       layout,
       {
-        name: 'Single',
+        name: otherName,
         paperWidthMM: 50,
         paperHeightMM: 152,
         slots: 3,

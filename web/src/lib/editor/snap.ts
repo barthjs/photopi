@@ -1,5 +1,5 @@
 import type { Bounds, Point, Size } from '@/lib/editor/geometry';
-import type { Gap } from '@/lib/editor/spacing';
+import { spacingTargets, type Gap } from '@/lib/editor/spacing';
 
 /**
  * How close a dragged item has to come to a target to snap onto it, in pixels of the screen.
@@ -53,6 +53,30 @@ export function noSnap(): SnapFeedback {
     point: null,
     lines: [],
     gaps: [],
+  };
+}
+
+/**
+ * Returns the lines of a grid with the given distance across content, starting at its top left corner,
+ * which items snap to while the grid shows.
+ */
+export function gridTargets(content: Size, step: number): AxisTargets {
+  if (!(step > 0)) {
+    return {
+      x: [],
+      y: [],
+    };
+  }
+  const lines = (length: number): number[] =>
+    Array.from(
+      {
+        length: Math.floor(length / step) + 1,
+      },
+      (_, index) => index * step,
+    );
+  return {
+    x: lines(content.width),
+    y: lines(content.height),
   };
 }
 
@@ -231,6 +255,52 @@ export function snapBounds(
     },
     feedback: axisFeedback(x.line, y.line),
   };
+}
+
+/** The lines a moved selection aligns with and the bounds of the elements it keeps even gaps to. */
+export type MoveTargets = {
+  axes: AxisTargets;
+  others: readonly Bounds[];
+};
+
+/**
+ * Snaps moved bounds by the offset they moved from their start and returns the snapped offset with what they aligned with.
+ * The edges and the center align with the lines in reach, and an axis that aligns with nothing keeps even gaps to the neighbors.
+ * A move constrained to one axis does not leave it for a snap.
+ */
+export function snapMove(
+  initial: Bounds,
+  offset: Point,
+  targets: MoveTargets,
+  maxDistance: number,
+  constrained: boolean,
+): { offset: Point; feedback: SnapFeedback } {
+  const moved = {
+    minX: initial.minX + offset.x,
+    maxX: initial.maxX + offset.x,
+    minY: initial.minY + offset.y,
+    maxY: initial.maxY + offset.y,
+  };
+  const aligned = snapBounds(moved, targets.axes, maxDistance);
+  const spacing = spacingTargets(moved, targets.others);
+  const evenX = snapValue([moved.minX], spacing.x, maxDistance);
+  const evenY = snapValue([moved.minY], spacing.y, maxDistance);
+  const alignedX = aligned.feedback.lines.some((line) => line.axis === 'x');
+  const alignedY = aligned.feedback.lines.some((line) => line.axis === 'y');
+  const keepX = constrained && offset.x === 0;
+  const keepY = constrained && offset.y === 0;
+  return {
+    offset: {
+      x: keepX ? 0 : offset.x + (alignedX ? aligned.offset.x : evenX.delta),
+      y: keepY ? 0 : offset.y + (alignedY ? aligned.offset.y : evenY.delta),
+    },
+    feedback: aligned.feedback,
+  };
+}
+
+/** Returns the snap reach in units of the content for a zoom of scale screen pixels per unit. */
+export function snapReach(scale: number): number {
+  return scale > 0 ? SNAP_DISTANCE / scale : SNAP_DISTANCE;
 }
 
 /**

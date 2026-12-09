@@ -2,7 +2,7 @@
 title: Kiosk
 description: Run the booth in full screen and start it with the computer.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 At an event, PhotoPi runs on the computer of the booth, and its screen shows the screens for the guests: the welcome

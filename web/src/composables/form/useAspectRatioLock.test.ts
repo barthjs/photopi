@@ -1,7 +1,7 @@
 import { nextTick, ref } from 'vue';
 import { describe, expect, it } from 'vitest';
 
-import { useAspectRatioLock } from '@/composables/layout/useAspectRatioLock';
+import { useAspectRatioLock } from '@/composables/form/useAspectRatioLock';
 
 /** Creates an unlocked ratio lock for a width and height held in refs. */
 function setup(initialWidth: number, initialHeight: number) {

@@ -1,25 +1,33 @@
 /** Names the keys of each shortcut, as the keys a tooltip or the help shows. */
 export type ShortcutMap = Record<string, readonly string[]>;
 
-/** The keyboard shortcuts every editor offers, leaving the digits and arrow keys to its items. */
+/**
+ * The keyboard shortcuts every editor offers, the tools and the zoom as in Affinity,
+ * leaving the digits and arrow keys to its items.
+ */
 export const EDITOR_SHORTCUTS = {
   undo: ['meta', 'z'],
   redo: ['meta', 'y'],
   redoAlternative: ['meta', 'shift', 'z'],
   save: ['meta', 's'],
   selectAll: ['meta', 'a'],
-  zoomIn: ['+'],
-  zoomOut: ['-'],
-  resetZoom: ['shift', 'f'],
-  zoomToSelection: ['z'],
+  selectTool: ['v'],
+  handTool: ['h'],
+  zoomTool: ['z'],
+  zoomIn: ['meta', '+'],
+  zoomInAlternative: ['meta', '='],
+  zoomOut: ['meta', '-'],
+  resetZoom: ['meta', '0'],
+  actualSize: ['meta', '1'],
+  zoomToSelection: ['shift', 'z'],
   grid: ['g'],
-  guides: ['h'],
+  guides: ['shift', 'g'],
   rulers: ['r'],
   loupe: ['o'],
   preview: ['p'],
-  snapping: ['m'],
+  snapping: ['shift', 'm'],
   image: ['i'],
-  viewMode: ['v'],
+  viewMode: ['w'],
   sidebar: ['s'],
   fullscreen: ['f'],
   help: ['?'],

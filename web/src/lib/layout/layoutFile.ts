@@ -1,12 +1,8 @@
-import type {
-  LayoutBrandingResponse,
-  LayoutDetailResponse,
-  LayoutPageResponse,
-  LayoutSlotResponse,
-} from '@/api/types/layout';
+import type { LayoutDetailResponse } from '@/api/types/layout';
 
 /**
- * Reads a layout from the JSON of a downloaded layout file, checking only the shape the editor needs, or returns null.
+ * Reads a layout from the JSON of a downloaded layout file, or returns null for a file that holds none.
+ * It checks only the shape the editor needs to open it, the server checks every rule when the layout is saved.
  */
 export function parseLayout(json: string): LayoutDetailResponse | null {
   let value: unknown;
@@ -16,91 +12,26 @@ export function parseLayout(json: string): LayoutDetailResponse | null {
     return null;
   }
 
-  if (!isRecord(value) || !isRecord(value.paper) || !Array.isArray(value.pages)) return null;
+  if (!isRecord(value) || !isRecord(value.paper)) return null;
   if (!isPositive(value.paper.widthMM) || !isPositive(value.paper.heightMM)) return null;
+  if (!Array.isArray(value.pages) || value.pages.length === 0) return null;
+  if (!value.pages.every((page: unknown) => isRecord(page) && Array.isArray(page.elements))) {
+    return null;
+  }
 
-  const pages = parsePages(value.pages);
-  const branding = parseBranding(value.branding);
-  if (!pages || !branding) return null;
-
+  // The shape is checked as far as the editor reads it, the server rejects whatever else is wrong on save.
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the elements stay as the file holds them.
+  const pages = value.pages as LayoutDetailResponse['pages'];
   return {
     name: typeof value.name === 'string' ? value.name : '',
     description: typeof value.description === 'string' ? value.description : null,
     paper: {
       widthMM: value.paper.widthMM,
       heightMM: value.paper.heightMM,
+      safeMarginMM: typeof value.paper.safeMarginMM === 'number' ? value.paper.safeMarginMM : 0,
     },
     pages,
-    branding,
   };
-}
-
-/** Reads the pages of a layout file. It returns null if there are none or one of them is invalid. */
-function parsePages(value: unknown[]): LayoutPageResponse[] | null {
-  if (value.length === 0) return null;
-
-  const pages: LayoutPageResponse[] = [];
-  for (const page of value) {
-    if (!isRecord(page) || !Array.isArray(page.slots)) return null;
-    const slots = page.slots.map(parseSlot);
-    if (slots.some((slot) => slot === null)) return null;
-    pages.push({
-      slots: slots.filter((slot) => slot !== null),
-    });
-  }
-  return pages;
-}
-
-/** Reads one slot of a layout file, or returns null if it is invalid. */
-function parseSlot(value: unknown): LayoutSlotResponse | null {
-  if (!isRecord(value) || typeof value.locked !== 'boolean') return null;
-  if (!isFraction(value.x) || !isFraction(value.y)) return null;
-  if (!isFraction(value.w) || !isFraction(value.h) || value.w === 0 || value.h === 0) return null;
-
-  return {
-    x: value.x,
-    y: value.y,
-    w: value.w,
-    h: value.h,
-    locked: value.locked,
-  };
-}
-
-/** Reads the caption of a layout file, or returns null if it is invalid. */
-function parseBranding(value: unknown): LayoutBrandingResponse | null {
-  if (
-    !isRecord(value) ||
-    typeof value.enabled !== 'boolean' ||
-    typeof value.template !== 'string'
-  ) {
-    return null;
-  }
-  if (!isFraction(value.x) || !isFraction(value.y) || typeof value.rotationDeg !== 'number') {
-    return null;
-  }
-
-  return {
-    enabled: value.enabled,
-    template: value.template,
-    x: value.x,
-    y: value.y,
-    rotationDeg: value.rotationDeg,
-    ...(isPositive(value.fontSizePt)
-      ? {
-          fontSizePt: value.fontSizePt,
-        }
-      : {}),
-    ...(typeof value.color === 'string'
-      ? {
-          color: value.color,
-        }
-      : {}),
-  };
-}
-
-/** Reports whether a value is a number from 0 to 1, like positions and sizes on the page. */
-function isFraction(value: unknown): value is number {
-  return typeof value === 'number' && value >= 0 && value <= 1;
 }
 
 /** Reports whether a value is a number above zero. */

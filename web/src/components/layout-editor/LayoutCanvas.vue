@@ -1,21 +1,36 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
+import type { ContextMenuItem } from '@nuxt/ui';
 
 import EditorCanvasFrame from '@/components/editor/EditorCanvasFrame.vue';
-import LayoutBrandingPreview from '@/components/layout-editor/LayoutBrandingPreview.vue';
-import LayoutSlotBox from '@/components/layout-editor/LayoutSlotBox.vue';
+import EditorSelectionFrame from '@/components/editor/EditorSelectionFrame.vue';
+import LayoutElementView from '@/components/layout-editor/LayoutElementView.vue';
 import { EDITOR_SURFACE_ATTRIBUTE, useEditorCanvas } from '@/composables/editor/useEditorCanvas';
-import type { EditorViewOptions } from '@/composables/editor/useEditorWorkspace';
-import { useLayoutForm } from '@/composables/layout/useLayoutForm';
-import { useSlotDrag } from '@/composables/layout/useSlotDrag';
+import type { EditorGrid, EditorViewOptions } from '@/composables/editor/useEditorWorkspace';
+import { useAlignMenuItems } from '@/composables/editor/useAlignMenuItems';
+import { useBoxDrag } from '@/composables/editor/useBoxDrag';
+import { useRectangleDraw } from '@/composables/editor/useRectangleDraw';
+import { useLayoutForm, type ElementPlacement } from '@/composables/layout/useLayoutForm';
 import type { Bounds } from '@/lib/editor/geometry';
-import { paperSize, slotBounds } from '@/lib/layout/layoutGeometry';
+import { gridTargets, mergeTargets } from '@/lib/editor/snap';
+import { boxElements, elementBounds } from '@/lib/editor/boxes';
+import { layoutChildren } from '@/lib/layout/layoutElements';
 
-// The paper of the active page as the editing canvas, with zoom and pan
+// The paper of the active page as the editing canvas, with zoom and pan, the tools that create elements,
+// and the context menu of the selected elements.
 const props = defineProps<{
   view: EditorViewOptions;
+  grid: EditorGrid;
+  // The tool the left button uses, select, hand, zoom, or a tool that draws a new element
+  tool: string;
   // Shows the page as printed, without the view options, and blocks editing
   viewMode: boolean;
+}>();
+
+const emit = defineEmits<{
+  // A tool that creates elements drew bounds or was clicked
+  draw: [placement: ElementPlacement];
 }>();
 
 // The zoom range relative to the paper fitted into the viewport
@@ -25,15 +40,13 @@ const MAX_ZOOM = 6;
 // The free space around the fitted paper, which keeps it clear of the rulers
 const CANVAS_PADDING = 32;
 
-// The distance of the grid lines on the paper
-const GRID_STEP_MM = 10;
-
 // The screen pixels per millimeter at 100 percent, the 96 pixels per inch of a screen
 const PIXELS_PER_MM = 96 / 25.4;
 
+const { t } = useI18n();
 const form = useLayoutForm();
-const { state, editor, activeSlots } = form;
-const { selection, visibility, sampleImage } = editor;
+const { state, editor, pageElements } = form;
+const { selection, sampleImage } = editor;
 
 // The paper is fitted into the viewport in millimeters. The size of the viewport comes from the flex layout of the page,
 // not from the position in the window, so scrolling does not resize the paper.
@@ -46,42 +59,70 @@ const canvas = useEditorCanvas({
   minZoom: MIN_ZOOM,
   maxZoom: MAX_ZOOM,
   selection,
-  // Locked and hidden slots keep their place, so the marquee leaves them out
+  // Locked and hidden elements keep their place, so the marquee leaves them out
   items: () =>
-    activeSlots.value.flatMap((slot, index): [number, Bounds][] =>
-      slot.locked || visibility.isHidden(index) ? [] : [[index, slotBounds(slot, state.paper)]],
+    form.levelElements.value.flatMap((element): [string, Bounds][] =>
+      form.isLocked(element.id) || form.isHidden(element.id)
+        ? []
+        : [[element.id, elementBounds(element, layoutChildren, form.content.value)]],
     ),
-  gesture: () => editor.dragging.value,
+  gesture: () => editor.dragging.value || draw.drawing.value !== null,
   viewMode: () => props.viewMode,
+  panWithPrimary: () => props.tool === 'hand',
+  zoomWithPrimary: () => props.tool === 'zoom',
 });
 const { viewport } = canvas;
-const { zoom, pan, fitScale, spacePressed } = viewport;
+const { zoom, pan, fitScale } = viewport;
 
-const slotDrag = useSlotDrag(
+const elementDrag = useBoxDrag(
   {
     snapping: () => props.view.snapping.value,
-    toPaper: viewport.clientToContent,
+    toContent: viewport.clientToContent,
     scale: viewport.scale,
-    // The guides only snap while the rulers show them
+    // The guides only snap while the rulers show them, the grid while it shows
     guides: () =>
-      props.view.rulers.value
-        ? editor.guides.targets()
-        : {
-            x: [],
-            y: [],
-          },
+      mergeTargets(
+        props.view.rulers.value
+          ? editor.guides.targets()
+          : {
+              x: [],
+              y: [],
+            },
+        gridShown.value
+          ? gridTargets(form.content.value, minorStep.value)
+          : {
+              x: [],
+              y: [],
+            },
+      ),
   },
-  form,
+  form.boxModel,
 );
 
-// The slots that are drawn with their index on the page, without the hidden ones
-const visibleSlots = computed(() =>
-  activeSlots.value
-    .map((slot, index) => ({
-      slot,
-      index,
-    }))
-    .filter(({ index }) => !visibility.isHidden(index)),
+// The frames of the selected elements and the handles around the selection that can move
+const selectionFrames = computed(() =>
+  form.selectedElements.value.map((element) =>
+    elementBounds(element, layoutChildren, form.content.value),
+  ),
+);
+
+// A tool other than the base tools draws a new element on the canvas, a click places one in its default size
+const creating = computed(
+  () =>
+    !['select', 'hand', 'zoom'].includes(props.tool) && !props.viewMode && form.canAddSlot.value,
+);
+const draw = useRectangleDraw({
+  toContent: viewport.clientToContent,
+  onDraw: (bounds, start) =>
+    emit('draw', {
+      bounds,
+      start,
+    }),
+});
+
+// The distance of the minor lines of the grid, which elements snap to
+const minorStep = computed(
+  () => props.grid.step.value / Math.max(1, props.grid.subdivisions.value),
 );
 
 const gridShown = computed(() => props.view.grid.value && !props.viewMode);
@@ -100,14 +141,137 @@ const paperStyle = computed(() => ({
   height: `${canvasDisplay.value.height}px`,
   transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom.value})`,
   transformOrigin: '0 0',
-  '--grid-step': `${GRID_STEP_MM * fitScale.value}px`,
+  '--grid-step': `${props.grid.step.value * fitScale.value}px`,
+  '--grid-minor-step': `${minorStep.value * fitScale.value}px`,
   '--grid-line': `${1 / zoom.value}px`,
 }));
 
-/** Fills the canvas with the selected slots. */
+// The safe margin as a frame inside the paper, in fractions of the paper
+const safeMarginStyle = computed(() => {
+  const margin = state.paper.safeMarginMM;
+  return {
+    left: `${(margin / state.paper.widthMM) * 100}%`,
+    right: `${(margin / state.paper.widthMM) * 100}%`,
+    top: `${(margin / state.paper.heightMM) * 100}%`,
+    bottom: `${(margin / state.paper.heightMM) * 100}%`,
+  };
+});
+
+// The bounds a tool draws, in fractions of the paper
+const drawingStyle = computed(() => {
+  const bounds = draw.drawing.value;
+  if (!bounds) return null;
+  return {
+    left: `${(bounds.minX / state.paper.widthMM) * 100}%`,
+    top: `${(bounds.minY / state.paper.heightMM) * 100}%`,
+    width: `${((bounds.maxX - bounds.minX) / state.paper.widthMM) * 100}%`,
+    height: `${((bounds.maxY - bounds.minY) / state.paper.heightMM) * 100}%`,
+  };
+});
+
+const { alignMenuItems } = useAlignMenuItems();
+
+// The actions on the selected elements, which a right click on the canvas offers
+const contextItems = computed<ContextMenuItem[][]>(() => {
+  const selected = form.selectedElements.value;
+  const none = selected.length === 0;
+  return [
+    [
+      {
+        label: t('pages.editor.context.copy'),
+        icon: 'i-lucide-copy',
+        disabled: none,
+        onSelect: () => form.copyElements(),
+      },
+      {
+        label: t('pages.editor.context.paste'),
+        icon: 'i-lucide-clipboard-paste',
+        onSelect: () => form.pasteElements(),
+      },
+      {
+        label: t('pages.editor.context.duplicate'),
+        icon: 'i-lucide-copy-plus',
+        disabled: none,
+        onSelect: () => form.duplicateElements(),
+      },
+    ],
+    [
+      {
+        label: t('pages.editor.toggleLock'),
+        icon: 'i-lucide-lock',
+        disabled: none,
+        onSelect: () => form.toggleLock(),
+      },
+      {
+        label: t('pages.editor.context.hide'),
+        icon: 'i-lucide-eye-off',
+        disabled: none,
+        onSelect: () => selected.forEach((element) => editor.visibility.toggle(element.id)),
+      },
+      {
+        label: t('pages.editor.context.order'),
+        icon: 'i-lucide-layers',
+        disabled: none,
+        children: (['front', 'forward', 'backward', 'back'] as const).map((step) => ({
+          label: t(`pages.editor.stack.${step}`),
+          onSelect: () => form.restack(step),
+        })),
+      },
+      {
+        label: t('pages.editor.group'),
+        icon: 'i-lucide-group',
+        disabled: selected.length < 2,
+        onSelect: () => form.groupSelection(),
+      },
+      {
+        label: t('pages.editor.ungroup'),
+        icon: 'i-lucide-ungroup',
+        disabled: !selected.some((element) => element.group),
+        onSelect: () => form.ungroupSelection(),
+      },
+      {
+        label: t('editor.align.title'),
+        icon: 'i-lucide-align-center-vertical',
+        disabled: form.movableElements.value.length === 0,
+        children: alignMenuItems(
+          form.movableElements.value.length,
+          form.alignSelection,
+          form.distributeSelection,
+        ),
+      },
+    ],
+    [
+      {
+        label: t('common.remove'),
+        icon: 'i-lucide-trash-2',
+        color: 'error',
+        disabled: none,
+        onSelect: () => void form.removeSelected(),
+      },
+    ],
+  ];
+});
+
+/** Selects the element a right click hit, unless it is selected already, so the menu acts on it. */
+function onElementContext(id: string): void {
+  const found = form.locate(id);
+  if (!found) return;
+  const path = [...found.location.ancestors, found.location.element];
+  if (path.some((element) => selection.has(element.id))) return;
+  form.pressElement(id, false);
+}
+
+/** Fills the canvas with the selected elements. */
 function zoomToSelection(): void {
   canvas.zoomToBounds(form.selectionBounds.value);
 }
+
+// The lines of the slots in the loupe, which magnifies the corner while resizing
+const loupeSlots = computed(() =>
+  pageElements.value
+    .flatMap((element) => boxElements(element, layoutChildren))
+    .filter((element) => element.slot),
+);
 
 defineExpose({
   actualZoom: canvas.actualZoom,
@@ -124,96 +288,116 @@ defineExpose({
     From lg up, the canvas takes the space the flex layout gives it.
     On narrow screens it has a fixed height, so the cards below stay reachable.
   -->
-  <EditorCanvasFrame
-    :canvas="canvas"
-    :content="paperSize(state.paper)"
-    :feedback="slotDrag.feedback.value"
-    unit="mm"
-    :show-rulers="view.rulers.value"
-    :show-guides="view.guides.value"
-    :show-loupe="view.loupe.value && slotDrag.mode.value === 'resize'"
-    :view-mode="viewMode"
-    class="h-canvas min-h-72 lg:h-auto lg:min-h-0 lg:flex-1"
-  >
-    <div
-      v-bind="{ [EDITOR_SURFACE_ATTRIBUTE]: '' }"
-      class="bg-canvas-paper border-default dark:shadow-scrim/60 absolute top-0 left-0 rounded-sm border shadow-md"
-      :class="{ 'layout-grid': gridShown }"
-      :style="paperStyle"
+  <UContextMenu :items="contextItems" :disabled="viewMode || creating">
+    <EditorCanvasFrame
+      :canvas="canvas"
+      :content="form.content.value"
+      :feedback="elementDrag.feedback.value"
+      unit="mm"
+      :show-rulers="view.rulers.value"
+      :show-guides="view.guides.value"
+      :show-loupe="view.loupe.value && elementDrag.mode.value === 'resize'"
+      :view-mode="viewMode"
+      class="h-canvas min-h-72 lg:h-auto lg:min-h-0 lg:flex-1"
+      :class="{ 'cursor-crosshair': creating }"
     >
-      <template v-if="previewShown">
-        <LayoutSlotBox
-          v-for="{ slot, index } in visibleSlots"
-          :key="`preview-${index}`"
-          :layout-slot="slot"
-          :index="index"
-          :selected="false"
-          :show-handles="false"
-          preview
-          :outline-only="false"
-          :image="sampleImage.url.value ?? null"
-          :image-opacity="1"
-        />
-      </template>
-
-      <template v-if="!viewMode">
-        <LayoutSlotBox
-          v-for="{ slot, index } in visibleSlots"
-          :key="index"
-          :layout-slot="slot"
-          :index="index"
-          :selected="selection.has(index)"
-          :show-handles="selection.active.value === index && !slot.locked"
-          :preview="false"
-          :outline-only="view.preview.value"
-          :image="sampleImage.url.value ?? null"
-          :image-opacity="sampleImage.opacity.value"
-          @box-down="slotDrag.startMove"
-          @corner-down="slotDrag.startResize"
-        />
-      </template>
-
-      <LayoutBrandingPreview
-        :canvas-width="canvasDisplay.width"
-        :canvas-height="canvasDisplay.height"
-        :zoom="zoom"
-        :pan-mode-active="spacePressed"
-        :preview="viewMode"
-      />
-    </div>
-
-    <template #loupe="{ strokeWidth }">
-      <div class="bg-canvas-paper absolute inset-0"></div>
-      <svg class="absolute inset-0 size-full overflow-visible">
-        <template v-for="(slot, index) in activeSlots" :key="index">
-          <image
-            v-if="sampleImage.url.value"
-            :href="sampleImage.url.value"
-            :x="slot.x * state.paper.widthMM"
-            :y="slot.y * state.paper.heightMM"
-            :width="slot.w * state.paper.widthMM"
-            :height="slot.h * state.paper.heightMM"
-            preserveAspectRatio="xMidYMid slice"
-            :opacity="sampleImage.opacity.value"
-          />
-          <rect
-            :x="slot.x * state.paper.widthMM"
-            :y="slot.y * state.paper.heightMM"
-            :width="slot.w * state.paper.widthMM"
-            :height="slot.h * state.paper.heightMM"
-            class="loupe-outline"
-            :stroke-width="strokeWidth"
+      <div
+        v-bind="{ [EDITOR_SURFACE_ATTRIBUTE]: '' }"
+        class="bg-canvas-paper border-default dark:shadow-scrim/60 absolute top-0 left-0 rounded-sm border shadow-md"
+        :class="{ 'layout-grid': gridShown }"
+        :style="paperStyle"
+      >
+        <template v-if="previewShown">
+          <LayoutElementView
+            v-for="element in pageElements"
+            :key="`preview-${element.id}`"
+            :element="element"
+            :paper-width="canvasDisplay.width"
+            :paper-height="canvasDisplay.height"
+            preview
+            :outline-only="false"
           />
         </template>
-      </svg>
-    </template>
-  </EditorCanvasFrame>
+
+        <template v-if="!viewMode">
+          <LayoutElementView
+            v-for="element in pageElements"
+            :key="element.id"
+            :element="element"
+            :paper-width="canvasDisplay.width"
+            :paper-height="canvasDisplay.height"
+            :preview="false"
+            :outline-only="view.preview.value"
+            @down="elementDrag.startMove"
+            @dblclick="form.enterGroupAt"
+            @context="onElementContext"
+          />
+
+          <div
+            v-if="state.paper.safeMarginMM > 0"
+            class="border-warning pointer-events-none absolute border border-dashed"
+            :style="safeMarginStyle"
+          ></div>
+
+          <EditorSelectionFrame
+            :frames="selectionFrames"
+            :handles="form.movableBounds.value"
+            :content="form.content.value"
+            @corner-down="elementDrag.startResize"
+          />
+
+          <div
+            v-if="drawingStyle"
+            class="border-primary bg-primary/10 pointer-events-none absolute z-30 border"
+            :style="drawingStyle"
+          ></div>
+        </template>
+      </div>
+
+      <!-- A tool that creates elements takes every press on the canvas, so it draws instead of selecting. -->
+      <div
+        v-if="creating"
+        class="absolute inset-0 z-30 cursor-crosshair touch-none"
+        @pointerdown.left.stop="draw.startDraw"
+      ></div>
+
+      <template #loupe="{ strokeWidth }">
+        <div class="bg-canvas-paper absolute inset-0"></div>
+        <svg class="absolute inset-0 size-full overflow-visible">
+          <template v-for="slot in loupeSlots" :key="slot.id">
+            <image
+              v-if="sampleImage.url.value"
+              :href="sampleImage.url.value"
+              :x="slot.x * state.paper.widthMM"
+              :y="slot.y * state.paper.heightMM"
+              :width="slot.w * state.paper.widthMM"
+              :height="slot.h * state.paper.heightMM"
+              preserveAspectRatio="xMidYMid slice"
+              :opacity="sampleImage.opacity.value"
+            />
+            <rect
+              :x="slot.x * state.paper.widthMM"
+              :y="slot.y * state.paper.heightMM"
+              :width="slot.w * state.paper.widthMM"
+              :height="slot.h * state.paper.heightMM"
+              class="loupe-outline"
+              :stroke-width="strokeWidth"
+            />
+          </template>
+        </svg>
+      </template>
+    </EditorCanvasFrame>
+  </UContextMenu>
 </template>
 
 <style scoped>
-/* The grid spans GRID_STEP_MM millimeters of the paper with lines of one screen pixel. */
+/* The main lines of the grid and fainter minor lines between them, each one screen pixel wide. */
 .layout-grid {
-  background-size: var(--grid-step) var(--grid-step);
+  background-size:
+    var(--grid-step) var(--grid-step),
+    var(--grid-step) var(--grid-step),
+    var(--grid-minor-step) var(--grid-minor-step),
+    var(--grid-minor-step) var(--grid-minor-step);
   background-image:
     linear-gradient(
       to right,
@@ -223,6 +407,16 @@ defineExpose({
     linear-gradient(
       to bottom,
       var(--color-canvas-grid) var(--grid-line),
+      transparent var(--grid-line)
+    ),
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-canvas-grid) 40%, transparent) var(--grid-line),
+      transparent var(--grid-line)
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--color-canvas-grid) 40%, transparent) var(--grid-line),
       transparent var(--grid-line)
     );
 }

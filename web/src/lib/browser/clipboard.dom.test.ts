@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { faker } from '@faker-js/faker';
 
-import { copyText } from '@/lib/browser/clipboard';
+import { copyText, pastedFile } from '@/lib/browser/clipboard';
 
 /** Replaces the Clipboard API with one that writes or fails. */
 function stubClipboard(writes: boolean) {
@@ -69,5 +69,68 @@ describe('copyText', () => {
     await copyText(faker.lorem.sentence());
 
     expect(document.querySelector('textarea')).toBeNull();
+  });
+});
+
+describe('pastedFile', () => {
+  it('returns the first file that accept allows', () => {
+    const text = new File([faker.lorem.word()], `${faker.lorem.word()}.txt`, {
+      type: 'text/plain',
+    });
+    const image = new File([faker.lorem.word()], `${faker.lorem.word()}.png`, {
+      type: 'image/png',
+    });
+
+    const file = pastedFile(
+      {
+        files: [text, image],
+      },
+      'image/*',
+    );
+
+    expect(file).toBe(image);
+  });
+
+  it.each([
+    {
+      name: 'an extension',
+      accept: '.JSON',
+    },
+    {
+      name: 'a type',
+      accept: 'image/png, application/json',
+    },
+    {
+      name: 'no restriction',
+      accept: '',
+    },
+  ])('accepts a file by $name', ({ accept }) => {
+    const data = new File(['{}'], `${faker.lorem.word()}.json`, {
+      type: 'application/json',
+    });
+
+    const file = pastedFile(
+      {
+        files: [data],
+      },
+      accept,
+    );
+
+    expect(file).toBe(data);
+  });
+
+  it('returns nothing without a file that accept allows', () => {
+    const text = new File([faker.lorem.word()], `${faker.lorem.word()}.txt`, {
+      type: 'text/plain',
+    });
+
+    const file = pastedFile(
+      {
+        files: [text],
+      },
+      'image/*',
+    );
+
+    expect(file).toBeUndefined();
   });
 });

@@ -17,6 +17,7 @@ function mountWorkspace(options: Partial<EditorWorkspaceOptions> = {}) {
   const mounted = withSetup(() =>
     useEditorWorkspace({
       storageKey: STORAGE_KEY,
+      gridStep: 10,
       ...options,
     }),
   );
@@ -81,6 +82,31 @@ describe('useEditorWorkspace', () => {
         preview: false,
         snapping: true,
       });
+    });
+  });
+
+  describe('tool', () => {
+    it('starts with the selection tool', () => {
+      const { result } = mountWorkspace();
+
+      expect(result.tool.value).toBe('select');
+    });
+  });
+
+  describe('grid', () => {
+    it('starts with the step of the editor without minor lines and keeps a valid change', async () => {
+      const { result } = mountWorkspace();
+      expect(result.grid.step.value).toBe(10);
+      expect(result.grid.subdivisions.value).toBe(1);
+
+      result.grid.setStep(5);
+      result.grid.setSubdivisions(4);
+      result.grid.setStep(null);
+      result.grid.setSubdivisions(0);
+      await nextTick();
+
+      expect(localStorage.getItem(`${STORAGE_KEY}.gridStep`)).toBe('5');
+      expect(localStorage.getItem(`${STORAGE_KEY}.gridSubdivisions`)).toBe('4');
     });
   });
 
@@ -205,6 +231,57 @@ describe('useEditorWorkspace', () => {
 
       expect(prevented).toBe(false);
       expect(onEscape).toHaveBeenCalledOnce();
+    });
+
+    it('goes back to the selection tool', () => {
+      const { result } = mountWorkspace();
+      result.tool.value = 'hand';
+
+      pressKey('Escape');
+
+      expect(result.tool.value).toBe('select');
+    });
+
+    it('leaves an Escape in an open menu to the menu', () => {
+      const onEscape = vi.fn<() => void>();
+      const { result } = mountWorkspace({
+        onEscape,
+      });
+      result.tool.value = 'hand';
+      const menu = document.createElement('div');
+      menu.setAttribute('role', 'menu');
+      document.body.append(menu);
+
+      menu.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+        }),
+      );
+
+      expect(onEscape).not.toHaveBeenCalled();
+      expect(result.tool.value).toBe('hand');
+      menu.remove();
+    });
+
+    it('leaves an Escape on the button of an open select to the select', () => {
+      const onEscape = vi.fn<() => void>();
+      mountWorkspace({
+        onEscape,
+      });
+      const button = document.createElement('button');
+      button.setAttribute('aria-expanded', 'true');
+      document.body.append(button);
+
+      button.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+        }),
+      );
+
+      expect(onEscape).not.toHaveBeenCalled();
+      button.remove();
     });
   });
 

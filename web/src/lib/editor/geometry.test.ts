@@ -8,6 +8,9 @@ import {
   constrainToAxis,
   mapPointBetween,
   pointsBounds,
+  rotatedBounds,
+  rotatePoint,
+  rotationTowards,
   sizeBounds,
   translateBounds,
   unionBounds,
@@ -350,5 +353,90 @@ describe('mapPointBetween', () => {
       x: 10,
       y: 20,
     });
+  });
+});
+
+describe('rotatedBounds', () => {
+  it('returns the bounds of the turned corners', () => {
+    const result = rotatedBounds(
+      {
+        minX: 0,
+        maxX: 20,
+        minY: 0,
+        maxY: 10,
+      },
+      90,
+    );
+
+    expect(result.minX).toBeCloseTo(5);
+    expect(result.maxX).toBeCloseTo(15);
+    expect(result.minY).toBeCloseTo(-5);
+    expect(result.maxY).toBeCloseTo(15);
+  });
+
+  it('keeps the bounds of a box that is not turned', () => {
+    expect(rotatedBounds(bounds, 0)).toBe(bounds);
+  });
+});
+
+describe('rotatePoint', () => {
+  it('turns a point clockwise on the screen', () => {
+    const result = rotatePoint(
+      {
+        x: 10,
+        y: 0,
+      },
+      {
+        x: 0,
+        y: 0,
+      },
+      90,
+    );
+
+    expect(result.x).toBeCloseTo(0);
+    expect(result.y).toBeCloseTo(10);
+  });
+});
+
+describe('rotationTowards', () => {
+  const center = {
+    x: 0,
+    y: 0,
+  };
+
+  it('turns the top of a box towards the point', () => {
+    expect(
+      rotationTowards(
+        center,
+        {
+          x: 10,
+          y: 0,
+        },
+        0,
+      ),
+    ).toBeCloseTo(90);
+    expect(
+      rotationTowards(
+        center,
+        {
+          x: -10,
+          y: 0,
+        },
+        0,
+      ),
+    ).toBeCloseTo(-90);
+  });
+
+  it('rounds to the step', () => {
+    expect(
+      rotationTowards(
+        center,
+        {
+          x: 10,
+          y: -9,
+        },
+        15,
+      ),
+    ).toBe(45);
   });
 });

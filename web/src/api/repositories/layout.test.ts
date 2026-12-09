@@ -1,18 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import { faker } from '@faker-js/faker';
 
 import { layoutRepository } from '@/api/repositories/layout';
 import type { LayoutSaveRequest } from '@/api/types/layout';
 import { jsonResponse, useFetchMock } from '@/test/fetchMock';
+
+/** Returns a layout name with a space and a slash and the form it takes in a path. */
+function encodedName(): { name: string; path: string } {
+  const [first, second, third] = [faker.lorem.word(), faker.lorem.word(), faker.lorem.word()];
+  return {
+    name: `${first} ${second}/${third}`,
+    path: `${first}%20${second}%2F${third}`,
+  };
+}
 
 describe('layoutRepository', () => {
   const { fetchMock, lastRequest } = useFetchMock();
 
   describe('list', () => {
     it('returns the layouts', async () => {
+      const name = faker.lorem.word();
       fetchMock.mockResolvedValue(
         jsonResponse(200, [
           {
-            name: 'layout-a',
+            name,
           },
         ]),
       );
@@ -21,7 +32,7 @@ describe('layoutRepository', () => {
 
       expect(result).toEqual([
         {
-          name: 'layout-a',
+          name,
         },
       ]);
       expect(lastRequest().url).toBe('/api/print/layouts');
@@ -31,33 +42,35 @@ describe('layoutRepository', () => {
 
   describe('get', () => {
     it('returns the layout under its encoded name', async () => {
+      const { name, path } = encodedName();
       fetchMock.mockResolvedValue(
         jsonResponse(200, {
-          name: 'layout a/b',
+          name,
         }),
       );
 
-      const result = await layoutRepository.get('layout a/b');
+      const result = await layoutRepository.get(name);
 
       expect(result).toEqual({
-        name: 'layout a/b',
+        name,
       });
-      expect(lastRequest().url).toBe('/api/print/layouts/layout%20a%2Fb');
+      expect(lastRequest().url).toBe(`/api/print/layouts/${path}`);
       expect(lastRequest().init?.method).toBe('GET');
     });
   });
 
   describe('save', () => {
     it('stores the layout under its encoded name', async () => {
+      const { name, path } = encodedName();
       const payload = {
-        name: 'Layout',
+        name,
       } as unknown as LayoutSaveRequest;
       fetchMock.mockResolvedValue(jsonResponse(200, payload));
 
-      const result = await layoutRepository.save('layout a/b', payload);
+      const result = await layoutRepository.save(name, payload);
 
       expect(result).toEqual(payload);
-      expect(lastRequest().url).toBe('/api/print/layouts/layout%20a%2Fb');
+      expect(lastRequest().url).toBe(`/api/print/layouts/${path}`);
       expect(lastRequest().init?.method).toBe('PUT');
       expect(lastRequest().init?.body).toBe(JSON.stringify(payload));
     });
@@ -65,11 +78,12 @@ describe('layoutRepository', () => {
 
   describe('delete', () => {
     it('removes the layout under its encoded name', async () => {
+      const { name, path } = encodedName();
       fetchMock.mockResolvedValue(jsonResponse(204, undefined));
 
-      await layoutRepository.delete('layout a/b');
+      await layoutRepository.delete(name);
 
-      expect(lastRequest().url).toBe('/api/print/layouts/layout%20a%2Fb');
+      expect(lastRequest().url).toBe(`/api/print/layouts/${path}`);
       expect(lastRequest().init?.method).toBe('DELETE');
     });
   });

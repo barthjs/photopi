@@ -47,6 +47,17 @@ such as for the canvas and its scrollbars, from the root element.
 }
 
 /*
+Thin scrollbars in the color of the borders everywhere, in place of the wide ones of the operating system.
+In the base layer, so a utility such as [scrollbar-width:none] on an element still wins.
+*/
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-border-accented) transparent;
+  }
+}
+
+/*
 The three levels of headings: the title of a page, the title of a section or panel,
 and the title of a card or a group inside a section. The color stays with the heading.
 */

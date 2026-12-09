@@ -54,7 +54,7 @@ Infrastructure packages hold no business logic and import neither `config` nor t
 | `internal/crypto`      | Wraps cryptographic primitives behind small functions.                              |
 | `internal/mailer`      | Renders and sends localized emails.                                                 |
 | `internal/printer`     | Prints PDF documents through CUPS or the log and follows the queues and their jobs. |
-| `internal/collage`     | Composes photos and a caption onto pages of a physical paper size.                  |
+| `internal/collage`     | Composes photos onto pages of a physical paper size.                                |
 
 ## Conventions
 
@@ -102,6 +102,29 @@ except what the server announces itself through the websocket under `/api/ws`:
   that returns. A navigation that finds a module of an older build missing loads its target as a new page.
 - A navigation without an answer from the server, or with a gateway error of a reverse proxy in front of it,
   shows the offline page of the service worker, which tries again every 10 seconds.
+
+### Editor
+
+The editor is built from blocks in `components/editor`, `composables/editor`, and `lib/editor`, which know
+no layouts. The layout editor describes each kind of object in `LAYOUT_KINDS` of `lib/layout/layoutElements.ts`
+by the type `ElementKind` of `lib/editor/kinds.ts`, and the blocks ask the kind instead of the object:
+
+| Field        | Meaning                                                                              |
+| ------------ | ------------------------------------------------------------------------------------ |
+| `shape`      | `box` with position and size, or `quad` with four free corners                       |
+| `transforms` | What the editor offers beside moving: `resize`, `rotate`, and `distort` for a `quad` |
+| `groupable`  | Whether an object of the kind may stand in a group                                   |
+| `count`      | An optional minimum and maximum per page or per document                             |
+| `icon`       | The Lucide icon in the tool column, the layers, and the properties                   |
+
+The photo numbers of the slots are a sequence of `lib/editor/sequence.ts`, which numbers objects from 1 without gaps
+apart from their stacking order, and `gridCells` of `lib/editor/placement.ts` places the slots of a new layout.
+
+Objects with a box share `lib/editor/boxes.ts`, which keeps boxes as fractions of the content and measures them
+in its units, so the layout editor passes the paper in millimeters. `useBoxDrag` moves and resizes the boxes
+through a model of the editor, which `useLayoutForm` provides as `boxModel`, and `EditorSelectionFrame` draws
+the frames and handles of the selection. The context bar shows the fields of the kind all selected objects share,
+which `KIND_FIELDS` in `LayoutContextBar.vue` maps to one component per kind.
 
 ## Translations
 

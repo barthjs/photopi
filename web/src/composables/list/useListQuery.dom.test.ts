@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { faker } from '@faker-js/faker';
 
 import { useListQuery } from '@/composables/list/useListQuery';
 import { withSetup } from '@/test/withSetup';
@@ -107,7 +108,7 @@ describe('useListQuery', () => {
     });
   });
 
-  describe('resetFilters', () => {
+  describe('resetAll', () => {
     it('removes every filter', () => {
       route.query = {
         status: 'open',
@@ -115,10 +116,51 @@ describe('useListQuery', () => {
       };
       const list = setup();
 
-      list.resetFilters();
+      list.resetAll();
 
       expect(route.query).toEqual({});
       expect(list.hasActiveFilters.value).toBe(false);
+    });
+  });
+
+  describe('resetFilters', () => {
+    it('removes every filter and keeps the search and the sort', () => {
+      const term = faker.lorem.word();
+      const sort = faker.lorem.word();
+      route.query = {
+        q: term,
+        status: faker.lorem.word(),
+        sort,
+        page: faker.string.numeric(2),
+      };
+      const list = setup();
+
+      list.resetFilters();
+
+      expect(route.query).toEqual({
+        q: term,
+        sort,
+      });
+      expect(list.isFiltered.value).toBe(false);
+    });
+  });
+
+  describe('clearSearch', () => {
+    it('removes the search and keeps the filters', () => {
+      const status = faker.lorem.word();
+      route.query = {
+        q: faker.lorem.word(),
+        status,
+        page: faker.string.numeric(2),
+      };
+      const list = setup();
+
+      list.clearSearch();
+
+      expect(route.query).toEqual({
+        status,
+      });
+      expect(list.searchInput.value).toBe('');
     });
   });
 });

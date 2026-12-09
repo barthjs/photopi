@@ -20,12 +20,12 @@ describe('LAYOUT_EDITOR_SHORTCUTS', () => {
   it.each(Object.keys(LAYOUT_EDITOR_SHORTCUTS))(
     'describes %s in the guide of every locale',
     (shortcut) => {
-      expect(en.pages.layouts.guide.shortcuts).toHaveProperty(shortcut);
-      expect(de.pages.layouts.guide.shortcuts).toHaveProperty(shortcut);
+      expect(en.pages.editor.guide.shortcuts).toHaveProperty(shortcut);
+      expect(de.pages.editor.guide.shortcuts).toHaveProperty(shortcut);
     },
   );
 
-  it('leaves the digits and the arrow keys to the slots', () => {
+  it('leaves the digits and the arrow keys to the elements', () => {
     const taken = definitions.filter((definition) => /^\d$|arrow/.test(definition));
 
     expect(taken).toEqual([]);

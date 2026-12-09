@@ -71,6 +71,42 @@ describe('usePointerDrag', () => {
       expect(onMove).toHaveBeenCalledWith(30, -10, expect.any(PointerEvent));
     });
 
+    it('reports nothing within the threshold and tells the end whether the pointer moved', () => {
+      const onMove = vi.fn<PointerDragHandlers['onMove']>();
+      const onEnd = vi.fn<NonNullable<PointerDragHandlers['onEnd']>>();
+      const { result } = withSetup(() =>
+        usePointerDrag(
+          {
+            onMove,
+            onEnd,
+          },
+          {
+            threshold: 3,
+          },
+        ),
+      );
+
+      press(result.start, 100, 50);
+      window.dispatchEvent(
+        pointer('pointermove', {
+          clientX: 102,
+          clientY: 51,
+        }),
+      );
+      window.dispatchEvent(pointer('pointerup'));
+      press(result.start, 100, 50);
+      window.dispatchEvent(
+        pointer('pointermove', {
+          clientX: 104,
+          clientY: 50,
+        }),
+      );
+      window.dispatchEvent(pointer('pointerup'));
+
+      expect(onMove).toHaveBeenCalledExactlyOnceWith(4, 0, expect.any(PointerEvent));
+      expect(onEnd.mock.calls.map(([, moved]) => moved)).toEqual([false, true]);
+    });
+
     it('works without optional handlers', () => {
       const onMove = vi.fn<PointerDragHandlers['onMove']>();
       const { result } = withSetup(() =>

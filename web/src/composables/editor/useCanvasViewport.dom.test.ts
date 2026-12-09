@@ -90,12 +90,16 @@ describe('useCanvasViewport', () => {
     const area = areaElement(rect);
     const width = ref(contentWidth);
     const height = ref(contentHeight);
+    const handTool = ref(false);
+    const zoomTool = ref(false);
     const mounted = withSetup(() =>
       useCanvasViewport({
         area: area.element,
         contentWidth: width,
         contentHeight: height,
         padding,
+        panWithPrimary: handTool,
+        zoomWithPrimary: zoomTool,
       }),
     );
     unmount = mounted.unmount;
@@ -104,6 +108,8 @@ describe('useCanvasViewport', () => {
       area,
       width,
       height,
+      handTool,
+      zoomTool,
     };
   }
 
@@ -493,16 +499,7 @@ describe('useCanvasViewport', () => {
   });
 
   describe('pointer', () => {
-    it.each([
-      {
-        name: 'the right button',
-        button: 2,
-      },
-      {
-        name: 'the middle button',
-        button: 1,
-      },
-    ])('pans with $name before the content takes the press', ({ button }) => {
+    it('pans with the middle button before the content takes the press', () => {
       const { viewport, area } = mount({
         left: 0,
         top: 0,
@@ -518,7 +515,7 @@ describe('useCanvasViewport', () => {
 
       child.dispatchEvent(
         pointer('pointerdown', {
-          button,
+          button: 1,
           clientX: 100,
           clientY: 100,
         }),
@@ -539,6 +536,32 @@ describe('useCanvasViewport', () => {
         x: 20,
         y: -10,
       });
+    });
+
+    it('keeps the browser from scrolling by itself on a press of the middle button', () => {
+      const { area } = mount({
+        left: 0,
+        top: 0,
+        width: 960,
+        height: 540,
+      });
+      const pointerDown = pointer('pointerdown', {
+        button: 1,
+        cancelable: true,
+      });
+      const mouseDown = new MouseEvent('mousedown', {
+        button: 1,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      area.element.dispatchEvent(pointerDown);
+      area.element.dispatchEvent(mouseDown);
+      window.dispatchEvent(pointer('pointerup'));
+
+      // A canceled pointerdown would drop the mousedown, whose default alone starts the autoscroll
+      expect(pointerDown.defaultPrevented).toBe(false);
+      expect(mouseDown.defaultPrevented).toBe(true);
     });
 
     it('pans with the left button while Space is held', () => {
@@ -570,6 +593,56 @@ describe('useCanvasViewport', () => {
       });
     });
 
+    it('pans with the left button while the hand tool is chosen', () => {
+      const { viewport, area, handTool } = mount({
+        left: 0,
+        top: 0,
+        width: 960,
+        height: 540,
+      });
+      handTool.value = true;
+
+      area.element.dispatchEvent(
+        pointer('pointerdown', {
+          clientX: 100,
+          clientY: 100,
+        }),
+      );
+
+      expect(viewport.panning.value).toBe(true);
+      expect(viewport.panReady.value).toBe(true);
+      window.dispatchEvent(pointer('pointerup'));
+    });
+
+    it('zooms in with a click while the zoom tool is chosen, and out with Alt', () => {
+      const { viewport, area, zoomTool } = mount({
+        left: 0,
+        top: 0,
+        width: 960,
+        height: 540,
+      });
+      zoomTool.value = true;
+
+      area.element.dispatchEvent(
+        pointer('pointerdown', {
+          clientX: 100,
+          clientY: 100,
+        }),
+      );
+      const zoomedIn = viewport.zoom.value;
+      area.element.dispatchEvent(
+        pointer('pointerdown', {
+          clientX: 100,
+          clientY: 100,
+          altKey: true,
+        }),
+      );
+
+      expect(zoomedIn).toBe(1.25);
+      expect(viewport.zoom.value).toBeCloseTo(1);
+      expect(viewport.zoomReady.value).toBe(true);
+    });
+
     it('leaves the left button to the content without Space', () => {
       const { viewport, area } = mount({
         left: 0,
@@ -588,8 +661,8 @@ describe('useCanvasViewport', () => {
       expect(viewport.panning.value).toBe(false);
     });
 
-    it('keeps the context menu closed on the area', () => {
-      const { area } = mount({
+    it('leaves the right button to the context menu of the editor', () => {
+      const { viewport, area } = mount({
         left: 0,
         top: 0,
         width: 960,
@@ -600,9 +673,15 @@ describe('useCanvasViewport', () => {
         bubbles: true,
       });
 
+      area.element.dispatchEvent(
+        pointer('pointerdown', {
+          button: 2,
+        }),
+      );
       area.element.dispatchEvent(menu);
 
-      expect(menu.defaultPrevented).toBe(true);
+      expect(viewport.panning.value).toBe(false);
+      expect(menu.defaultPrevented).toBe(false);
     });
   });
 

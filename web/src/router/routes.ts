@@ -129,14 +129,14 @@ export const routes: RouteRecordRaw[] = [
         component: async () => import('@/pages/GalleryPage.vue'),
       },
       {
-        path: 'layouts',
-        name: 'layouts',
+        path: 'editor',
+        name: 'editor',
         meta: {
-          titleKey: 'pages.layouts.title',
+          titleKey: 'pages.editor.title',
           requiresAuth: true,
           fillViewport: true,
         },
-        component: async () => import('@/pages/LayoutsPage.vue'),
+        component: async () => import('@/pages/EditorPage.vue'),
       },
       {
         path: 'system',

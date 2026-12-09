@@ -17,6 +17,13 @@ var oneInch = Options{
 	DPI:      300,
 }
 
+// twoByOne is a page of 2 x 1 inch, 600 x 300 pixels at the resolution of the tests.
+var twoByOne = Options{
+	WidthMM:  50.8,
+	HeightMM: 25.4,
+	DPI:      300,
+}
+
 // fullPage is a place that covers the whole page.
 var fullPage = Rect{
 	W: 1,
@@ -43,11 +50,7 @@ func TestRenderer_Render(t *testing.T) {
 	t.Run("places the photos at the resolution of the page", func(t *testing.T) {
 		t.Parallel()
 
-		r := newTestRenderer(t, Options{
-			WidthMM:  50.8,
-			HeightMM: 25.4,
-			DPI:      300,
-		})
+		r := newTestRenderer(t, twoByOne)
 
 		img, err := r.Render(t.Context(), []Photo{
 			{
@@ -122,33 +125,6 @@ func TestRenderer_Render(t *testing.T) {
 		assert.Greater(t, pixel(img, 150, 260).B, uint8(200), "the right edge of the stored photo is at the bottom")
 	})
 
-	t.Run("draws the caption in black for an invalid color", func(t *testing.T) {
-		t.Parallel()
-
-		options := oneInch
-		options.Caption = &Caption{
-			Text:   "Summer Party",
-			X:      0.5,
-			Y:      0.5,
-			SizePt: 6,
-			Color:  "not a color",
-		}
-		r := newTestRenderer(t, options)
-
-		img, err := r.Render(t.Context(), nil)
-
-		require.NoError(t, err)
-		darkest := pixel(img, 0, 150)
-		for x := range 300 {
-			if current := pixel(img, x, 150); current.R < darkest.R {
-				darkest = current
-			}
-		}
-		assert.Less(t, darkest.R, uint8(100), "the caption falls back to black")
-		assert.Less(t, darkest.G, uint8(100), "the caption falls back to black")
-		assert.Less(t, darkest.B, uint8(100), "the caption falls back to black")
-	})
-
 	t.Run("rejects a photo that is not a JPEG", func(t *testing.T) {
 		t.Parallel()
 
@@ -182,13 +158,12 @@ func TestRenderer_Render(t *testing.T) {
 	})
 }
 
-// newTestRenderer creates a Renderer that is closed with the test.
+// newTestRenderer creates a Renderer.
 func newTestRenderer(t *testing.T, options Options) *Renderer {
 	t.Helper()
 
 	r, err := New(options)
 	require.NoError(t, err)
-	t.Cleanup(r.Close)
 	return r
 }
 

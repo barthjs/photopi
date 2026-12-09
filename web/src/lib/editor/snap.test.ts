@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   axisFeedback,
   boundsTargets,
-  mergeTargets,
   closestPointOnSegment,
+  gridTargets,
+  mergeTargets,
   noSnap,
   snapBounds,
+  snapMove,
   snapOffset,
   snapPoint,
   snapPointToAxes,
+  snapReach,
   snapValue,
   type PointTargets,
   type Segment,
@@ -393,6 +396,113 @@ describe('snapBounds', () => {
   });
 });
 
+describe('snapMove', () => {
+  // Bounds from 10 to 30 on both axes, moved toward an element from 50 to 70 on both axes
+  const initial = {
+    minX: 10,
+    maxX: 30,
+    minY: 10,
+    maxY: 30,
+  };
+  const other = {
+    minX: 50,
+    maxX: 70,
+    minY: 50,
+    maxY: 70,
+  };
+
+  it('aligns the edges with the lines in reach and marks where they cross', () => {
+    const snapped = snapMove(
+      initial,
+      {
+        x: 38,
+        y: 42,
+      },
+      {
+        axes: boundsTargets([other], {
+          width: 100,
+          height: 100,
+        }),
+        others: [other],
+      },
+      8,
+      false,
+    );
+
+    expect(snapped.offset).toEqual({
+      x: 40,
+      y: 40,
+    });
+    expect(snapped.feedback.point).toEqual({
+      x: 50,
+      y: 50,
+    });
+  });
+
+  it('keeps even gaps to the neighbors on an axis that aligns with nothing', () => {
+    const left = {
+      minX: 0,
+      maxX: 10,
+      minY: 80,
+      maxY: 90,
+    };
+    const right = {
+      minX: 60,
+      maxX: 70,
+      minY: 80,
+      maxY: 90,
+    };
+
+    const snapped = snapMove(
+      initial,
+      {
+        x: 13,
+        y: 65,
+      },
+      {
+        axes: {
+          x: [],
+          y: [],
+        },
+        others: [left, right],
+      },
+      8,
+      false,
+    );
+
+    // A gap of 15 on each side places the bounds from 25 to 45
+    expect(snapped.offset.x).toBe(15);
+  });
+
+  it('stays on the axis of a constrained move', () => {
+    const snapped = snapMove(
+      initial,
+      {
+        x: 38,
+        y: 0,
+      },
+      {
+        axes: boundsTargets([other], {
+          width: 100,
+          height: 100,
+        }),
+        others: [other],
+      },
+      8,
+      true,
+    );
+
+    expect(snapped.offset.y).toBe(0);
+  });
+});
+
+describe('snapReach', () => {
+  it('keeps the reach the same on the screen at any zoom', () => {
+    expect(snapReach(4)).toBe(2);
+    expect(snapReach(0)).toBe(8);
+  });
+});
+
 describe('snapPointToAxes', () => {
   it('moves the point onto the lines in reach', () => {
     const point = {
@@ -443,6 +553,38 @@ describe('axisFeedback', () => {
         },
       ],
       gaps: [],
+    });
+  });
+});
+
+describe('gridTargets', () => {
+  it('returns the lines of the grid across the content', () => {
+    const targets = gridTargets(
+      {
+        width: 25,
+        height: 10,
+      },
+      10,
+    );
+
+    expect(targets).toEqual({
+      x: [0, 10, 20],
+      y: [0, 10],
+    });
+  });
+
+  it('returns no lines without a distance', () => {
+    expect(
+      gridTargets(
+        {
+          width: 25,
+          height: 10,
+        },
+        0,
+      ),
+    ).toEqual({
+      x: [],
+      y: [],
     });
   });
 });

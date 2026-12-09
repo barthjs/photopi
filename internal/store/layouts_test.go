@@ -86,13 +86,16 @@ func testLayout(name string) domain.Layout {
 		},
 		Pages: []domain.LayoutPage{
 			{
-				Slots: []domain.LayoutSlot{
+				Elements: []domain.LayoutElement{
 					{
-						X:      0,
-						Y:      0,
+						ID:     "slot",
+						Kind:   domain.LayoutElementSlot,
 						W:      1,
 						H:      1,
 						Locked: true,
+						Slot: &domain.LayoutSlot{
+							PhotoIndex: 1,
+						},
 					},
 				},
 			},

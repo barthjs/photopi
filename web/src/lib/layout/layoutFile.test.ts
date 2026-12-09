@@ -1,165 +1,104 @@
 import { describe, expect, it } from 'vitest';
+import { faker } from '@faker-js/faker';
 
-import type { LayoutDetailResponse } from '@/api/types/layout';
 import { parseLayout } from '@/lib/layout/layoutFile';
 
-/** Returns a valid layout with one slot and a caption in the default size. */
-function layout(): LayoutDetailResponse {
-  return {
-    name: 'Strip',
-    description: 'Three photos',
-    paper: {
-      widthMM: 50,
-      heightMM: 150,
-    },
-    pages: [
-      {
-        slots: [
-          {
-            x: 0.1,
-            y: 0.1,
-            w: 0.8,
-            h: 0.3,
-            locked: true,
-          },
-        ],
-      },
-    ],
-    branding: {
-      enabled: true,
-      template: '{{eventName}}',
-      x: 0.5,
-      y: 0.9,
-      rotationDeg: 0,
-    },
-  };
-}
-
 describe('parseLayout', () => {
-  it('returns a downloaded layout', () => {
-    const downloaded = layout();
+  /** Returns a layout file with one empty page. */
+  function layoutFile(): Record<string, unknown> {
+    return {
+      name: faker.lorem.word(),
+      description: faker.lorem.sentence(),
+      paper: {
+        widthMM: faker.number.int({
+          min: 50,
+          max: 300,
+        }),
+        heightMM: faker.number.int({
+          min: 50,
+          max: 300,
+        }),
+        safeMarginMM: faker.number.int({
+          min: 0,
+          max: 10,
+        }),
+      },
+      pages: [
+        {
+          elements: [],
+        },
+      ],
+    };
+  }
 
-    const parsed = parseLayout(JSON.stringify(downloaded));
+  /** Returns the JSON of a layout file, changed by change. */
+  function file(change: (layout: Record<string, unknown>) => void): string {
+    const layout = layoutFile();
+    change(layout);
+    return JSON.stringify(layout);
+  }
 
-    expect(parsed).toEqual(downloaded);
+  it('reads a layout file', () => {
+    const layout = layoutFile();
+
+    const parsed = parseLayout(JSON.stringify(layout));
+
+    expect(parsed).toEqual(layout);
   });
 
-  it('keeps the size and color of the caption', () => {
-    const downloaded = layout();
-    downloaded.branding.fontSizePt = 12;
-    downloaded.branding.color = '#ff0000';
-
-    const parsed = parseLayout(JSON.stringify(downloaded));
-
-    expect(parsed?.branding).toMatchObject({
-      fontSizePt: 12,
-      color: '#ff0000',
+  it('fills a missing name, description, and safe margin', () => {
+    const json = file((value) => {
+      delete value.name;
+      delete value.description;
+      value.paper = {
+        widthMM: faker.number.int({
+          min: 50,
+          max: 300,
+        }),
+        heightMM: faker.number.int({
+          min: 50,
+          max: 300,
+        }),
+      };
     });
-  });
 
-  it('reads a layout without name and description as unnamed', () => {
-    const { name: _name, description: _description, ...rest } = layout();
+    const layout = parseLayout(json);
 
-    const parsed = parseLayout(JSON.stringify(rest));
-
-    expect(parsed).toMatchObject({
-      name: '',
-      description: null,
-    });
+    expect(layout?.name).toBe('');
+    expect(layout?.description).toBeNull();
+    expect(layout?.paper.safeMarginMM).toBe(0);
   });
 
   it.each([
-    {
-      name: 'content that is not JSON',
-      json: 'not json',
-    },
-    {
-      name: 'content that is not a layout',
-      json: '{"name":"layout"}',
-    },
-    {
-      name: 'a layout without pages',
-      json: JSON.stringify({
-        ...layout(),
-        pages: [],
-      }),
-    },
-    {
-      name: 'an empty paper',
-      json: JSON.stringify({
-        ...layout(),
-        paper: {
-          widthMM: 0,
-          heightMM: 150,
-        },
-      }),
-    },
-    {
-      name: 'a slot outside the page',
-      json: JSON.stringify({
-        ...layout(),
-        pages: [
-          {
-            slots: [
-              {
-                x: 1.5,
-                y: 0,
-                w: 0.5,
-                h: 0.5,
-                locked: false,
-              },
-            ],
-          },
-        ],
-      }),
-    },
-    {
-      name: 'a slot without size',
-      json: JSON.stringify({
-        ...layout(),
-        pages: [
-          {
-            slots: [
-              {
-                x: 0,
-                y: 0,
-                w: 0,
-                h: 0.5,
-                locked: false,
-              },
-            ],
-          },
-        ],
-      }),
-    },
-    {
-      name: 'a slot without lock',
-      json: JSON.stringify({
-        ...layout(),
-        pages: [
-          {
-            slots: [
-              {
-                x: 0,
-                y: 0,
-                w: 0.5,
-                h: 0.5,
-              },
-            ],
-          },
-        ],
-      }),
-    },
-    {
-      name: 'a layout without caption',
-      json: JSON.stringify({
-        ...layout(),
-        branding: null,
-      }),
-    },
-  ])('rejects $name', ({ json }) => {
-    const parsed = parseLayout(json);
+    ['no JSON', () => faker.lorem.word()],
+    [
+      'a page without elements',
+      () =>
+        file((value) => {
+          value.pages = [
+            {
+              slots: [],
+            },
+          ];
+        }),
+    ],
+    ['no page', () => file((value) => (value.pages = []))],
+    [
+      'a paper without size',
+      () =>
+        file((value) => {
+          value.paper = {
+            widthMM: 0,
+            heightMM: faker.number.int({
+              min: 50,
+              max: 300,
+            }),
+          };
+        }),
+    ],
+  ])('rejects a file with %s', (_name, json) => {
+    const layout = parseLayout(json());
 
-    expect(parsed).toBeNull();
+    expect(layout).toBeNull();
   });
 });

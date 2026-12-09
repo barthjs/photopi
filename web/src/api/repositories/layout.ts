@@ -9,7 +9,7 @@ export const layoutRepository = {
     });
   },
 
-  /** Returns the layout with the given name, including its pages and slots. */
+  /** Returns the layout with the given name, including its pages and elements. */
   async get(name: string): Promise<LayoutDetailResponse> {
     return apiFetch(`/print/layouts/${encodeURIComponent(name)}`, {
       method: 'GET',
