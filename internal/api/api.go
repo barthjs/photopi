@@ -41,9 +41,11 @@ type API struct {
 	mailer       *mailer.Mailer
 	mediaHandler http.Handler
 
+	assetService      *service.AssetService
 	authService       *service.AuthService
 	captureService    *service.CaptureService
 	configService     *service.ConfigService
+	fontService       *service.FontService
 	galleryService    *service.GalleryService
 	layoutService     *service.LayoutService
 	overlayService    *service.OverlayService
@@ -113,9 +115,11 @@ type Deps struct {
 	// MediaHandler serves the signed URLs of the storage below MediaPath.
 	MediaHandler http.Handler
 
+	AssetService      *service.AssetService
 	AuthService       *service.AuthService
 	CaptureService    *service.CaptureService
 	ConfigService     *service.ConfigService
+	FontService       *service.FontService
 	GalleryService    *service.GalleryService
 	LayoutService     *service.LayoutService
 	OverlayService    *service.OverlayService
@@ -150,9 +154,11 @@ func New(ctx context.Context, d Deps) *API {
 		mailer:       d.Mailer,
 		mediaHandler: d.MediaHandler,
 
+		assetService:      d.AssetService,
 		authService:       d.AuthService,
 		captureService:    d.CaptureService,
 		configService:     d.ConfigService,
+		fontService:       d.FontService,
 		galleryService:    d.GalleryService,
 		layoutService:     d.LayoutService,
 		overlayService:    d.OverlayService,

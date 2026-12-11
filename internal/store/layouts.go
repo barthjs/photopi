@@ -12,15 +12,16 @@ import (
 // layoutsFolder is the storage folder the layouts are kept in.
 const layoutsFolder = "layouts"
 
-// LayoutStore keeps every print layout as a JSON file in the storage, named after the layout.
+// LayoutStore keeps every print layout as a YAML file in the storage, named after the layout.
+// It also reads layouts written by hand as JSON or TOML, and saving one turns it into YAML.
 type LayoutStore struct {
-	files *jsonFiles[domain.Layout]
+	files *dataFiles[domain.Layout]
 }
 
 // NewLayoutStore creates a LayoutStore.
 func NewLayoutStore(storage media.Storage) *LayoutStore {
 	return &LayoutStore{
-		files: newJSONFiles[domain.Layout](storage, layoutsFolder, "layout"),
+		files: newDataFiles[domain.Layout](storage, layoutsFolder, "layout", extensionYAML),
 	}
 }
 

@@ -40,6 +40,7 @@ function layout(): LayoutDetailResponse {
             y: 0.1,
             w: 0.8,
             h: 0.3,
+            rotationDeg: 0,
             locked: false,
             slot: {
               photoIndex: 1,
@@ -48,6 +49,9 @@ function layout(): LayoutDetailResponse {
         ],
       },
     ],
+    master: {
+      elements: [],
+    },
   });
 }
 

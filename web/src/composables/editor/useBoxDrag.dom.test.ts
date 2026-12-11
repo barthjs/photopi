@@ -11,6 +11,7 @@ import { pointer } from '@/test/pointer';
 type Item = BoxElement & {
   locked: boolean;
   hidden?: boolean;
+  turns?: boolean;
   children?: Item[];
 };
 
@@ -74,6 +75,7 @@ function setup(options: SetupOptions = {}) {
       return id;
     },
     isSelected: (id) => selection.has(id),
+    selectOnly: (id) => selection.selectOnly(id),
     duplicate: () => {
       const copies = items
         .filter((item) => selection.has(item.id))
@@ -82,6 +84,7 @@ function setup(options: SetupOptions = {}) {
       selection.set(copies.map((copy) => copy.id));
     },
     lockedRatio: () => lockedRatio.value,
+    rotatable: (item) => item.turns ?? false,
     dragging: ref(false),
     commit,
   };
@@ -209,6 +212,16 @@ describe('useBoxDrag', () => {
 
       expect(boundsOf(items[1]!).maxX).toBeCloseTo(100);
       expect(boundsOf(items[0]!).minX).toBeCloseTo(40);
+    });
+
+    it('selects one of several selected items alone for a click without a drag', () => {
+      const { selection, drag } = setup();
+      selection.set(['a', 'b']);
+      drag.startMove(pointer('pointerdown'), 'b');
+
+      release();
+
+      expect([...selection.selected.value]).toEqual(['b']);
     });
 
     it('adds an item to the selection with Ctrl or Cmd', () => {
@@ -609,12 +622,84 @@ describe('useBoxDrag', () => {
       });
     });
 
+    it('resizes a turned item along its own axes and keeps its opposite corner in place', () => {
+      const { items, selection, drag } = setup();
+      items[0]!.rotationDeg = 90;
+      selection.selectOnly('a');
+      drag.startResize(pointer('pointerdown'), 'se');
+
+      // Turned by 90 degrees, the width of the item runs downwards on the content
+      move({
+        x: 0,
+        y: 10,
+      });
+      release();
+
+      expect(boundsOf(items[0]!)).toMatchObject({
+        minX: expect.closeTo(5),
+        minY: expect.closeTo(15),
+        maxX: expect.closeTo(35),
+        maxY: expect.closeTo(35),
+      });
+      expect(items[0]!.rotationDeg).toBe(90);
+    });
+
     it('ignores a locked item', () => {
       const { items, selection, drag } = setup();
       items[0]!.locked = true;
       selection.selectOnly('a');
 
       drag.startResize(pointer('pointerdown'), 'se');
+
+      expect(drag.mode.value).toBeNull();
+    });
+  });
+
+  describe('startRotate', () => {
+    it('turns the item around its center towards the pointer in whole degrees', () => {
+      const { items, selection, commit, drag } = setup();
+      items[0]!.turns = true;
+      selection.selectOnly('a');
+      drag.startRotate(pointer('pointerdown'));
+
+      move({
+        x: 40,
+        y: 27,
+      });
+      release();
+
+      expect(items[0]!.rotationDeg).toBe(109);
+      expect(boundsOf(items[0]!)).toMatchObject({
+        minX: expect.closeTo(10),
+        maxX: expect.closeTo(30),
+      });
+      expect(commit).toHaveBeenCalledOnce();
+    });
+
+    it('turns in steps of 15 degrees while Shift is held', () => {
+      const { items, selection, drag } = setup();
+      items[0]!.turns = true;
+      selection.selectOnly('a');
+      drag.startRotate(pointer('pointerdown'));
+
+      move(
+        {
+          x: 40,
+          y: 27,
+        },
+        {
+          shiftKey: true,
+        },
+      );
+
+      expect(items[0]!.rotationDeg).toBe(105);
+    });
+
+    it('ignores an item that does not turn', () => {
+      const { selection, drag } = setup();
+      selection.selectOnly('a');
+
+      drag.startRotate(pointer('pointerdown'));
 
       expect(drag.mode.value).toBeNull();
     });

@@ -345,16 +345,17 @@ func TestPrintOptions(t *testing.T) {
 		got := printOptions(cfg)
 
 		assert.Equal(t, service.PrintOptions{
-			Enabled:       cfg.Print.Enabled,
-			PrinterName:   cfg.Print.PrinterName,
-			Layout:        cfg.Print.Layout,
-			PaperSize:     cfg.Print.PaperSize,
-			MediaCapacity: cfg.Print.MediaCapacity,
-			EventName:     cfg.Capture.EventName,
-			FilePrefix:    cfg.Capture.FilePrefix,
-			AdminEmail:    cfg.Capture.AdminEmail,
-			AppName:       cfg.App.Name,
-			Language:      "de",
+			Enabled:           cfg.Print.Enabled,
+			PrinterName:       cfg.Print.PrinterName,
+			Layout:            cfg.Print.Layout,
+			PaperSize:         cfg.Print.PaperSize,
+			MediaCapacity:     cfg.Print.MediaCapacity,
+			EventName:         cfg.Capture.EventName,
+			FilePrefix:        cfg.Capture.FilePrefix,
+			AdminEmail:        cfg.Capture.AdminEmail,
+			AppName:           cfg.App.Name,
+			Language:          "de",
+			DefaultFontFamily: defaultFontFamily,
 		}, got)
 	})
 }

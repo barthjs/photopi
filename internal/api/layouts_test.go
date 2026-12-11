@@ -8,6 +8,7 @@ import (
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/font/gofont/goregular"
 
 	"github.com/barthjs/photopi/internal/api"
 )
@@ -136,7 +137,10 @@ func TestLayoutSaveHandler(t *testing.T) {
 		require.Len(t, saved.Pages[0].Elements, len(request.Pages[0].Elements))
 		assert.True(t, saved.Pages[0].Elements[0].Locked)
 		assert.Equal(t, request.Pages[0].Elements[0].ID, saved.Pages[0].Elements[0].ID)
-		exists, err := h.Storage.Exists(t.Context(), "layouts/"+request.Name+".json")
+		require.Len(t, saved.Master.Elements, 1)
+		assert.Equal(t, request.Master.Elements[0].Text.Color, saved.Master.Elements[0].Text.Color)
+		assert.Equal(t, request.Master.Elements[0].Text.Template, saved.Master.Elements[0].Text.Template)
+		exists, err := h.Storage.Exists(t.Context(), "layouts/"+request.Name+".yaml")
 		require.NoError(t, err)
 		assert.True(t, exists, "the layout is stored as a file named after it")
 		client.GET(layoutPath(request.Name)).AssertOK().AssertJSON(saved)
@@ -158,14 +162,49 @@ func TestLayoutSaveHandler(t *testing.T) {
 		client.GET("/api/print/layouts").AssertJSONCount("", len(defaultLayoutNames)+1)
 	})
 
-	t.Run("stores groups", func(t *testing.T) {
+	t.Run("keeps a copy of a system font a text uses among the fonts, listed once", func(t *testing.T) {
 		t.Parallel()
 		h := newHarness(t)
 		client := h.asAdmin()
+		request := newLayoutSaveRequest(h.Faker, func(r *api.LayoutSaveRequest) { r.Master.Elements[0].Text.Font = harnessFont })
+
+		client.PUT(layoutPath(request.Name), request).AssertOK()
+
+		stored, err := h.Storage.Exists(t.Context(), "fonts/GoRegular.ttf")
+		require.NoError(t, err)
+		assert.True(t, stored)
+		client.GET("/api/fonts").AssertOK().AssertJSONCount("", systemFontCount)
+	})
+
+	t.Run("stores a text whose font is missing, which prints in the default font", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		client := h.asAdmin()
+		font := "system:" + h.Faker.LetterN(8)
+		request := newLayoutSaveRequest(h.Faker, func(r *api.LayoutSaveRequest) { r.Master.Elements[0].Text.Font = font })
+
+		saved := client.PUT(layoutPath(request.Name), request).AssertOK().Decode[api.LayoutDetailResponse]()
+
+		assert.Equal(t, font, saved.Master.Elements[0].Text.Font)
+	})
+
+	t.Run("stores groups, images, and uploaded fonts", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		client := h.asAdmin()
+		font := client.POST("/api/fonts", newUpload(h.Faker, "ttf", goregular.TTF)).AssertCreated().Decode[api.FontResponse]()
+		asset := client.POST("/api/assets", newUpload(h.Faker, "png", newPNG(t, h.Faker))).AssertCreated().Decode[api.AssetResponse]()
 		request := newLayoutSaveRequest(h.Faker, func(r *api.LayoutSaveRequest) {
+			r.Master.Elements[0].Text.Font = font.Name
+			image := newLayoutElementRequest(h.Faker, "image")
+			image.Image = &api.LayoutImageRequest{
+				Asset:   asset.Name,
+				Fit:     "cover",
+				Opacity: h.Faker.Float64Range(0, 1),
+			}
 			group := newLayoutElementRequest(h.Faker, "group")
 			group.Group = &api.LayoutGroupRequest{
-				Children: r.Pages[0].Elements,
+				Children: append(r.Pages[0].Elements, image),
 			}
 			r.Pages[0].Elements = []api.LayoutElementRequest{
 				group,
@@ -179,13 +218,14 @@ func TestLayoutSaveHandler(t *testing.T) {
 		assert.Zero(t, group.W, "a group has no box of its own")
 		require.NotNil(t, group.Group)
 		assert.Len(t, group.Group.Children, len(request.Pages[0].Elements[0].Group.Children))
+		assert.Equal(t, asset.Name, group.Group.Children[len(group.Group.Children)-1].Image.Asset)
 		client.GET(layoutPath(request.Name)).AssertOK().AssertJSON(saved)
 		layouts := client.GET("/api/print/layouts").AssertOK().Decode[[]api.LayoutResponse]()
 		slots := map[string]int{}
 		for _, layout := range layouts {
 			slots[layout.Name] = layout.Slots
 		}
-		assert.Equal(t, len(request.Pages[0].Elements[0].Group.Children), slots[request.Name], "the slots in groups count")
+		assert.Equal(t, len(request.Pages[0].Elements[0].Group.Children)-1, slots[request.Name], "the slots in groups count")
 	})
 
 	t.Run("stores the longest name of wide characters", func(t *testing.T) {
@@ -272,6 +312,14 @@ func TestLayoutSaveHandler(t *testing.T) {
 				tag:    "required_if",
 			},
 			{
+				name: "slot with the data of a text",
+				change: func(r *api.LayoutSaveRequest, _ *gofakeit.Faker) {
+					r.Pages[0].Elements[0].Text = r.Master.Elements[0].Text
+				},
+				field: "pages[0].elements[0].text",
+				tag:   "excluded_unless",
+			},
+			{
 				name:   "element without a width",
 				change: func(r *api.LayoutSaveRequest, _ *gofakeit.Faker) { r.Pages[0].Elements[0].W = 0 },
 				field:  "pages[0].elements[0].w",
@@ -282,6 +330,26 @@ func TestLayoutSaveHandler(t *testing.T) {
 				change: func(r *api.LayoutSaveRequest, _ *gofakeit.Faker) { r.Pages[0].Elements[0].Slot.PhotoIndex = 0 },
 				field:  "pages[0].elements[0].slot.photoIndex",
 				tag:    "min",
+			},
+			{
+				name:   "short text color",
+				change: func(r *api.LayoutSaveRequest, _ *gofakeit.Faker) { r.Master.Elements[0].Text.Color = "#fff" },
+				field:  "master.elements[0].text.color",
+				tag:    "rgbcolor",
+			},
+			{
+				name:   "unknown alignment",
+				change: func(r *api.LayoutSaveRequest, f *gofakeit.Faker) { r.Master.Elements[0].Text.AlignX = f.Noun() },
+				field:  "master.elements[0].text.alignX",
+				tag:    "oneof",
+			},
+			{
+				name: "font size below the minimum",
+				change: func(r *api.LayoutSaveRequest, f *gofakeit.Faker) {
+					r.Master.Elements[0].Text.FontSizePt = f.Float64Range(0, 5.9)
+				},
+				field: "master.elements[0].text.fontSizePt",
+				tag:   "gte",
 			},
 			{
 				name:   "name too long",
@@ -373,6 +441,15 @@ func TestLayoutSaveHandler(t *testing.T) {
 				tag:   "on_page",
 			},
 			{
+				name: "page without a slot",
+				change: func(r *api.LayoutSaveRequest, _ *gofakeit.Faker) {
+					r.Pages[0].Elements = r.Master.Elements
+					r.Master.Elements = nil
+				},
+				field: "pages[0].elements",
+				tag:   "slot_required",
+			},
+			{
 				name: "gap in the photo indices",
 				change: func(r *api.LayoutSaveRequest, f *gofakeit.Faker) {
 					r.Pages[0].Elements[0].Slot.PhotoIndex = f.IntRange(10, 20)
@@ -398,25 +475,46 @@ func TestLayoutSaveHandler(t *testing.T) {
 			},
 			{
 				name: "element ID used twice",
-				change: func(r *api.LayoutSaveRequest, f *gofakeit.Faker) {
-					duplicate := newLayoutElementRequest(f, "slot")
-					duplicate.ID = r.Pages[0].Elements[0].ID
-					duplicate.Slot = &api.LayoutSlotRequest{
-						PhotoIndex: len(r.Pages[0].Elements) + 1,
-					}
-					r.Pages = append(r.Pages, api.LayoutPageRequest{
-						Elements: []api.LayoutElementRequest{
-							duplicate,
-						},
-					})
+				change: func(r *api.LayoutSaveRequest, _ *gofakeit.Faker) {
+					r.Master.Elements[0].ID = r.Pages[0].Elements[0].ID
 				},
-				field: "pages[1].elements[0].id",
+				field: "master.elements[0].id",
 				tag:   "unique",
+			},
+			{
+				name: "slot in the master",
+				change: func(r *api.LayoutSaveRequest, _ *gofakeit.Faker) {
+					r.Master.Elements = append(r.Master.Elements, r.Pages[0].Elements[0])
+					r.Master.Elements[1].ID += "-master"
+				},
+				field: "master.elements[1].kind",
+				tag:   "slot_in_master",
+			},
+			{
+				name: "turned slot",
+				change: func(r *api.LayoutSaveRequest, f *gofakeit.Faker) {
+					r.Pages[0].Elements[0].RotationDeg = f.Float64Range(1, 180)
+				},
+				field: "pages[0].elements[0].rotationDeg",
+				tag:   "not_rotatable",
+			},
+			{
+				name: "unknown asset",
+				change: func(r *api.LayoutSaveRequest, f *gofakeit.Faker) {
+					image := newLayoutElementRequest(f, "image")
+					image.Image = &api.LayoutImageRequest{
+						Asset: f.LetterN(8) + ".png",
+						Fit:   "contain",
+					}
+					r.Master.Elements = append(r.Master.Elements, image)
+				},
+				field: "master.elements[1].image.asset",
+				tag:   "exists",
 			},
 			{
 				name: "groups nested too deep",
 				change: func(r *api.LayoutSaveRequest, f *gofakeit.Faker) {
-					inner := r.Pages[0].Elements[0]
+					inner := r.Master.Elements[0]
 					for range 5 {
 						group := newLayoutElementRequest(f, "group")
 						group.Group = &api.LayoutGroupRequest{
@@ -426,9 +524,11 @@ func TestLayoutSaveHandler(t *testing.T) {
 						}
 						inner = group
 					}
-					r.Pages[0].Elements[0] = inner
+					r.Master.Elements = []api.LayoutElementRequest{
+						inner,
+					}
 				},
-				field: "pages[0].elements[0].group.children[0].group.children[0].group.children[0].group.children[0].group",
+				field: "master.elements[0].group.children[0].group.children[0].group.children[0].group.children[0].group",
 				tag:   "max_depth",
 			},
 		}

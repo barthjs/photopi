@@ -84,6 +84,8 @@ func newTestLayoutService(t *testing.T) *LayoutService {
 func newLayoutServiceOn(storage media.Storage) *LayoutService {
 	return NewLayoutService(
 		store.NewLayoutStore(storage),
+		store.NewFontStore(storage, nil, nil),
+		store.NewAssetStore(storage),
 	)
 }
 
@@ -101,6 +103,9 @@ func testLayout(name string) domain.Layout {
 					slotElement(1, 0, 0, 1, 1),
 				},
 			},
+		},
+		Master: domain.LayoutMaster{
+			Elements: []domain.LayoutElement{},
 		},
 	}
 }

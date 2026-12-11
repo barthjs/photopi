@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"image/color"
 	"path"
 	"sync"
 	"testing"
@@ -56,7 +57,7 @@ func TestPrintService_Enabled(t *testing.T) {
 
 			svc := NewPrintService(zerolog.Nop(), PrintOptions{
 				Enabled: tt.enabled,
-			}, nil, nil, nil, nil, nil, nil, nil)
+			}, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 
 			enabled := svc.Enabled()
 
@@ -131,7 +132,81 @@ func TestPrintService_RenderCollage(t *testing.T) {
 		assert.Greater(t, pixel(img, 450, 150).R, uint8(200), "the first capture fills the right slot")
 	})
 
-	t.Run("draws the slots of a group", func(t *testing.T) {
+	t.Run("draws a text with its placeholders on its background", func(t *testing.T) {
+		t.Parallel()
+
+		layout := twoSlotLayout(1)
+		layout.Pages[0].Elements = []domain.LayoutElement{
+			slotElement(1, 0, 0, 0.05, 0.1),
+		}
+		layout.Master.Elements = []domain.LayoutElement{
+			textElement("{{eventName}} {{page}}/{{pages}}", 0.25, 0.25, 0.5, 0.5),
+		}
+		f := newPrintFixture(t, PrintOptions{}, layout, 1)
+
+		paths, err := f.svc.RenderCollage(t.Context(), 1)
+
+		require.NoError(t, err)
+		img := decodeJPEG(t, readFile(t, f.storage, paths[0]))
+		assert.Less(t, darkest(img, image.Rect(150, 75, 450, 225)), uint8(100), "the text is drawn in its box")
+		background := pixel(img, 155, 80)
+		assert.Greater(t, background.B, uint8(200), "the background fills the box")
+		assert.Less(t, background.R, uint8(100), "the background fills the box")
+		assert.Greater(t, pixel(img, 590, 290).R, uint8(240), "the rest of the page stays white")
+	})
+
+	t.Run("draws a text whose font is missing in the default font", func(t *testing.T) {
+		t.Parallel()
+
+		layout := twoSlotLayout(1)
+		text := textElement("{{eventName}}", 0.25, 0.25, 0.5, 0.5)
+		text.Text.Font = "system:" + apitest.Faker(t).LetterN(8)
+		layout.Pages[0].Elements = []domain.LayoutElement{
+			slotElement(1, 0, 0, 0.05, 0.1),
+			text,
+		}
+		f := newPrintFixture(t, PrintOptions{}, layout, 1)
+
+		paths, err := f.svc.RenderCollage(t.Context(), 1)
+
+		require.NoError(t, err)
+		img := decodeJPEG(t, readFile(t, f.storage, paths[0]))
+		assert.Less(t, darkest(img, image.Rect(150, 75, 450, 225)), uint8(100), "the text is drawn in its box")
+	})
+
+	t.Run("draws an image of an asset with its opacity", func(t *testing.T) {
+		t.Parallel()
+
+		layout := twoSlotLayout(1)
+		layout.Pages[0].Elements = []domain.LayoutElement{
+			slotElement(1, 0, 0, 0.05, 0.1),
+			{
+				ID:   "logo",
+				Kind: domain.LayoutElementImage,
+				X:    0.5,
+				Y:    0,
+				W:    0.5,
+				H:    1,
+				Image: &domain.LayoutImage{
+					Asset:   "logo.png",
+					Fit:     domain.LayoutImageCover,
+					Opacity: 0.5,
+				},
+			},
+		}
+		f := newPrintFixture(t, PrintOptions{}, layout, 1)
+		putFile(t, f.storage, "assets/logo.png", testPNG(t, solidImage(10, 10, color.Black)))
+
+		paths, err := f.svc.RenderCollage(t.Context(), 1)
+
+		require.NoError(t, err)
+		img := decodeJPEG(t, readFile(t, f.storage, paths[0]))
+		half := pixel(img, 450, 150)
+		assert.InDelta(t, 128, int(half.R), 20, "half opaque black over white is gray")
+		assert.Greater(t, pixel(img, 150, 150).R, uint8(240), "the left half stays white")
+	})
+
+	t.Run("draws the children of a group and the master above the page", func(t *testing.T) {
 		t.Parallel()
 
 		layout := twoSlotLayout(1)
@@ -146,6 +221,10 @@ func TestPrintService_RenderCollage(t *testing.T) {
 				},
 			},
 		}
+		cover := textElement("", 0.5, 0, 0.5, 1)
+		layout.Master.Elements = []domain.LayoutElement{
+			cover,
+		}
 		f := newPrintFixture(t, PrintOptions{}, layout, 1)
 
 		paths, err := f.svc.RenderCollage(t.Context(), 1)
@@ -153,6 +232,36 @@ func TestPrintService_RenderCollage(t *testing.T) {
 		require.NoError(t, err)
 		img := decodeJPEG(t, readFile(t, f.storage, paths[0]))
 		assert.Greater(t, pixel(img, 150, 150).R, uint8(200), "the slot in the group shows the capture")
+		assert.Greater(t, pixel(img, 450, 150).B, uint8(200), "the background of the master text covers the capture")
+	})
+
+	t.Run("renders new pages for a changed asset", func(t *testing.T) {
+		t.Parallel()
+
+		layout := squareLayout()
+		layout.Master.Elements = []domain.LayoutElement{
+			{
+				ID:   "logo",
+				Kind: domain.LayoutElementImage,
+				W:    0.5,
+				H:    0.5,
+				Image: &domain.LayoutImage{
+					Asset:   "logo.png",
+					Fit:     domain.LayoutImageContain,
+					Opacity: 1,
+				},
+			},
+		}
+		f := newPrintFixture(t, PrintOptions{}, layout, 1)
+		putFile(t, f.storage, "assets/logo.png", testPNG(t, solidImage(10, 10, color.Black)))
+		old, err := f.svc.RenderCollage(t.Context(), 1)
+		require.NoError(t, err)
+		putFile(t, f.storage, "assets/logo.png", testPNG(t, solidImage(10, 20, color.Black)))
+
+		paths, err := f.svc.RenderCollage(t.Context(), 1)
+
+		require.NoError(t, err)
+		assert.NotEqual(t, old, paths, "the hash covers the files of the assets")
 	})
 
 	t.Run("reuses rendered pages", func(t *testing.T) {

@@ -8,22 +8,43 @@ import EditorLayerList, {
   type EditorLayerDrop,
 } from '@/components/editor/EditorLayerList.vue';
 import EditorStudioPanel from '@/components/editor/EditorStudioPanel.vue';
-import { useLayoutForm } from '@/composables/layout/useLayoutForm';
+import { LAYOUT_LIMITS, useLayoutForm } from '@/composables/layout/useLayoutForm';
 import { useShortcutLabels } from '@/composables/ui/useShortcutLabels';
 import type { StackStep } from '@/lib/editor/tree';
 import { shortcutKeys } from '@/lib/editor/shortcuts';
 import { LAYOUT_EDITOR_SHORTCUTS } from '@/lib/layout/layoutEditorShortcuts';
+import { fillPlaceholders } from '@/lib/editor/texts';
 import { elementLabel, LAYOUT_KINDS } from '@/lib/layout/layoutElements';
 
-// The elements of the active page as layers, the topmost first, which is the stacking order.
-// The buttons above change the order and the groups of the selected elements.
+// The elements of the active page as layers, the topmost first, which is the stacking order,
+// and above them the elements every page shows in a row of their own, like the master page of Affinity Publisher.
+// The buttons below change the order and the groups of the selected elements.
 const { t } = useI18n();
 const { keyLabels } = useShortcutLabels();
 const layout = useLayoutForm();
-const { editor, pageElements } = layout;
+const { editor, pageElements, masterElements } = layout;
 const { selection, visibility } = editor;
 
-const pageLayers = computed(() => toLayers(pageElements.value));
+// The key of the row of the elements on all pages, which no element ID takes since IDs hold no colon
+const MASTER_KEY = 'master:';
+
+// The master draws above the page, so its row comes first, and only while it holds elements
+const layers = computed<EditorLayer[]>(() => [
+  ...(masterElements.value.length > 0
+    ? [
+        {
+          key: MASTER_KEY,
+          label: t('pages.editor.allPages'),
+          icon: 'i-lucide-files',
+          locked: false,
+          hidden: false,
+          container: true,
+          children: toLayers(masterElements.value),
+        },
+      ]
+    : []),
+  ...toLayers(pageElements.value),
+]);
 
 /** A button of the footer of the layers with its shortcut. */
 type LayerAction = {
@@ -82,7 +103,9 @@ const actionGroups = computed<LayerAction[][]>(() => {
 function toLayers(elements: LayoutElementRequest[]): EditorLayer[] {
   return [...elements].reverse().map((element) => ({
     key: element.id,
-    label: elementLabel(element, t),
+    label: elementLabel(element, t, (template) =>
+      fillPlaceholders(template, layout.placeholders.value),
+    ),
     icon: LAYOUT_KINDS[element.kind].icon,
     locked: element.locked,
     hidden: visibility.isHidden(element.id),
@@ -119,10 +142,11 @@ function onMove(id: string, target: string, drop: EditorLayerDrop): void {
   >
     <template #layers>
       <EditorLayerList
-        :layers="pageLayers"
+        :layers="layers"
         :selected="selection.selected.value"
         sortable
         renamable
+        :name-max="LAYOUT_LIMITS.elementName"
         @select="layout.selectLayer"
         @toggle-lock="onToggleLock"
         @toggle-hidden="visibility.toggle"

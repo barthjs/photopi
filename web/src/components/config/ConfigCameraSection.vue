@@ -20,6 +20,8 @@ import { useAspectRatioLock } from '@/composables/form/useAspectRatioLock';
 import { useConfigForm } from '@/composables/config/useConfigForm';
 import { useMutation } from '@/composables/form/useMutation';
 import { useDeleteConfirm } from '@/composables/ui/useDeleteConfirm';
+import { usePasteUpload } from '@/composables/ui/usePasteUpload';
+import { useReplaceConfirm } from '@/composables/ui/useReplaceConfirm';
 
 // The camera that takes the photos and the overlay drawn over every capture
 const { t } = useI18n();
@@ -200,7 +202,7 @@ const rotationItems: { label: string; value: CameraRotation }[] = [
 const overlays = ref<OverlayResponse[]>([]);
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput');
 
-// A configured overlay that is not listed, such as one set in the environment, shows the name in its path
+// A configured overlay that is not listed shows the name in its path
 const overlayFileName = computed(() => state.camera.overlayPath.split('/').pop());
 
 /** Selects no overlay. */
@@ -228,8 +230,11 @@ async function loadOverlays(): Promise<void> {
 
 onMounted(loadOverlays);
 
+const { withReplaceConfirm } = useReplaceConfirm();
+
 const { mutate: uploadOverlay, pending: uploading } = useMutation(
-  async (file: File) => overlayRepository.create(file),
+  async (file: File) =>
+    withReplaceConfirm(async (replace) => overlayRepository.create(file, replace)),
   {
     loading: () => t('pages.config.camera.overlayUploading'),
     onSuccess: async (overlay) => {
@@ -267,6 +272,16 @@ function onOverlayFileChange(event: Event): void {
   input.value = '';
   if (file) void uploadOverlay(file);
 }
+
+const library = useTemplateRef<HTMLElement>('library');
+
+// A pasted overlay uploads like a chosen one
+usePasteUpload(
+  library,
+  (file) => void uploadOverlay(file),
+  'image/png',
+  () => !uploading.value,
+);
 </script>
 
 <template>
@@ -594,7 +609,7 @@ function onOverlayFileChange(event: Event): void {
     </div>
 
     <!-- The library is a group of the section, its overlays a list without a box of their own -->
-    <div class="mt-6 flex flex-col gap-3">
+    <div ref="library" class="mt-6 flex flex-col gap-3">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5">
           <h3 class="text-highlighted heading-card">

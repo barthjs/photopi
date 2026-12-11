@@ -22,9 +22,9 @@ func TestOverlayService_List(t *testing.T) {
 		ctx := t.Context()
 		f := apitest.Faker(t)
 		svc := newTestOverlayService(t, OverlayOptions{})
-		second, err := svc.Create(ctx, "zeta frame.png", []byte(f.LoremIpsumSentence(6)))
+		second, err := svc.Create(ctx, "zeta frame.png", []byte(f.LoremIpsumSentence(6)), false)
 		require.NoError(t, err)
-		first, err := svc.Create(ctx, "alpha.png", []byte(f.LoremIpsumSentence(6)))
+		first, err := svc.Create(ctx, "alpha.png", []byte(f.LoremIpsumSentence(6)), false)
 		require.NoError(t, err)
 
 		overlays, err := svc.List(ctx)
@@ -45,7 +45,7 @@ func TestOverlayService_Create(t *testing.T) {
 
 		svc := newTestOverlayService(t, OverlayOptions{})
 
-		overlay, err := svc.Create(t.Context(), "../alpha.png", []byte(apitest.Faker(t).LoremIpsumSentence(6)))
+		overlay, err := svc.Create(t.Context(), "../alpha.png", []byte(apitest.Faker(t).LoremIpsumSentence(6)), false)
 
 		require.NoError(t, err)
 		assert.Equal(t, "overlays/alpha.png", overlay.Path, "the name cannot leave the overlay folder")
@@ -81,7 +81,7 @@ func TestOverlayService_Create(t *testing.T) {
 				t.Parallel()
 				svc := newTestOverlayService(t, OverlayOptions{})
 
-				overlay, err := svc.Create(t.Context(), tt.filename, []byte(apitest.Faker(t).LoremIpsumSentence(6)))
+				overlay, err := svc.Create(t.Context(), tt.filename, []byte(apitest.Faker(t).LoremIpsumSentence(6)), false)
 
 				require.NoError(t, err)
 				assert.Equal(t, domain.Overlay{
@@ -98,7 +98,7 @@ func TestOverlayService_Create(t *testing.T) {
 
 			svc := newTestOverlayService(t, OverlayOptions{})
 
-			overlay, err := svc.Create(t.Context(), name, []byte("x"))
+			overlay, err := svc.Create(t.Context(), name, []byte("x"), false)
 
 			require.NoError(t, err)
 			assert.True(t, strings.HasPrefix(overlay.Path, "overlays/overlay-"), overlay.Path)
@@ -111,7 +111,7 @@ func TestOverlayService_Create(t *testing.T) {
 
 		svc := newTestOverlayService(t, OverlayOptions{})
 
-		_, err := svc.Create(t.Context(), strings.Repeat("a", 300)+".png", []byte("x"))
+		_, err := svc.Create(t.Context(), strings.Repeat("a", 300)+".png", []byte("x"), false)
 
 		assertValidation(t, err, "file", "invalid")
 	})

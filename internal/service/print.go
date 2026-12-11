@@ -1,14 +1,19 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/jpeg" // The JPEG decoder registers itself for image.Decode, so assets can be JPEG files
+	_ "image/png"  // The PNG decoder registers itself for image.Decode, so assets can be PNG files
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -23,6 +28,7 @@ import (
 	"github.com/barthjs/photopi/internal/media"
 	"github.com/barthjs/photopi/internal/printer"
 	"github.com/barthjs/photopi/internal/store"
+	"github.com/barthjs/photopi/internal/textlayout"
 )
 
 const (
@@ -39,6 +45,28 @@ const (
 	layoutHashLength = 8
 	// collageQuality is the JPEG quality of a rendered collage page.
 	collageQuality = 90
+	// firstImageIndex is the image index of the first capture of a run, whose time the texts show.
+	firstImageIndex = 1
+	// minTextSizePt and textFitStepPt bound how far and in which steps a text that fits its box shrinks.
+	minTextSizePt = 6
+	textFitStepPt = 0.5
+	// placeholderDate and placeholderTime format the time of a run for the placeholders of the texts.
+	placeholderDate = "02.01.2006"
+	placeholderTime = "15:04"
+)
+
+// textAlignments map the alignments of a text onto the ones of the collage.
+var (
+	textAlignmentsX = map[domain.LayoutTextAlignX]collage.AlignX{
+		domain.LayoutTextAlignLeft:   collage.AlignLeft,
+		domain.LayoutTextAlignCenter: collage.AlignCenter,
+		domain.LayoutTextAlignRight:  collage.AlignRight,
+	}
+	textAlignmentsY = map[domain.LayoutTextAlignY]textlayout.AlignY{
+		domain.LayoutTextAlignTop:    textlayout.AlignTop,
+		domain.LayoutTextAlignMiddle: textlayout.AlignMiddle,
+		domain.LayoutTextAlignBottom: textlayout.AlignBottom,
+	}
 )
 
 // ErrPrintQueueUnavailable means the printer queue cannot take a job right now.
@@ -55,7 +83,7 @@ type PrintOptions struct {
 	PaperSize string
 	// MediaCapacity is the number of prints per media roll, 0 turns the count of the prints left off.
 	MediaCapacity int
-	// EventName names the folder of the collages.
+	// EventName fills the placeholder of the texts of a layout and names the folder of the collages.
 	EventName string
 	// FilePrefix starts the file name of every collage, like the captures of a run.
 	FilePrefix string
@@ -64,6 +92,8 @@ type PrintOptions struct {
 	// AppName and Language select the sender name and the language of the alerts.
 	AppName  string
 	Language string
+	// DefaultFontFamily is the family of the font that prints in place of a missing one, see FontOptions.DefaultFamily.
+	DefaultFontFamily string
 }
 
 // PrintService renders collages of runs and prints them.
@@ -76,6 +106,8 @@ type PrintService struct {
 	captures  *store.CaptureStore
 	collages  *store.CollageStore
 	layouts   *store.LayoutStore
+	fonts     *store.FontStore
+	assets    *store.AssetStore
 	media     *store.PrintMediaStore
 	eventSlug string
 
@@ -98,6 +130,8 @@ func NewPrintService(
 	captures *store.CaptureStore,
 	collages *store.CollageStore,
 	layouts *store.LayoutStore,
+	fonts *store.FontStore,
+	assets *store.AssetStore,
 	printMedia *store.PrintMediaStore,
 ) *PrintService {
 	return &PrintService{
@@ -109,6 +143,8 @@ func NewPrintService(
 		captures:  captures,
 		collages:  collages,
 		layouts:   layouts,
+		fonts:     fonts,
+		assets:    assets,
 		media:     printMedia,
 		eventSlug: slugify(options.EventName),
 		jobs:      newRunJobs(),
@@ -325,7 +361,7 @@ func (s *PrintService) collagePages(ctx context.Context, run int, layout domain.
 		return nil, apperr.ErrNotFound
 	}
 
-	hash, err := layoutHash(layout)
+	hash, err := s.layoutHash(ctx, layout)
 	if err != nil {
 		return nil, err
 	}
@@ -370,13 +406,27 @@ func (s *PrintService) collagePages(ctx context.Context, run int, layout domain.
 		return nil, fmt.Errorf("service: preparing collage of layout %q: %w", layout.Name, err)
 	}
 
-	photos := &collagePhotos{
+	takenAt := time.Now()
+	if first, err := s.captures.Find(ctx, run, firstImageIndex, false); err == nil && !first.TakenAt.IsZero() {
+		takenAt = first.TakenAt
+	}
+	elements := &collageElements{
 		runs:         s.runs,
 		capturePaths: capturePaths,
+		fonts:        newFontCache(s.options.DefaultFontFamily, s.fonts),
+		assets:       newAssetCache(s.assets),
 	}
 
 	for i, page := range pages {
-		items, err := photos.of(ctx, page.page.Elements)
+		placeholders := strings.NewReplacer(
+			"{{eventName}}", s.options.EventName,
+			"{{date}}", takenAt.Format(placeholderDate),
+			"{{time}}", takenAt.Format(placeholderTime),
+			"{{page}}", strconv.Itoa(i+1),
+			"{{pages}}", strconv.Itoa(len(pages)),
+		)
+		// The elements of the master lie above the elements of the page
+		items, err := elements.of(ctx, slices.Concat(page.page.Elements, layout.Master.Elements), placeholders)
 		if err != nil {
 			return nil, fmt.Errorf("service: preparing page %d of run %d: %w", page.index, run, err)
 		}
@@ -399,15 +449,39 @@ func (s *PrintService) collagePages(ctx context.Context, run int, layout domain.
 	return renderedPaths, nil
 }
 
-// layoutHash returns a short hash of the layout, which keys the collage cache, so a changed layout renders new pages.
-func layoutHash(layout domain.Layout) (string, error) {
+// layoutHash returns a short hash of the layout, the files of its fonts and assets, and the event name its texts show,
+// which keys the collage cache, so a changed layout, file, or event name renders new pages.
+func (s *PrintService) layoutHash(ctx context.Context, layout domain.Layout) (string, error) {
 	data, err := json.Marshal(layout)
 	if err != nil {
 		return "", fmt.Errorf("service: hashing layout %q: %w", layout.Name, err)
 	}
 
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])[:layoutHashLength], nil
+	sum := sha256.New()
+	_, _ = sum.Write(data)
+	_, _ = sum.Write([]byte{0})
+	_, _ = sum.Write([]byte(s.options.EventName))
+	for _, name := range layout.Fonts() {
+		file, err := s.fonts.Get(ctx, name)
+		// A missing font prints in the default font, which a changed set of fonts may change, so it adds nothing
+		if errors.Is(err, apperr.ErrNotFound) || errors.Is(err, store.ErrInvalidName) {
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("service: hashing font %q: %w", name, err)
+		}
+		_, _ = sum.Write([]byte{0})
+		_, _ = sum.Write(file)
+	}
+	for _, name := range layout.Assets() {
+		file, err := s.assets.Get(ctx, name)
+		if err != nil {
+			return "", fmt.Errorf("service: hashing asset %q: %w", name, err)
+		}
+		_, _ = sum.Write([]byte{0})
+		_, _ = sum.Write(file)
+	}
+	return hex.EncodeToString(sum.Sum(nil))[:layoutHashLength], nil
 }
 
 // filledPages returns the pages of layout with a slot whose photo is among the captures, in their order.
@@ -541,18 +615,27 @@ func queueError(action, printerName string, err error) error {
 	return fmt.Errorf("service: %s printer %q: %w", action, printerName, err)
 }
 
-// collagePhotos turns the slots of a layout into the photos of a collage.
-type collagePhotos struct {
+// collageElements turns the elements of a layout into the elements of a collage
+// and loads every font and asset once for all pages of a run.
+type collageElements struct {
 	runs *store.RunStore
 	// capturePaths are the captures of the run in their order, the first one the photo with index 1.
 	capturePaths []string
+	fonts        *fontCache
+	assets       *assetCache
 }
 
-// of returns the photos of the slots of elements in their stacking order, the slots of a group at its place.
-// A slot whose photo the run does not have stays empty.
-func (c *collagePhotos) of(ctx context.Context, elements []domain.LayoutElement) ([]collage.Photo, error) {
-	var photos []collage.Photo
+// of returns the collage elements of elements in their stacking order, the children of a group at its place,
+// with the placeholders of the texts filled. A slot whose photo the run does not have stays empty.
+func (c *collageElements) of(ctx context.Context, elements []domain.LayoutElement, placeholders *strings.Replacer) ([]collage.Element, error) {
+	var items []collage.Element
 	for _, element := range elements {
+		rect := collage.Rect{
+			X: element.X,
+			Y: element.Y,
+			W: element.W,
+			H: element.H,
+		}
 		switch element.Kind {
 		case domain.LayoutElementSlot:
 			index := element.Slot.PhotoIndex - 1
@@ -563,22 +646,110 @@ func (c *collagePhotos) of(ctx context.Context, elements []domain.LayoutElement)
 			if err != nil {
 				return nil, fmt.Errorf("reading %q: %w", c.capturePaths[index], err)
 			}
-			photos = append(photos, collage.Photo{
-				Rect: collage.Rect{
-					X: element.X,
-					Y: element.Y,
-					W: element.W,
-					H: element.H,
-				},
-				Data: data,
+			items = append(items, collage.Element{
+				Rect:  rect,
+				Photo: data,
 			})
-		case domain.LayoutElementGroup:
-			children, err := c.of(ctx, element.Group.Children)
+		case domain.LayoutElementText:
+			text, err := c.text(ctx, *element.Text, placeholders)
+			// Without any font on the system, a text is left out instead of failing the whole print
+			if errors.Is(err, errNoFont) {
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
-			photos = append(photos, children...)
+			items = append(items, collage.Element{
+				Rect:        rect,
+				RotationDeg: element.RotationDeg,
+				Text:        text,
+			})
+		case domain.LayoutElementImage:
+			source, err := c.assets.get(ctx, element.Image.Asset)
+			if err != nil {
+				return nil, err
+			}
+			fit := collage.ImageContain
+			if element.Image.Fit == domain.LayoutImageCover {
+				fit = collage.ImageCover
+			}
+			items = append(items, collage.Element{
+				Rect:        rect,
+				RotationDeg: element.RotationDeg,
+				Image: &collage.Image{
+					Source:  source,
+					Fit:     fit,
+					Opacity: element.Image.Opacity,
+				},
+			})
+		case domain.LayoutElementGroup:
+			children, err := c.of(ctx, element.Group.Children, placeholders)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, children...)
 		}
 	}
-	return photos, nil
+	return items, nil
+}
+
+// text returns the collage text of a text element with its placeholders filled and its font loaded.
+func (c *collageElements) text(ctx context.Context, text domain.LayoutText, placeholders *strings.Replacer) (*collage.Text, error) {
+	font, err := c.fonts.get(ctx, text.Font)
+	if err != nil {
+		return nil, err
+	}
+
+	var background *collage.Background
+	if text.Background.Enabled {
+		background = &collage.Background{
+			Color:   text.Background.Color,
+			Opacity: text.Background.Opacity,
+		}
+	}
+	return &collage.Text{
+		Content:    placeholders.Replace(text.Template),
+		Font:       font,
+		SizePt:     text.FontSizePt,
+		Fit:        text.FitToBox,
+		MinSizePt:  minTextSizePt,
+		FitStepPt:  textFitStepPt,
+		Color:      text.Color,
+		AlignX:     textAlignmentsX[text.AlignX],
+		AlignY:     textAlignmentsY[text.AlignY],
+		LineHeight: text.LineHeight,
+		Background: background,
+	}, nil
+}
+
+// assetCache decodes every asset of one rendering once.
+type assetCache struct {
+	store  *store.AssetStore
+	images map[string]image.Image
+}
+
+// newAssetCache creates an empty assetCache that loads from assets.
+func newAssetCache(assets *store.AssetStore) *assetCache {
+	return &assetCache{
+		store:  assets,
+		images: map[string]image.Image{},
+	}
+}
+
+// get returns the decoded asset with the given name, loading it on first use.
+func (c *assetCache) get(ctx context.Context, name string) (image.Image, error) {
+	if cached, ok := c.images[name]; ok {
+		return cached, nil
+	}
+
+	data, err := c.store.Get(ctx, name)
+	if err != nil {
+		return nil, fmt.Errorf("loading asset %q: %w", name, err)
+	}
+	decoded, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("decoding asset %q: %w", name, err)
+	}
+	c.images[name] = decoded
+	return decoded, nil
 }

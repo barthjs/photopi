@@ -268,7 +268,7 @@ func (a *API) runSystemCommand(w http.ResponseWriter, r *http.Request, enabled b
 // systemProcessExitHandler exits the running application process directly.
 //
 //	@Summary		Exit process
-//	@Description	Gracefully exits the running application process directly. Whether it comes back up depends on its supervisor, such as the restart policy of a service (Admin only).
+//	@Description	Gracefully exits the running application process directly. Whether it comes back up depends on its supervisor (Admin only).
 //	@Tags			system
 //	@Success		204
 //	@Failure		401	{object}	ErrorResponse

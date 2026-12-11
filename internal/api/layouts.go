@@ -94,6 +94,7 @@ type LayoutDetailResponse struct {
 	Description *string              `json:"description"`
 	Paper       LayoutPaperResponse  `json:"paper"`
 	Pages       []LayoutPageResponse `json:"pages"`
+	Master      LayoutMasterResponse `json:"master"`
 }
 
 type LayoutPaperResponse struct {
@@ -108,24 +109,58 @@ type LayoutPageResponse struct {
 	Elements []LayoutElementResponse `json:"elements"`
 }
 
+type LayoutMasterResponse struct {
+	// Elements are drawn on every page, above the elements of the page.
+	Elements []LayoutElementResponse `json:"elements"`
+}
+
 type LayoutElementResponse struct {
 	ID   string `json:"id"`
-	Kind string `json:"kind" enums:"slot,group"`
+	Kind string `json:"kind" enums:"slot,text,image,group"`
 	Name string `json:"name"`
 	// X, Y, W, and H place the box relative to the page size. A group has no box of its own.
 	X float64 `json:"x"`
 	Y float64 `json:"y"`
 	W float64 `json:"w"`
 	H float64 `json:"h"`
+	// RotationDeg turns the box clockwise around its center.
+	RotationDeg float64 `json:"rotationDeg"`
 	// Locked only keeps the element in place in the editor, printing ignores it.
 	Locked bool                 `json:"locked"`
 	Slot   *LayoutSlotResponse  `json:"slot,omitempty"`
+	Text   *LayoutTextResponse  `json:"text,omitempty"`
+	Image  *LayoutImageResponse `json:"image,omitempty"`
 	Group  *LayoutGroupResponse `json:"group,omitempty"`
 }
 
 type LayoutSlotResponse struct {
 	// PhotoIndex numbers the photos of a run from 1 over all pages.
 	PhotoIndex int `json:"photoIndex"`
+}
+
+type LayoutTextResponse struct {
+	Template   string  `json:"template"`
+	Font       string  `json:"font"`
+	FontSizePt float64 `json:"fontSizePt"`
+	FitToBox   bool    `json:"fitToBox"`
+	Color      string  `json:"color"`
+	AlignX     string  `json:"alignX" enums:"left,center,right"`
+	AlignY     string  `json:"alignY" enums:"top,middle,bottom"`
+	// LineHeight is the distance of two baselines as a multiple of the font size.
+	LineHeight float64                  `json:"lineHeight"`
+	Background LayoutBackgroundResponse `json:"background"`
+}
+
+type LayoutBackgroundResponse struct {
+	Enabled bool    `json:"enabled"`
+	Color   string  `json:"color"`
+	Opacity float64 `json:"opacity"`
+}
+
+type LayoutImageResponse struct {
+	Asset   string  `json:"asset"`
+	Fit     string  `json:"fit" enums:"contain,cover"`
+	Opacity float64 `json:"opacity"`
 }
 
 type LayoutGroupResponse struct {
@@ -139,6 +174,7 @@ type LayoutSaveRequest struct {
 	Description *string             `json:"description" validate:"omitempty,min=1,max=1000"`
 	Paper       LayoutPaperRequest  `json:"paper"`
 	Pages       []LayoutPageRequest `json:"pages" validate:"required,min=1,max=10,dive"`
+	Master      LayoutMasterRequest `json:"master"`
 }
 
 type LayoutPaperRequest struct {
@@ -156,24 +192,62 @@ type LayoutPageRequest struct {
 	Elements []LayoutElementRequest `json:"elements" validate:"required,min=1,max=50,dive"`
 }
 
+type LayoutMasterRequest struct {
+	// Elements are drawn on every page, above the elements of the page, and hold no slot.
+	Elements []LayoutElementRequest `json:"elements" validate:"max=50,dive"`
+}
+
 type LayoutElementRequest struct {
 	ID   string `json:"id" validate:"required,elementid"`
-	Kind string `json:"kind" validate:"required,oneof=slot group" enums:"slot,group"`
+	Kind string `json:"kind" validate:"required,oneof=slot text image group" enums:"slot,text,image,group"`
 	Name string `json:"name" validate:"max=60"`
 	// X, Y, W, and H place the box relative to the page size, which it may not leave. A group has no box of its own.
 	X float64 `json:"x" validate:"gte=0,lte=1"`
 	Y float64 `json:"y" validate:"gte=0,lte=1"`
 	W float64 `json:"w" validate:"required_unless=Kind group,gte=0,lte=1"`
 	H float64 `json:"h" validate:"required_unless=Kind group,gte=0,lte=1"`
+	// RotationDeg turns the box clockwise around its center, only texts and images turn.
+	RotationDeg float64 `json:"rotationDeg" validate:"gte=-180,lte=180"`
 	// Locked only keeps the element in place in the editor, printing ignores it.
 	Locked bool                `json:"locked"`
 	Slot   *LayoutSlotRequest  `json:"slot" validate:"required_if=Kind slot,excluded_unless=Kind slot"`
+	Text   *LayoutTextRequest  `json:"text" validate:"required_if=Kind text,excluded_unless=Kind text"`
+	Image  *LayoutImageRequest `json:"image" validate:"required_if=Kind image,excluded_unless=Kind image"`
 	Group  *LayoutGroupRequest `json:"group" validate:"required_if=Kind group,excluded_unless=Kind group"`
 }
 
 type LayoutSlotRequest struct {
 	// PhotoIndex numbers the photos of a run from 1 over all pages, without gaps.
 	PhotoIndex int `json:"photoIndex" validate:"min=1,max=500"`
+}
+
+type LayoutTextRequest struct {
+	// Template may hold the placeholders {{eventName}}, {{date}}, {{time}}, {{page}}, and {{pages}}.
+	Template string `json:"template" validate:"max=1024"`
+	// Font names a font of the font list. A missing font, also an empty name, prints in the default font of the list.
+	Font       string  `json:"font" validate:"max=255"`
+	FontSizePt float64 `json:"fontSizePt" validate:"gte=6,lte=200"`
+	// FitToBox shrinks the font down to 6 pt until the text fits its box.
+	FitToBox bool   `json:"fitToBox"`
+	Color    string `json:"color" validate:"rgbcolor"`
+	AlignX   string `json:"alignX" validate:"oneof=left center right" enums:"left,center,right"`
+	AlignY   string `json:"alignY" validate:"oneof=top middle bottom" enums:"top,middle,bottom"`
+	// LineHeight is the distance of two baselines as a multiple of the font size.
+	LineHeight float64                 `json:"lineHeight" validate:"gte=0.5,lte=3"`
+	Background LayoutBackgroundRequest `json:"background"`
+}
+
+type LayoutBackgroundRequest struct {
+	Enabled bool    `json:"enabled"`
+	Color   string  `json:"color" validate:"rgbcolor"`
+	Opacity float64 `json:"opacity" validate:"gte=0,lte=1"`
+}
+
+type LayoutImageRequest struct {
+	// Asset names an image of the asset list.
+	Asset   string  `json:"asset" validate:"required,max=255"`
+	Fit     string  `json:"fit" validate:"oneof=contain cover" enums:"contain,cover"`
+	Opacity float64 `json:"opacity" validate:"gte=0,lte=1"`
 }
 
 type LayoutGroupRequest struct {
@@ -230,6 +304,9 @@ func (r LayoutSaveRequest) toLayout() domain.Layout {
 			SafeMarginMM: r.Paper.SafeMarginMM,
 		},
 		Pages: pages,
+		Master: domain.LayoutMaster{
+			Elements: toLayoutElements(r.Master.Elements),
+		},
 	}
 }
 
@@ -238,18 +315,43 @@ func toLayoutElements(requests []LayoutElementRequest) []domain.LayoutElement {
 	elements := make([]domain.LayoutElement, 0, len(requests))
 	for _, e := range requests {
 		element := domain.LayoutElement{
-			ID:     e.ID,
-			Kind:   domain.LayoutElementKind(e.Kind),
-			Name:   e.Name,
-			X:      e.X,
-			Y:      e.Y,
-			W:      e.W,
-			H:      e.H,
-			Locked: e.Locked,
+			ID:          e.ID,
+			Kind:        domain.LayoutElementKind(e.Kind),
+			Name:        e.Name,
+			X:           e.X,
+			Y:           e.Y,
+			W:           e.W,
+			H:           e.H,
+			RotationDeg: e.RotationDeg,
+			Locked:      e.Locked,
 		}
 		if e.Slot != nil {
 			element.Slot = &domain.LayoutSlot{
 				PhotoIndex: e.Slot.PhotoIndex,
+			}
+		}
+		if e.Text != nil {
+			element.Text = &domain.LayoutText{
+				Template:   e.Text.Template,
+				Font:       e.Text.Font,
+				FontSizePt: e.Text.FontSizePt,
+				FitToBox:   e.Text.FitToBox,
+				Color:      e.Text.Color,
+				AlignX:     domain.LayoutTextAlignX(e.Text.AlignX),
+				AlignY:     domain.LayoutTextAlignY(e.Text.AlignY),
+				LineHeight: e.Text.LineHeight,
+				Background: domain.LayoutBackground{
+					Enabled: e.Text.Background.Enabled,
+					Color:   e.Text.Background.Color,
+					Opacity: e.Text.Background.Opacity,
+				},
+			}
+		}
+		if e.Image != nil {
+			element.Image = &domain.LayoutImage{
+				Asset:   e.Image.Asset,
+				Fit:     domain.LayoutImageFit(e.Image.Fit),
+				Opacity: e.Image.Opacity,
 			}
 		}
 		if e.Group != nil {
@@ -311,6 +413,9 @@ func toLayoutDetailResponse(l domain.Layout) LayoutDetailResponse {
 			SafeMarginMM: l.Paper.SafeMarginMM,
 		},
 		Pages: pages,
+		Master: LayoutMasterResponse{
+			Elements: toLayoutElementResponses(l.Master.Elements),
+		},
 	}
 }
 
@@ -319,18 +424,43 @@ func toLayoutElementResponses(elements []domain.LayoutElement) []LayoutElementRe
 	responses := make([]LayoutElementResponse, 0, len(elements))
 	for _, e := range elements {
 		response := LayoutElementResponse{
-			ID:     e.ID,
-			Kind:   string(e.Kind),
-			Name:   e.Name,
-			X:      e.X,
-			Y:      e.Y,
-			W:      e.W,
-			H:      e.H,
-			Locked: e.Locked,
+			ID:          e.ID,
+			Kind:        string(e.Kind),
+			Name:        e.Name,
+			X:           e.X,
+			Y:           e.Y,
+			W:           e.W,
+			H:           e.H,
+			RotationDeg: e.RotationDeg,
+			Locked:      e.Locked,
 		}
 		if e.Slot != nil {
 			response.Slot = &LayoutSlotResponse{
 				PhotoIndex: e.Slot.PhotoIndex,
+			}
+		}
+		if e.Text != nil {
+			response.Text = &LayoutTextResponse{
+				Template:   e.Text.Template,
+				Font:       e.Text.Font,
+				FontSizePt: e.Text.FontSizePt,
+				FitToBox:   e.Text.FitToBox,
+				Color:      e.Text.Color,
+				AlignX:     string(e.Text.AlignX),
+				AlignY:     string(e.Text.AlignY),
+				LineHeight: e.Text.LineHeight,
+				Background: LayoutBackgroundResponse{
+					Enabled: e.Text.Background.Enabled,
+					Color:   e.Text.Background.Color,
+					Opacity: e.Text.Background.Opacity,
+				},
+			}
+		}
+		if e.Image != nil {
+			response.Image = &LayoutImageResponse{
+				Asset:   e.Image.Asset,
+				Fit:     string(e.Image.Fit),
+				Opacity: e.Image.Opacity,
 			}
 		}
 		if e.Group != nil {
@@ -350,9 +480,22 @@ func (a *API) layoutInUse(name string) bool {
 
 // init registers the rules of the layout DTOs with the validator.
 func init() {
+	// The built-in hexcolor tag also accepts short and alpha forms, which the collage renderer cannot draw,
+	// so a layout color is checked for #rrggbb only.
+	if err := v.RegisterValidation("rgbcolor", validateRGBColor); err != nil {
+		panic(err)
+	}
 	if err := v.RegisterValidation("elementid", validateElementID); err != nil {
 		panic(err)
 	}
+}
+
+// rgbColorPattern matches a color as #rrggbb.
+var rgbColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// validateRGBColor reports whether the field holds a color as #rrggbb.
+func validateRGBColor(fl validator.FieldLevel) bool {
+	return rgbColorPattern.MatchString(fl.Field().String())
 }
 
 // elementIDPattern matches the ID of a layout element, which the editor creates as random hex characters.

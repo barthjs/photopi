@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import ui from '@nuxt/ui/vite';
 
+import { bundledFiles } from './bundle/plugin.ts';
 import { pwa } from './pwa/plugin.ts';
 import uiOptions from './ui.config.ts';
 
@@ -27,9 +28,40 @@ function devHttps(): { key: Buffer; cert: Buffer } | undefined {
   };
 }
 
+/**
+ * The font families that come with the application, each a package of Expo Google Fonts with the name
+ * its files start with and its styles, named like the folders of the package.
+ * The backend offers them from dist/fonts as fonts of the server.
+ */
+const BUNDLED_FONT_FAMILIES = [
+  {
+    package: '@expo-google-fonts/montserrat',
+    prefix: 'Montserrat',
+    styles: ['400Regular', '400Regular_Italic', '500Medium', '600SemiBold', '700Bold'],
+  },
+];
+
+/** Returns the font files of the bundled families and their licenses by their names in dist/fonts. */
+function bundledFonts(): Record<string, string> {
+  return Object.fromEntries(
+    BUNDLED_FONT_FAMILIES.flatMap((family) => [
+      ...family.styles.map((style) => [
+        `${family.prefix}-${style}.ttf`,
+        `${family.package}/${style}/${family.prefix}_${style}.ttf`,
+      ]),
+      // The Open Font License requires its text to travel with the fonts
+      [`${family.prefix}-OFL.txt`, `${family.package}/LICENSE_FONT`],
+    ]),
+  );
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
+    bundledFiles({
+      dir: 'fonts',
+      files: bundledFonts(),
+    }),
     tailwindcss(),
     vue(),
     ui(uiOptions),

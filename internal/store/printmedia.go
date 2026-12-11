@@ -17,13 +17,13 @@ const (
 
 // PrintMediaStore keeps the count of the prints on the media roll as a JSON file in the storage.
 type PrintMediaStore struct {
-	files *jsonFiles[domain.PrintMedia]
+	files *dataFiles[domain.PrintMedia]
 }
 
 // NewPrintMediaStore creates a PrintMediaStore.
 func NewPrintMediaStore(storage media.Storage) *PrintMediaStore {
 	return &PrintMediaStore{
-		files: newJSONFiles[domain.PrintMedia](storage, printerFolder, "print media"),
+		files: newDataFiles[domain.PrintMedia](storage, printerFolder, "print media", extensionJSON),
 	}
 }
 

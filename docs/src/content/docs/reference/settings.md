@@ -193,9 +193,23 @@ the `local` driver stores its files in the first writable of these directories:
 
 The storage contains the photos in `captures/`, the originals in `originals/`, the thumbnails of the gallery
 in `thumbnails/`, the collages in `prints/`, the overlays in `overlays/`, the layouts in `layouts/`,
+the uploaded fonts of the texts in `fonts/`, the uploaded images of the layouts in `assets/`,
 and the count of the media roll in `printer/media.json`, each with a folder per event where it applies.
 The booth stores the thumbnail of a run with its first photo, and the gallery shows the first photo itself
 for a run without one.
+
+A layout is a YAML file named after it. It can also be written by hand in another format,
+with the field names of the file the editor exports.
+
+| Extension       | Format |
+| --------------- | ------ |
+| `.yaml`, `.yml` | YAML   |
+| `.json`         | JSON   |
+| `.toml`         | TOML   |
+
+Saving a layout in the editor writes it as YAML, removes its file in another format, and drops the comments of the file.
+A file that cannot be read, and a layout with files in two formats, make the list of layouts fail
+until the file is fixed or removed.
 
 ## System
 

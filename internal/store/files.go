@@ -3,10 +3,10 @@ package store
 import (
 	"bytes"
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -44,57 +44,59 @@ var reservedFileNames = map[string]struct{}{
 	"LPT9": {},
 }
 
-// jsonExtension is the extension of the files jsonFiles keeps its items in.
-const jsonExtension = ".json"
-
-// jsonFiles keeps the items of one kind as indented JSON files in a folder of the storage, one file per name.
-// Every method holds the lock, so a list never reads a file that a concurrent save is still writing.
-type jsonFiles[T any] struct {
-	storage media.Storage
-	folder  string
-	noun    string
+// dataFiles keeps the items of one kind as data files in a folder of the storage, one file per name.
+// It reads every format of DecodeFile and writes in the format of its extension, which replaces a file
+// of the same name in another format, and a name with files in several formats cannot be read,
+// since it would be unclear which one holds the item. Every method holds the lock,
+// so a list never reads a file that a concurrent save is still writing.
+type dataFiles[T any] struct {
+	storage   media.Storage
+	folder    string
+	noun      string
+	extension string
 
 	mu sync.Mutex
 }
 
-// newJSONFiles creates a jsonFiles for the items in folder, named by noun in error messages.
-func newJSONFiles[T any](storage media.Storage, folder, noun string) *jsonFiles[T] {
-	return &jsonFiles[T]{
-		storage: storage,
-		folder:  folder,
-		noun:    noun,
+// newDataFiles creates a dataFiles for the items in folder that writes files with extension,
+// named by noun in error messages.
+func newDataFiles[T any](storage media.Storage, folder, noun, extension string) *dataFiles[T] {
+	return &dataFiles[T]{
+		storage:   storage,
+		folder:    folder,
+		noun:      noun,
+		extension: extension,
 	}
 }
 
 // names returns the names of all items, sorted.
-func (f *jsonFiles[T]) names(ctx context.Context) ([]string, error) {
+func (f *dataFiles[T]) names(ctx context.Context) ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	names, err := f.find(ctx)
+	files, err := f.find(ctx)
 	if err != nil {
 		return nil, err
 	}
-	slices.Sort(names)
 
-	return names, nil
+	return slices.Sorted(maps.Keys(files)), nil
 }
 
-// list returns all items in the order of the storage. A file that cannot be read is left out
+// list returns all items, sorted by the name of their file. A file that cannot be read is left out
 // and reported with ErrUnreadableFile, together with the items that could be read.
-func (f *jsonFiles[T]) list(ctx context.Context) ([]T, error) {
+func (f *dataFiles[T]) list(ctx context.Context) ([]T, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	names, err := f.find(ctx)
+	files, err := f.find(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	items := make([]T, 0, len(names))
+	items := make([]T, 0, len(files))
 	var unreadable []error
-	for _, name := range names {
-		item, err := f.read(ctx, name)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		item, err := f.decode(ctx, name, files[name])
 		if err != nil {
 			unreadable = append(unreadable, fmt.Errorf("%w: %w", ErrUnreadableFile, err))
 			continue
@@ -107,25 +109,36 @@ func (f *jsonFiles[T]) list(ctx context.Context) ([]T, error) {
 
 // get returns the item with the given name, apperr.ErrNotFound if it does not exist,
 // or ErrInvalidName for a name that cannot address a file.
-func (f *jsonFiles[T]) get(ctx context.Context, name string) (*T, error) {
+func (f *dataFiles[T]) get(ctx context.Context, name string) (*T, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	return f.read(ctx, name)
+	paths, err := f.existing(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if len(paths) == 0 {
+		return nil, apperr.ErrNotFound
+	}
+
+	return f.decode(ctx, name, paths)
 }
 
-// save writes the item under the given name, replacing an existing one, or fails with ErrInvalidName.
-func (f *jsonFiles[T]) save(ctx context.Context, name string, item T) error {
+// save writes the item under the given name, replacing an existing one in any format, or fails with ErrInvalidName.
+func (f *dataFiles[T]) save(ctx context.Context, name string, item T) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	p, err := filePath(f.folder, name, jsonExtension)
+	p, err := filePath(f.folder, name, f.extension)
+	if err != nil {
+		return err
+	}
+	others, err := f.existing(ctx, name)
 	if err != nil {
 		return err
 	}
 
-	// Sorted map keys keep a file stable between saves
-	data, err := json.Marshal(item, jsontext.WithIndent("  "), json.Deterministic(true))
+	data, err := encodeFile(f.extension, item)
 	if err != nil {
 		return fmt.Errorf("store: encoding %s %q: %w", f.noun, name, err)
 	}
@@ -134,50 +147,103 @@ func (f *jsonFiles[T]) save(ctx context.Context, name string, item T) error {
 		return fmt.Errorf("store: saving %s %q: %w", f.noun, name, err)
 	}
 
+	// The file in another format would hold an older state of the item under the same name
+	for _, other := range others {
+		if other == p {
+			continue
+		}
+		if err := f.storage.Delete(ctx, other); err != nil {
+			return fmt.Errorf("store: replacing %s %q: %w", f.noun, name, err)
+		}
+	}
+
 	return nil
 }
 
-// delete removes the item with the given name, returns apperr.ErrNotFound if it does not exist,
+// delete removes the item with the given name in every format, returns apperr.ErrNotFound if it does not exist,
 // or fails with ErrInvalidName.
-func (f *jsonFiles[T]) delete(ctx context.Context, name string) error {
+func (f *dataFiles[T]) delete(ctx context.Context, name string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	p, err := filePath(f.folder, name, jsonExtension)
+	paths, err := f.existing(ctx, name)
 	if err != nil {
 		return err
 	}
-
-	exists, err := f.storage.Exists(ctx, p)
-	if err != nil {
-		return fmt.Errorf("store: checking %s %q: %w", f.noun, name, err)
-	}
-	if !exists {
+	if len(paths) == 0 {
 		return apperr.ErrNotFound
 	}
 
-	if err := f.storage.Delete(ctx, p); err != nil {
-		return fmt.Errorf("store: deleting %s %q: %w", f.noun, name, err)
+	for _, p := range paths {
+		if err := f.storage.Delete(ctx, p); err != nil {
+			return fmt.Errorf("store: deleting %s %q: %w", f.noun, name, err)
+		}
 	}
 
 	return nil
 }
 
-// find returns the names of the files in the folder while the caller holds the lock.
-func (f *jsonFiles[T]) find(ctx context.Context) ([]string, error) {
+// find returns the storage paths of the files in the folder by the name of their item while the caller holds the lock.
+func (f *dataFiles[T]) find(ctx context.Context) (map[string][]string, error) {
 	paths, err := f.storage.List(ctx, f.folder+"/")
 	if err != nil {
 		return nil, fmt.Errorf("store: listing %ss: %w", f.noun, err)
 	}
 
-	names := make([]string, 0, len(paths))
+	files := make(map[string][]string, len(paths))
 	for _, p := range paths {
-		if name, ok := fileName(f.folder, p, jsonExtension); ok {
-			names = append(names, name)
+		for _, extension := range dataExtensions() {
+			if name, ok := fileName(f.folder, p, extension); ok {
+				files[name] = append(files[name], p)
+				break
+			}
 		}
 	}
 
-	return names, nil
+	return files, nil
+}
+
+// existing returns the storage paths of the files of the item with the given name in every format
+// while the caller holds the lock, or ErrInvalidName for a name that cannot address a file.
+func (f *dataFiles[T]) existing(ctx context.Context, name string) ([]string, error) {
+	var paths []string
+	for _, extension := range dataExtensions() {
+		p, err := filePath(f.folder, name, extension)
+		if err != nil {
+			return nil, err
+		}
+		exists, err := f.storage.Exists(ctx, p)
+		if err != nil {
+			return nil, fmt.Errorf("store: checking %s %q: %w", f.noun, name, err)
+		}
+		if exists {
+			paths = append(paths, p)
+		}
+	}
+	return paths, nil
+}
+
+// decode reads the item with the given name from its files while the caller holds the lock,
+// and fails with ErrAmbiguousFile if the name has files in several formats.
+func (f *dataFiles[T]) decode(ctx context.Context, name string, paths []string) (*T, error) {
+	if len(paths) > 1 {
+		return nil, fmt.Errorf("%w: %s %q", ErrAmbiguousFile, f.noun, name)
+	}
+
+	data, err := media.ReadAll(ctx, f.storage, paths[0])
+	if err != nil {
+		if errors.Is(err, media.ErrNotFound) {
+			return nil, apperr.ErrNotFound
+		}
+		return nil, fmt.Errorf("store: reading %s %q: %w", f.noun, name, err)
+	}
+
+	var item T
+	if err := DecodeFile(path.Ext(paths[0]), data, &item); err != nil {
+		return nil, fmt.Errorf("store: decoding %s %q: %w", f.noun, name, err)
+	}
+
+	return &item, nil
 }
 
 // fileName returns the name of the item kept in the file at a storage path, and false for a file the store did not write.
@@ -194,29 +260,6 @@ func fileName(folder, p, extension string) (string, bool) {
 		return "", false
 	}
 	return name, true
-}
-
-// read returns the item with the given name while the caller holds the lock.
-func (f *jsonFiles[T]) read(ctx context.Context, name string) (*T, error) {
-	p, err := filePath(f.folder, name, jsonExtension)
-	if err != nil {
-		return nil, err
-	}
-
-	data, err := media.ReadAll(ctx, f.storage, p)
-	if err != nil {
-		if errors.Is(err, media.ErrNotFound) {
-			return nil, apperr.ErrNotFound
-		}
-		return nil, fmt.Errorf("store: reading %s %q: %w", f.noun, name, err)
-	}
-
-	var item T
-	if err := json.Unmarshal(data, &item); err != nil {
-		return nil, fmt.Errorf("store: decoding %s %q: %w", f.noun, name, err)
-	}
-
-	return &item, nil
 }
 
 // filePath returns the storage path of the file that keeps the item with the given name in folder,

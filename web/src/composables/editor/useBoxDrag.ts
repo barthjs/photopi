@@ -3,18 +3,23 @@ import { ref, toRaw, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { isAdditiveSelect } from '@/composables/editor/useEditorSelection';
 import { usePointerDrag } from '@/composables/editor/usePointerDrag';
 import {
+  boxBounds,
   boxElements,
   boxesBounds,
   elementBounds,
   fitElement,
+  isTurned,
   roundBox,
   type BoxElement,
   type EditorBox,
 } from '@/lib/editor/boxes';
 import { elementWithDescendants, type ChildrenOf } from '@/lib/editor/tree';
 import {
+  clamp,
   clampOffset,
   constrainToAxis,
+  rotatePoint,
+  rotationTowards,
   sizeBounds,
   translateBounds,
   unionBounds,
@@ -54,10 +59,14 @@ export type BoxDragModel<T extends BoxElement> = {
   // Selects what a press on an element reaches, alone or in addition, and returns its ID, or null for nothing
   press: (id: string, additive: boolean) => string | null;
   isSelected: (id: string) => boolean;
+  // Selects an element alone, for a click on one of several selected elements
+  selectOnly: (id: string) => void;
   // Puts copies in place of the selected elements and selects them, for a move with Alt
   duplicate: () => void;
   // The width to height ratio every resize keeps, or null without a locked ratio
   lockedRatio: () => number | null;
+  // Whether an element turns with the handle of the selection frame
+  rotatable: (element: T) => boolean;
   // Set during a gesture, so the shortcuts and the automatic history entry wait
   dragging: Ref<boolean>;
   // Records the change of a gesture as one history entry
@@ -84,6 +93,8 @@ type DragState<T> =
       initialBoxes: InitialBoxes;
       start: Point;
       targets: MoveTargets;
+      // The element a click without a drag selects alone, since it was one of several selected ones
+      clicked: string | null;
     }
   | {
       mode: 'resize';
@@ -94,6 +105,12 @@ type DragState<T> =
       initial: Bounds;
       start: Point;
       targets: MoveTargets;
+    }
+  | {
+      mode: 'rotate';
+      element: T;
+      // The center of the box in units of the content, which the box turns around
+      center: Point;
     };
 
 export type BoxDragMode = DragState<unknown>['mode'];
@@ -101,11 +118,17 @@ export type BoxDragMode = DragState<unknown>['mode'];
 // How far the pointer has to move in screen pixels before a press drags, so a click only selects
 const DRAG_THRESHOLD_PX = 3;
 
+// The steps a rotation snaps to, and with Shift, in degrees
+const ROTATION_STEP_DEG = 1;
+const ROTATION_STEP_LARGE_DEG = 15;
+
 /**
  * Moves the boxes of elements and resizes them from the corners of their bounds with the pointer
  * in units of the content, one history entry per gesture, with snapping that Ctrl or Cmd suspends,
  * Shift keeping an axis or the ratio, and Alt duplicating or resizing from the center.
  * Several elements and a group move and scale together, and the boxes end on whole units of the content.
+ * A single turned box resizes along its own axes without snapping,
+ * and a box that turns follows its handle in whole degrees, with Shift in steps of ROTATION_STEP_LARGE_DEG.
  */
 export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model: BoxDragModel<T>) {
   const mode = ref<BoxDragMode | null>(null);
@@ -146,12 +169,26 @@ export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model:
     if (!dragState) return;
 
     const position = options.toContent(event.clientX, event.clientY);
+    if (dragState.mode === 'rotate') {
+      dragState.element.rotationDeg = rotationTowards(
+        dragState.center,
+        position,
+        event.shiftKey ? ROTATION_STEP_LARGE_DEG : ROTATION_STEP_DEG,
+      );
+      return;
+    }
+
     const offset = {
       x: position.x - dragState.start.x,
       y: position.y - dragState.start.y,
     };
     if (dragState.mode === 'move') {
       moveElements(dragState, event.shiftKey ? constrainToAxis(offset) : offset, event);
+      return;
+    }
+    const [single] = dragState.elements;
+    if (dragState.elements.length === 1 && single && isTurned(single)) {
+      resizeTurned(dragState, single, offset, event);
       return;
     }
     resizeElements(dragState, offset, event);
@@ -280,6 +317,80 @@ export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model:
     feedback.value = axisFeedback(snapX.line, ratio === null ? snapY.line : null);
   }
 
+  /**
+   * Resizes a turned box along its own axes, so the corner opposite the dragged one stays in place on the content,
+   * or with Alt its center. The box stays on the content.
+   */
+  function resizeTurned(
+    drag: Extract<DragState<T>, { mode: 'resize' }>,
+    box: T,
+    offset: Point,
+    event: PointerEvent,
+  ): void {
+    // The pointer distance is turned back into the axes of the box, where it resizes like an upright one.
+    // Then the box is placed again so the fixed point keeps its place on the content.
+    const { width: contentWidth, height: contentHeight } = model.content();
+    const rotation = box.rotationDeg ?? 0;
+    const initial = drag.initial;
+    const west = drag.corner === 'nw' || drag.corner === 'sw';
+    const north = drag.corner === 'nw' || drag.corner === 'ne';
+    const origin = {
+      x: 0,
+      y: 0,
+    };
+    const local = rotatePoint(offset, origin, -rotation);
+    const factor = event.altKey ? 2 : 1;
+    const minWidth = model.minSizeFraction * contentWidth;
+    const minHeight = model.minSizeFraction * contentHeight;
+    const width = Math.max(
+      minWidth,
+      initial.maxX - initial.minX + (west ? -local.x : local.x) * factor,
+    );
+    let height = Math.max(
+      minHeight,
+      initial.maxY - initial.minY + (north ? -local.y : local.y) * factor,
+    );
+    const ratio = keptRatio(initial, event.shiftKey);
+    if (ratio !== null) height = Math.max(minHeight, width / ratio);
+
+    const center = {
+      x: (initial.minX + initial.maxX) / 2,
+      y: (initial.minY + initial.maxY) / 2,
+    };
+    let newCenter = center;
+    if (!event.altKey) {
+      // The opposite corner in the axes of the box, relative to its center, before and after the resize
+      const signX = west ? 1 : -1;
+      const signY = north ? 1 : -1;
+      const anchorBefore = rotatePoint(
+        {
+          x: (signX * (initial.maxX - initial.minX)) / 2,
+          y: (signY * (initial.maxY - initial.minY)) / 2,
+        },
+        origin,
+        rotation,
+      );
+      const anchorAfter = rotatePoint(
+        {
+          x: (signX * width) / 2,
+          y: (signY * height) / 2,
+        },
+        origin,
+        rotation,
+      );
+      newCenter = {
+        x: center.x + anchorBefore.x - anchorAfter.x,
+        y: center.y + anchorBefore.y - anchorAfter.y,
+      };
+    }
+
+    box.w = clamp(width / contentWidth, model.minSizeFraction, 1);
+    box.h = clamp(height / contentHeight, model.minSizeFraction, 1);
+    box.x = clamp(newCenter.x / contentWidth - box.w / 2, 0, 1 - box.w);
+    box.y = clamp(newCenter.y / contentHeight - box.h / 2, 0, 1 - box.h);
+    feedback.value = noSnap();
+  }
+
   /** Returns the width to height ratio a resize keeps, the locked one or with Shift the starting one. */
   function keptRatio(bounds: Bounds, shift: boolean): number | null {
     const locked = model.lockedRatio();
@@ -299,11 +410,14 @@ export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model:
 
   /** Ends a gesture, puts the dragged boxes on whole units after a drag, and records the change. */
   function finish(moved: boolean): void {
-    // A click leaves the boxes as they are
-    if (moved && dragState) {
+    // A turned box keeps the angle of the pointer, and a click leaves the boxes as they are
+    if (moved && dragState && dragState.mode !== 'rotate') {
       for (const box of draggedBoxes()) {
         roundBox(box, model.content(), model.minSizeFraction);
       }
+    }
+    if (!moved && dragState?.mode === 'move' && dragState.clicked !== null) {
+      model.selectOnly(dragState.clicked);
     }
     mode.value = null;
     feedback.value = noSnap();
@@ -314,12 +428,14 @@ export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model:
 
   /**
    * Selects what a press on an element reaches, or toggles it with a modifier, and starts moving the movable selection,
-   * or with Alt copies of it, while pressing a selected element keeps the selection.
+   * or with Alt copies of it. Pressing one of several selected elements keeps the selection for a drag,
+   * and a click without a drag then selects it alone.
    */
   function startMove(event: PointerEvent, id: string): void {
     event.preventDefault();
 
-    const target = model.press(id, isAdditiveSelect(event));
+    const additive = isAdditiveSelect(event);
+    const target = model.press(id, additive);
     if (target === null || !model.isSelected(target)) return;
     if (event.altKey) model.duplicate();
 
@@ -333,15 +449,24 @@ export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model:
       start: options.toContent(event.clientX, event.clientY),
       // The moved elements cannot snap onto themselves
       targets: targetsExcluding(withDescendantIds(elements)),
+      // A press without a modifier selects an unselected element alone, so several left mean it was one of them
+      clicked: !additive && !event.altKey && elements.length > 1 ? target : null,
     };
     start('move', event);
   }
 
-  /** Starts resizing the movable selection from a corner of its bounds. */
+  /**
+   * Starts resizing the movable selection from a corner of its bounds,
+   * or a single turned box from a corner of the box before its rotation.
+   */
   function startResize(event: PointerEvent, corner: BoxCorner): void {
     event.preventDefault();
     const elements = model.movable();
-    const initial = boxesBounds(elements, model.childrenOf, model.content());
+    const [single] = elements;
+    const initial =
+      elements.length === 1 && single && isTurned(single)
+        ? boxBounds(single, model.content())
+        : boxesBounds(elements, model.childrenOf, model.content());
     if (!initial) return;
 
     dragState = {
@@ -354,6 +479,25 @@ export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model:
       targets: targetsExcluding(withDescendantIds(elements)),
     };
     start('resize', event);
+  }
+
+  /** Starts turning the single movable element around the center of its box with the handle of the frame. */
+  function startRotate(event: PointerEvent): void {
+    event.preventDefault();
+    const elements = model.movable();
+    const [element] = elements;
+    if (elements.length !== 1 || !element || !model.rotatable(element)) return;
+
+    const box = boxBounds(element, model.content());
+    dragState = {
+      mode: 'rotate',
+      element,
+      center: {
+        x: (box.minX + box.maxX) / 2,
+        y: (box.minY + box.maxY) / 2,
+      },
+    };
+    start('rotate', event);
   }
 
   /** Returns the IDs of elements and of every element in their groups. */
@@ -382,7 +526,9 @@ export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model:
 
   /** Returns the boxes the running gesture changes, also those in groups. */
   function draggedBoxes(): T[] {
-    return (dragState?.elements ?? []).flatMap((element) => boxElements(element, model.childrenOf));
+    if (!dragState) return [];
+    const elements = dragState.mode === 'rotate' ? [dragState.element] : dragState.elements;
+    return elements.flatMap((element) => boxElements(element, model.childrenOf));
   }
 
   /** Begins a gesture, during which the shortcuts and the automatic history checkpoint wait. */
@@ -397,5 +543,6 @@ export function useBoxDrag<T extends BoxElement>(options: BoxDragOptions, model:
     feedback,
     startMove,
     startResize,
+    startRotate,
   };
 }

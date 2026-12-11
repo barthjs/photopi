@@ -152,16 +152,17 @@ func printerOptions(cfg config.PrintConfig) printer.Options {
 // and the language of the application onto the print service options.
 func printOptions(cfg config.Config) service.PrintOptions {
 	return service.PrintOptions{
-		Enabled:       cfg.Print.Enabled,
-		PrinterName:   cfg.Print.PrinterName,
-		Layout:        cfg.Print.Layout,
-		PaperSize:     cfg.Print.PaperSize,
-		MediaCapacity: cfg.Print.MediaCapacity,
-		EventName:     cfg.Capture.EventName,
-		FilePrefix:    cfg.Capture.FilePrefix,
-		AdminEmail:    cfg.Capture.AdminEmail,
-		AppName:       cfg.App.Name,
-		Language:      string(cfg.App.Language),
+		Enabled:           cfg.Print.Enabled,
+		PrinterName:       cfg.Print.PrinterName,
+		Layout:            cfg.Print.Layout,
+		PaperSize:         cfg.Print.PaperSize,
+		MediaCapacity:     cfg.Print.MediaCapacity,
+		EventName:         cfg.Capture.EventName,
+		FilePrefix:        cfg.Capture.FilePrefix,
+		AdminEmail:        cfg.Capture.AdminEmail,
+		AppName:           cfg.App.Name,
+		Language:          string(cfg.App.Language),
+		DefaultFontFamily: defaultFontFamily,
 	}
 }
 

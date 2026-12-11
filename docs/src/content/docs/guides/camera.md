@@ -65,7 +65,9 @@ the photo will look like. They depend on the light of the venue and on how the c
 ## Overlay
 
 An overlay is a PNG file drawn over every photo, for example a frame with the name of the event. The overlay library
-in the Camera section uploads and manages the files, and the selected overlay is scaled to the size of each photo.
+in the Camera section uploads and manages the files, also a file pasted with Ctrl+V,
+and the selected overlay is scaled to the size of each photo.
+An upload of a name that exists asks before it replaces that overlay.
 With an overlay active, PhotoPi can also keep the photos without it, see [Taking photos](./taking-photos.md#originals).
 
 The overlay is stretched to the photo, so an overlay with a different aspect ratio looks distorted.

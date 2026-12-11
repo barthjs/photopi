@@ -22,6 +22,10 @@ export const layoutFormMocks = {
     delete: vi.fn<typeof layoutRepository.delete>(async () => {}),
   },
   download: vi.fn<typeof downloadJSON>(),
+  // Only the part of the configuration the layout form reads
+  config: {
+    get: vi.fn<() => Promise<{ capture: { eventName: string } }>>(),
+  },
   images: {
     get: vi.fn<KeyValueStore<Blob>['get']>(async () => null),
     set: vi.fn<KeyValueStore<Blob>['set']>(async () => {}),
@@ -38,6 +42,7 @@ export function resetLayoutFormMocks(): void {
   layoutFormMocks.layouts.save.mockReset();
   layoutFormMocks.layouts.delete.mockReset().mockResolvedValue(undefined);
   layoutFormMocks.download.mockReset();
+  layoutFormMocks.config.get.mockReset();
   layoutFormMocks.images.get.mockReset().mockResolvedValue(null);
   layoutFormMocks.images.set.mockReset().mockResolvedValue(undefined);
   layoutFormMocks.images.delete.mockReset().mockResolvedValue(undefined);

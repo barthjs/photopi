@@ -208,7 +208,7 @@ type PrintResumeRequest struct {
 // printResumeHandler enables a printer queue again and releases its held jobs.
 //
 //	@Summary		Resume printer
-//	@Description	Enables a printer queue again and releases its held jobs, for example after the printer stopped it because of an error (Admin only).
+//	@Description	Enables a printer queue again and releases its held jobs (Admin only).
 //	@Tags			print
 //	@Accept			json
 //	@Param			request	body	PrintResumeRequest	true	"Printer to resume"

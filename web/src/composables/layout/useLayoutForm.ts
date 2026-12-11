@@ -4,6 +4,7 @@ import {
   provide,
   reactive,
   ref,
+  shallowRef,
   toRaw,
   toValue,
   watch,
@@ -14,16 +15,21 @@ import { useI18n } from 'vue-i18n';
 import { useToast } from '@nuxt/ui/composables';
 
 import { ApiError } from '@/api/client/errors';
+import { configRepository } from '@/api/repositories/config';
 import { layoutRepository } from '@/api/repositories/layout';
+import type { AssetResponse } from '@/api/types/asset';
 import type {
   LayoutDetailResponse,
   LayoutElementKind,
   LayoutElementRequest,
+  LayoutImageRequest,
   LayoutPaperRequest,
   LayoutResponse,
   LayoutSaveRequest,
+  LayoutTextRequest,
 } from '@/api/types/layout';
 import type { BoxDragModel } from '@/composables/editor/useBoxDrag';
+import { useEditorFiles } from '@/composables/editor/useEditorFiles';
 import { useApiError } from '@/composables/form/useApiError';
 import { useConfirm } from '@/composables/ui/useConfirm';
 import { useDeleteConfirm } from '@/composables/ui/useDeleteConfirm';
@@ -61,24 +67,32 @@ import {
   type Point,
 } from '@/lib/editor/geometry';
 import {
+  boxBounds,
   boxElements,
   boxesBounds,
   elementBounds,
   fitElement,
+  isTurned,
   moveElement,
   roundBox,
 } from '@/lib/editor/boxes';
 import { canAddElement } from '@/lib/editor/kinds';
+import { sharedData, type Shared } from '@/lib/editor/shared';
 import { reverseNumbers as reverseSequence } from '@/lib/editor/sequence';
 import { downloadJSON } from '@/lib/browser/download';
 import { parseLayout } from '@/lib/layout/layoutFile';
 import {
   gridSlots,
+  holdsSlot,
+  isRotatable,
   LAYOUT_KINDS,
   layoutChildren,
+  layoutPlaceholders,
   layoutSlots,
   newGroupElement,
+  newImageElement,
   newSlotElement,
+  newTextElement,
   nextPhotoIndex,
   PHOTO_SEQUENCE,
   renumberSlots,
@@ -87,12 +101,17 @@ import {
 import { paperSize } from '@/lib/layout/layoutGeometry';
 import type { FormRules } from '@/lib/form/validation';
 
-/** The maximum lengths the server accepts for the text fields of a layout. */
+/**
+ * The maximum lengths the server accepts for the text fields of a layout, and the most pages it takes
+ * and elements in each page, the master, and each group.
+ */
 export const LAYOUT_LIMITS = {
   name: 60,
   description: 1000,
   elementName: 60,
+  template: 1024,
   pages: 10,
+  elements: 50,
 } as const;
 
 /** The smallest width or height of an element, as a fraction of the page. */
@@ -137,6 +156,9 @@ export type NewLayoutInput = {
   // The number of slots of the first page
   slots: number;
 };
+
+/** Where an element of the layout lies, on the active page or in the master, which every page shows. */
+export type LayoutScope = 'page' | 'master';
 
 /** Where a tool places a new element: the bounds drawn in millimeters, or null and the clicked point for a click. */
 export type ElementPlacement = {
@@ -194,21 +216,32 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
   // The size of the paper in millimeters, the units the canvas, the boxes, and the fields work in
   const content = computed(() => paperSize(state.paper));
 
-  // The elements of the active page, which a run fills
+  // The elements of the active page, which a run fills, and of the master, which every page shows above them
   const pageElements = computed<LayoutElementRequest[]>(
     () => state.pages[activePageIndex.value]?.elements ?? [],
   );
+  const masterElements = computed<LayoutElementRequest[]>(() => state.master.elements);
 
-  // The number of slots of the active page, also those in groups, which the maximum of the kind counts
-  const pageSlotCount = computed(() => {
-    let count = 0;
-    walkElements(pageElements.value, layoutChildren, (element) => {
-      if (element.slot) count++;
-    });
-    return count;
-  });
-  const canAddSlot = computed(() => canAddElement(LAYOUT_KINDS.slot, pageSlotCount.value));
   const canAddPage = computed(() => state.pages.length < LAYOUT_LIMITS.pages);
+
+  // The fonts and images the texts and images of the layouts use
+  const files = useEditorFiles();
+
+  // The event name of the configuration, empty until it is loaded
+  const eventName = ref('');
+
+  // The editor does not know the time of a run, so the texts show the time the page was shown
+  const placeholders = computed(() =>
+    layoutPlaceholders(
+      {
+        eventName: eventName.value,
+        now: new Date(),
+        page: activePageIndex.value + 1,
+        pages: state.pages.length,
+      },
+      t,
+    ),
+  );
 
   // The group whose elements a click on the canvas selects, entered by a double click, or null for the top level
   const enteredGroup = ref<string | null>(null);
@@ -219,7 +252,7 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
       const group = locate(enteredGroup.value);
       if (group?.location.element.group) return group.location.element.group.children;
     }
-    return pageElements.value;
+    return [...pageElements.value, ...masterElements.value];
   });
 
   const editor = useLayoutEditor(
@@ -240,6 +273,18 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     return kinds.size === 1 ? [...kinds][0]! : null;
   });
 
+  // The data of the selected texts or images read and written together, where a field with different values is empty
+  const selectedTexts = computed<Shared<LayoutTextRequest> | undefined>(() =>
+    selectedKind.value === 'text'
+      ? sharedData(selectedElements.value.flatMap((element) => element.text ?? []))
+      : undefined,
+  );
+  const selectedImages = computed<Shared<LayoutImageRequest> | undefined>(() =>
+    selectedKind.value === 'image'
+      ? sharedData(selectedElements.value.flatMap((element) => element.image ?? []))
+      : undefined,
+  );
+
   // The details of the properties panel only apply to a single selected element
   const selectedElement = computed<LayoutElementRequest | undefined>(() =>
     selection.active.value !== null ? locate(selection.active.value)?.location.element : undefined,
@@ -259,15 +304,43 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     ),
   );
 
-  // The bounds of the selected elements that can move, which the transform fields show
-  const movableBounds = computed<Bounds | null>(() =>
-    unionBounds(
+  // The single selected element that can move and turns, whose box the transform fields show before its rotation
+  const turnableElement = computed<LayoutElementRequest | undefined>(() => {
+    const [element] = movableElements.value;
+    return movableElements.value.length === 1 && element && isRotatable(element)
+      ? element
+      : undefined;
+  });
+
+  // The bounds of the selected elements that can move, which the transform fields show,
+  // and for a single turned element its box before the rotation.
+  const movableBounds = computed<Bounds | null>(() => {
+    const turnable = turnableElement.value;
+    if (turnable && isTurned(turnable)) return boxBounds(turnable, content.value);
+    return unionBounds(
       movableElements.value.map((element) => elementBounds(element, layoutChildren, content.value)),
-    ),
-  );
+    );
+  });
+
+  // The rotation of the single element that can move and turns, or null for a selection that does not turn
+  const movableRotation = computed<number | null>(() => turnableElement.value?.rotationDeg ?? null);
 
   // The elements copied last, kept for pasting into any page or layout
   const clipboard = ref<LayoutElementRequest[]>([]);
+
+  // The element whose text or image data was copied last, kept for pasting into others of its kind.
+  // A shallow ref keeps it a plain object, which structuredClone copies.
+  const copiedProperties = shallowRef<LayoutElementRequest | null>(null);
+  const canCopyProperties = computed(
+    () =>
+      selectedElements.value.length === 1 &&
+      (selectedElement.value?.text !== undefined || selectedElement.value?.image !== undefined),
+  );
+  const canPasteProperties = computed(
+    () =>
+      copiedProperties.value !== null &&
+      selectedElements.value.some((element) => element.kind === copiedProperties.value?.kind),
+  );
 
   // Whether the dialog with the name, the paper, and the safe margin of the layout is open
   const documentSetupOpen = ref(false);
@@ -326,6 +399,19 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     }
     savedName.value = null;
     startEditing();
+  }
+
+  /** Reads the event name of the configuration, which the placeholder of the event name shows. */
+  async function loadEventName(): Promise<void> {
+    try {
+      eventName.value = (await configRepository.get()).capture.eventName;
+    } catch (err) {
+      toast.add({
+        title: messageFor(err),
+        icon: 'i-lucide-circle-alert',
+        color: 'error',
+      });
+    }
   }
 
   /** Reads the stored layouts. */
@@ -465,6 +551,7 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
       description: state.description,
       paper: state.paper,
       pages: state.pages,
+      master: state.master,
     };
   }
 
@@ -561,14 +648,25 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     await removeLayout(name);
   }
 
-  /** Returns where the element with the given ID sits on the active page, or null. */
-  function locate(id: string): { location: ElementLocation<LayoutElementRequest> } | null {
+  /** Returns where the element with the given ID sits, on the active page or in the master, or null. */
+  function locate(
+    id: string,
+  ): { location: ElementLocation<LayoutElementRequest>; scope: LayoutScope } | null {
     const onPage = locateElement(pageElements.value, id, layoutChildren);
-    return onPage
-      ? {
-          location: onPage,
-        }
-      : null;
+    if (onPage) {
+      return {
+        location: onPage,
+        scope: 'page',
+      };
+    }
+    const inMaster = locateElement(masterElements.value, id, layoutChildren);
+    if (inMaster) {
+      return {
+        location: inMaster,
+        scope: 'master',
+      };
+    }
+    return null;
   }
 
   /** Reports whether an element keeps its place, since it or one of its groups is locked. */
@@ -588,10 +686,25 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
   }
 
   /**
+   * Reports whether a further element of kind fits on the active page,
+   * within the maximum of the kind and the most elements the page takes.
+   */
+  function canAdd(kind: LayoutElementKind): boolean {
+    let count = 0;
+    walkElements(pageElements.value, layoutChildren, (element) => {
+      if (element.kind === kind) count++;
+    });
+    return (
+      pageElements.value.length < LAYOUT_LIMITS.elements && canAddElement(LAYOUT_KINDS[kind], count)
+    );
+  }
+
+  /**
    * Adds an element on top of the active page and selects it alone. With a placement, its box fills the drawn bounds,
    * or keeps its size centered on the clicked point, and stays on the paper.
    */
   function addElement(element: LayoutElementRequest, placement?: ElementPlacement): void {
+    if (!canAdd(element.kind)) return;
     if (placement) placeBox(element, placement);
     state.pages[activePageIndex.value]?.elements.push(element);
     enteredGroup.value = null;
@@ -622,8 +735,25 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
 
   /** Adds a slot for the next photo of a run to the active page and selects it. */
   function addSlot(placement?: ElementPlacement): void {
-    if (!canAddSlot.value) return;
     addElement(newSlotElement(nextPhotoIndex(state)), placement);
+  }
+
+  /** Adds a text with the event name in the default font of the font list to the active page and selects it. */
+  function addText(placement?: ElementPlacement): void {
+    const font = files.fonts.value.find((candidate) => candidate.default) ?? files.fonts.value[0];
+    addElement(newTextElement(font?.name ?? ''), placement);
+  }
+
+  /** Adds an image of an asset to the active page in the shape of the asset and selects it. */
+  function addImage(asset: AssetResponse, placement?: ElementPlacement): void {
+    addElement(
+      newImageElement(
+        asset.name,
+        asset.width / Math.max(asset.height, 1),
+        state.paper.widthMM / state.paper.heightMM,
+      ),
+      placement,
+    );
   }
 
   /**
@@ -634,6 +764,7 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     if (ids.length === 0) return;
     const remove = new Set(ids);
     removeElements(pageElements.value, remove, layoutChildren);
+    removeElements(masterElements.value, remove, layoutChildren);
     renumberSlots(state);
     if (enteredGroup.value !== null && !locate(enteredGroup.value)) enteredGroup.value = null;
     selection.clear();
@@ -727,6 +858,38 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     );
   }
 
+  /** Keeps the data of the selected text or image for pasting into other elements of its kind. */
+  function copyProperties(): void {
+    const element = selectedElement.value;
+    if (!element || !canCopyProperties.value) return;
+    copiedProperties.value = structuredClone(toRaw(element));
+  }
+
+  /**
+   * Gives the selected elements of the kind of the copied one its text or image data,
+   * while their boxes and their places in the stack stay.
+   */
+  function pasteProperties(): void {
+    const source = copiedProperties.value;
+    if (!source) return;
+    const targets = selectedElements.value.filter((element) => element.kind === source.kind);
+    if (targets.length === 0) return;
+
+    for (const target of targets) {
+      if (source.text) target.text = structuredClone(source.text);
+      if (source.image) target.image = structuredClone(source.image);
+    }
+    editor.history.commit();
+  }
+
+  /** Turns the single selected element that can move and turns to an angle in degrees, from -180 to 180. */
+  function rotateSelection(degrees: number): void {
+    const element = turnableElement.value;
+    if (!element) return;
+    element.rotationDeg = clamp(degrees, -180, 180);
+    editor.history.commit();
+  }
+
   /** Moves the selected elements within their list up or down the stack, or to its top or bottom. */
   function restack(step: StackStep): void {
     const ids = new Set(selection.selected.value);
@@ -762,13 +925,16 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     const ids = new Set(selection.selected.value);
     if (ids.size < 2) return;
 
-    // The children come from the reactive state, and the history can only clone a group of raw elements
-    const created = groupElements(pageElements.value, ids, layoutChildren, (children) =>
-      newGroupElement(children.map((child) => toRaw(child))),
-    );
-    if (!created) return;
-    selection.selectOnly(created.id);
-    editor.history.commit();
+    for (const list of [pageElements.value, masterElements.value]) {
+      // The children come from the reactive state, and the history can only clone a group of raw elements
+      const created = groupElements(list, ids, layoutChildren, (children) =>
+        newGroupElement(children.map((child) => toRaw(child))),
+      );
+      if (!created) continue;
+      selection.selectOnly(created.id);
+      editor.history.commit();
+      return;
+    }
   }
 
   /** Replaces the selected groups by their children and selects these. */
@@ -778,9 +944,33 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
 
     const children = groups.flatMap((element) => {
       const found = locate(element.id);
-      return found ? ungroupElement(found.location.siblings, element.id, layoutChildren) : [];
+      if (!found) return [];
+      const added = (element.group?.children.length ?? 0) - 1;
+      if (!hasRoom(found.location.siblings, added)) return [];
+      return ungroupElement(found.location.siblings, element.id, layoutChildren);
     });
+    if (children.length === 0) return;
     selection.set(children.map((child) => child.id));
+    editor.history.commit();
+  }
+
+  /** Reports whether an element of the top level can move between the page and the master, which holds no slot. */
+  function canMoveToMaster(id: string): boolean {
+    const found = locate(id);
+    if (!found || found.location.ancestors.length > 0) return false;
+    return found.scope === 'master' || !holdsSlot(found.location.element);
+  }
+
+  /** Moves an element of the top level between the active page and the master, on top of the other list. */
+  function toggleMaster(id: string): void {
+    const found = locate(id);
+    if (!found || !canMoveToMaster(id)) return;
+    const target = found.scope === 'page' ? masterElements.value : pageElements.value;
+    if (!hasRoom(target, 1)) return;
+
+    found.location.siblings.splice(found.location.index, 1);
+    target.push(found.location.element);
+    selection.selectOnly(id);
     editor.history.commit();
   }
 
@@ -850,7 +1040,16 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
    * so a drag can move them away. It records no history entry, the drag does.
    */
   function duplicateInPlace(): void {
+    const lists = new Set(
+      selectedElements.value
+        .map((element) => locate(element.id)?.location.siblings)
+        .filter((list) => list !== undefined),
+    );
     if (!fitsCopies(selectedElements.value)) return;
+    for (const list of lists) {
+      const added = selectedElements.value.filter((element) => list.includes(element)).length;
+      if (!hasRoom(list, added)) return;
+    }
     const copies = selectedElements.value.map((element) => {
       const copy = copyElement(toRaw(element), layoutChildren);
       numberCopiedSlots(copy);
@@ -869,8 +1068,11 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     const from = movableBounds.value;
     if (!from) return;
 
+    // A single turned element shows its box before the rotation, which the fields then set directly
+    const turnable = turnableElement.value;
+    const reference = turnable && isTurned(turnable) ? boxBounds(turnable, content.value) : from;
     for (const element of movableElements.value) {
-      fitElement(element, layoutChildren, from, target, content.value, MIN_SIZE_FRACTION);
+      fitElement(element, layoutChildren, reference, target, content.value, MIN_SIZE_FRACTION);
       for (const box of boxElements(element, layoutChildren)) {
         roundBox(box, content.value, MIN_SIZE_FRACTION);
       }
@@ -953,6 +1155,7 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
    */
   function addCopies(elements: LayoutElementRequest[]): LayoutElementRequest[] {
     if (elements.length === 0 || !fitsCopies(elements)) return [];
+    if (!hasRoom(pageElements.value, elements.length)) return [];
 
     const paper = sizeBounds(content.value);
     const copies = elements.map((element) => {
@@ -976,17 +1179,35 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     return copies;
   }
 
-  /** Reports whether copies of elements fit on the active page, or tells why they do not. */
+  /** Reports whether the slots of copies of elements fit on the active page, or tells why they do not. */
   function fitsCopies(elements: LayoutElementRequest[]): boolean {
     let slots = 0;
     walkElements(elements, layoutChildren, (element) => {
       if (element.slot) slots++;
     });
-    if (canAddElement(LAYOUT_KINDS.slot, pageSlotCount.value, slots)) return true;
+    let pageSlots = 0;
+    walkElements(pageElements.value, layoutChildren, (element) => {
+      if (element.slot) pageSlots++;
+    });
+    if (canAddElement(LAYOUT_KINDS.slot, pageSlots, slots)) return true;
 
     toast.add({
       title: t('pages.editor.slotLimit', {
         max: LAYOUT_KINDS.slot.count?.max ?? 0,
+      }),
+      icon: 'i-lucide-circle-alert',
+      color: 'warning',
+    });
+    return false;
+  }
+
+  /** Reports whether a list of elements takes added further ones, or tells why it does not. */
+  function hasRoom(list: LayoutElementRequest[], added: number): boolean {
+    if (list.length + added <= LAYOUT_LIMITS.elements) return true;
+
+    toast.add({
+      title: t('pages.editor.elementLimit', {
+        max: LAYOUT_LIMITS.elements,
       }),
       icon: 'i-lucide-circle-alert',
       color: 'warning',
@@ -1064,8 +1285,10 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     movable: () => movableElements.value,
     press: pressElement,
     isSelected: (id) => selection.has(id),
+    selectOnly: (id) => selection.selectOnly(id),
     duplicate: duplicateInPlace,
     lockedRatio: () => (editor.ratioLock.locked.value ? editor.ratioLock.ratio.value : null),
+    rotatable: isRotatable,
     dragging: editor.dragging,
     commit: () => editor.history.commit(),
   };
@@ -1075,6 +1298,8 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     content,
     state,
     editor,
+    files,
+    placeholders,
     isDirty: dirtyForm.isDirty,
     fieldProps: dirtyForm.fieldProps,
     resetChanges: dirtyForm.reset,
@@ -1086,19 +1311,24 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     isDraft,
     activePageIndex,
     pageElements,
+    masterElements,
     enteredGroup,
     levelElements,
     selectedElements,
     selectedKind,
+    selectedTexts,
+    selectedImages,
     selectedElement,
     documentSetupOpen,
     movableElements,
     selectionBounds,
     movableBounds,
+    movableRotation,
     hasEmptyPage,
     applyLayout,
     openImported,
     startNewLayout,
+    loadEventName,
     loadLayouts,
     selectLayout,
     showFirstLayout,
@@ -1117,8 +1347,10 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     locate,
     isLocked,
     isHidden,
-    canAddSlot,
+    canAdd,
     addSlot,
+    addText,
+    addImage,
     removeElementsById,
     removeSelected,
     toggleLock,
@@ -1127,10 +1359,17 @@ function createLayoutForm(form: MaybeRefOrGetter<FormErrorTarget | null | undefi
     changePhotoIndex,
     reverseNumbers,
     selectAllOfKind,
+    canCopyProperties,
+    canPasteProperties,
+    copyProperties,
+    pasteProperties,
+    rotateSelection,
     restack,
     moveLayer,
     groupSelection,
     ungroupSelection,
+    canMoveToMaster,
+    toggleMaster,
     pressElement,
     enterGroupAt,
     selectLayer,
@@ -1166,17 +1405,26 @@ function emptyLayout(): LayoutDetailResponse {
         elements: [newSlotElement(1)],
       },
     ],
+    master: {
+      elements: [],
+    },
   };
 }
 
-/** Reports whether a kept draft holds pages with elements, the shape the editor works on. */
+/** Reports whether a kept draft holds pages with elements and a master, the shape the editor works on. */
 function isLayoutDraft(draft: unknown): boolean {
-  if (typeof draft !== 'object' || draft === null || !('pages' in draft)) {
+  if (typeof draft !== 'object' || draft === null || !('pages' in draft) || !('master' in draft)) {
     return false;
   }
-  const { pages } = draft;
+  const { pages, master } = draft;
   return (
     Array.isArray(pages) &&
-    pages.every((page: unknown) => typeof page === 'object' && page !== null && 'elements' in page)
+    pages.every(
+      (page: unknown) => typeof page === 'object' && page !== null && 'elements' in page,
+    ) &&
+    typeof master === 'object' &&
+    master !== null &&
+    'elements' in master &&
+    Array.isArray(master.elements)
   );
 }

@@ -9,11 +9,11 @@ export const overlayRepository = {
     });
   },
 
-  /** Uploads a new overlay. */
-  async create(file: File): Promise<OverlayResponse> {
+  /** Uploads a new overlay. With replace, it replaces an overlay of the same name. */
+  async create(file: File, replace = false): Promise<OverlayResponse> {
     const form = new FormData();
     form.append('file', file);
-    return apiFetch('/overlays', {
+    return apiFetch(replace ? '/overlays?replace=true' : '/overlays', {
       method: 'POST',
       body: form,
       timeout: UPLOAD_TIMEOUT_MS,

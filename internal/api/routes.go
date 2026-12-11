@@ -97,15 +97,29 @@ func (a *API) apiRoutes(r chi.Router) {
 			r.Get("/ping", a.pingGetHandler)
 		})
 
+		a.assetRoutes(r)
 		a.authRoutes(r)
 		a.cameraRoutes(r)
 		a.configRoutes(r)
+		a.fontRoutes(r)
 		a.galleryRoutes(r)
 		a.overlayRoutes(r)
 		a.printRoutes(r)
 		a.shareRoutes(r)
 		a.systemRoutes(r)
 		a.updateRoutes(r)
+	})
+}
+
+// assetRoutes registers the routes of the images the layouts show under "/assets".
+func (a *API) assetRoutes(r chi.Router) {
+	r.Route("/assets", func(r chi.Router) {
+		r.Use(gorillaHandlers.CompressHandler, a.sm.LoadAndSave, a.requireAuthentication)
+
+		r.Get("/", a.assetListHandler)
+		r.Get("/{name}", a.assetGetHandler)
+		r.With(server.BodyLimit(uploadBodyLimit(maxAssetUploadMB)), server.Timeout(uploadTimeout)).Post("/", a.assetCreateHandler)
+		r.Delete("/{name}", a.assetDeleteHandler)
 	})
 }
 
@@ -157,6 +171,18 @@ func (a *API) configRoutes(r chi.Router) {
 
 		r.Post("/storage/test", a.configStorageTestHandler)
 		r.Post("/share/test", a.configShareTestHandler)
+	})
+}
+
+// fontRoutes registers the routes of the fonts the texts of the layouts use under "/fonts".
+func (a *API) fontRoutes(r chi.Router) {
+	r.Route("/fonts", func(r chi.Router) {
+		r.Use(gorillaHandlers.CompressHandler, a.sm.LoadAndSave, a.requireAuthentication)
+
+		r.Get("/", a.fontListHandler)
+		r.Get("/{name}", a.fontGetHandler)
+		r.With(server.BodyLimit(uploadBodyLimit(maxFontUploadMB)), server.Timeout(uploadTimeout)).Post("/", a.fontCreateHandler)
+		r.Delete("/{name}", a.fontDeleteHandler)
 	})
 }
 

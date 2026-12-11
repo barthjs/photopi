@@ -1,19 +1,30 @@
 import type { EditorElement } from '@/lib/editor/elements';
 import { elementWithDescendants, type ChildrenOf } from '@/lib/editor/tree';
-import { clamp, mapPointBetween, unionBounds, type Bounds, type Size } from '@/lib/editor/geometry';
+import {
+  clamp,
+  mapPointBetween,
+  rotatedBounds,
+  unionBounds,
+  type Bounds,
+  type Size,
+} from '@/lib/editor/geometry';
 
-/** The box of an element as fractions of the content: its left and top edge, its width and its height. */
+/**
+ * The box of an element as fractions of the content: its left and top edge, its width and its height,
+ * and for an element that turns the clockwise rotation in degrees around its center.
+ */
 export type EditorBox = {
   x: number;
   y: number;
   w: number;
   h: number;
+  rotationDeg?: number;
 };
 
 /** An element with a box. A group spans the boxes of its children instead of its own. */
 export type BoxElement = EditorElement & EditorBox;
 
-/** Returns where a box lies on the content, in units of the content. */
+/** Returns where a box lies on the content before its rotation, in units of the content. */
 export function boxBounds(box: EditorBox, content: Size): Bounds {
   return {
     minX: box.x * content.width,
@@ -24,8 +35,8 @@ export function boxBounds(box: EditorBox, content: Size): Bounds {
 }
 
 /**
- * Returns the space an element takes on the content in its units, its box or the bounds of the children of a group,
- * which snapping, the marquee, and aligning work with.
+ * Returns the space an element takes on the content in its units, its turned box
+ * or the bounds of the children of a group, which snapping, the marquee, and aligning work with.
  */
 export function elementBounds<T extends BoxElement>(
   element: T,
@@ -39,7 +50,36 @@ export function elementBounds<T extends BoxElement>(
       boxBounds(element, content)
     );
   }
-  return boxBounds(element, content);
+  return rotatedBounds(boxBounds(element, content), element.rotationDeg ?? 0);
+}
+
+/** A frame on the content: bounds in units of the content, turned clockwise around their center. */
+export type EditorFrame = {
+  bounds: Bounds;
+  rotationDeg: number;
+};
+
+/** Returns the frame that marks an element: its box as it lies turned, or the bounds of the children of a group. */
+export function elementFrame<T extends BoxElement>(
+  element: T,
+  childrenOf: ChildrenOf<T>,
+  content: Size,
+): EditorFrame {
+  if (childrenOf(element) === undefined && isTurned(element)) {
+    return {
+      bounds: boxBounds(element, content),
+      rotationDeg: element.rotationDeg ?? 0,
+    };
+  }
+  return {
+    bounds: elementBounds(element, childrenOf, content),
+    rotationDeg: 0,
+  };
+}
+
+/** Reports whether a box is turned, which makes it resize along its own axes. */
+export function isTurned(box: EditorBox): boolean {
+  return (box.rotationDeg ?? 0) % 360 !== 0;
 }
 
 /** Returns the elements with a box of their own, the element itself or the elements in its groups. */
@@ -49,7 +89,10 @@ export function boxElements<T extends BoxElement>(element: T, childrenOf: Childr
   );
 }
 
-/** Returns the bounds of the boxes of elements in units of the content, or null without a box. */
+/**
+ * Returns the bounds of the boxes of elements before their rotation in units of the content,
+ * which have to stay on the content, or null without a box. A turned box may reach beyond the content.
+ */
 export function boxesBounds<T extends BoxElement>(
   elements: T[],
   childrenOf: ChildrenOf<T>,
@@ -78,7 +121,7 @@ export function moveElement<T extends BoxElement>(
 
 /**
  * Moves and scales the boxes of an element, or of the elements of a group, so what lay in from lies in to,
- * both in units of the content. Each box stays on the content with at least minSizeFraction.
+ * both in units of the content. Each box keeps its rotation and stays on the content with at least minSizeFraction.
  */
 export function fitElement<T extends BoxElement>(
   element: T,

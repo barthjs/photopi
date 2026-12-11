@@ -218,7 +218,7 @@ const { mutate: deleteSelected, pending: deleting } = useMutation(
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-1 flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-1.5">
         <h1 class="text-highlighted heading-page">{{ t('pages.gallery.title') }}</h1>
@@ -277,6 +277,7 @@ const { mutate: deleteSelected, pending: deleting } = useMutation(
 
     <UEmpty
       v-else-if="timeline.items.value.length === 0"
+      class="flex-1"
       icon="i-lucide-images"
       :description="t('pages.gallery.empty')"
     />

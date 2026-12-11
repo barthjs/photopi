@@ -1,0 +1,212 @@
+{
+  "charWidth": 0.5,
+  "cases": [
+    {
+      "name": "keeps a text that fits on one line",
+      "text": "Hello world",
+      "options": {
+        "width": 100,
+        "height": 20,
+        "fontSize": 10,
+        "lineHeight": 1.2,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": false,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "top"
+      },
+      "expected": {
+        "lines": ["Hello world"],
+        "widths": [55],
+        "baselines": [9],
+        "fontSize": 10,
+        "fits": true
+      }
+    },
+    {
+      "name": "wraps at the last space that fits",
+      "text": "one two three four",
+      "options": {
+        "width": 50,
+        "height": 100,
+        "fontSize": 10,
+        "lineHeight": 1,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": false,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "top"
+      },
+      "expected": {
+        "lines": ["one two", "three four"],
+        "widths": [35, 50],
+        "baselines": [8, 18],
+        "fontSize": 10,
+        "fits": true
+      }
+    },
+    {
+      "name": "keeps the line breaks of the text",
+      "text": "first\n\nthird",
+      "options": {
+        "width": 100,
+        "height": 100,
+        "fontSize": 10,
+        "lineHeight": 1,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": false,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "top"
+      },
+      "expected": {
+        "lines": ["first", "", "third"],
+        "widths": [25, 0, 25],
+        "baselines": [8, 18, 28],
+        "fontSize": 10,
+        "fits": true
+      }
+    },
+    {
+      "name": "breaks a word wider than the box between its characters",
+      "text": "abcdefghij",
+      "options": {
+        "width": 20,
+        "height": 100,
+        "fontSize": 10,
+        "lineHeight": 1,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": false,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "top"
+      },
+      "expected": {
+        "lines": ["abcd", "efgh", "ij"],
+        "widths": [20, 20, 10],
+        "baselines": [8, 18, 28],
+        "fontSize": 10,
+        "fits": false
+      }
+    },
+    {
+      "name": "centers the lines vertically",
+      "text": "one",
+      "options": {
+        "width": 100,
+        "height": 30,
+        "fontSize": 10,
+        "lineHeight": 1,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": false,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "middle"
+      },
+      "expected": {
+        "lines": ["one"],
+        "widths": [15],
+        "baselines": [18],
+        "fontSize": 10,
+        "fits": true
+      }
+    },
+    {
+      "name": "places the lines at the bottom",
+      "text": "one",
+      "options": {
+        "width": 100,
+        "height": 30,
+        "fontSize": 10,
+        "lineHeight": 1,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": false,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "bottom"
+      },
+      "expected": {
+        "lines": ["one"],
+        "widths": [15],
+        "baselines": [28],
+        "fontSize": 10,
+        "fits": true
+      }
+    },
+    {
+      "name": "reports a text higher than the box without fit",
+      "text": "one two",
+      "options": {
+        "width": 20,
+        "height": 10,
+        "fontSize": 10,
+        "lineHeight": 1,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": false,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "top"
+      },
+      "expected": {
+        "lines": ["one", "two"],
+        "widths": [15, 15],
+        "baselines": [8, 18],
+        "fontSize": 10,
+        "fits": false
+      }
+    },
+    {
+      "name": "shrinks the font until the text fits the box",
+      "text": "one two",
+      "options": {
+        "width": 30,
+        "height": 10,
+        "fontSize": 10,
+        "lineHeight": 1,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": true,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "top"
+      },
+      "expected": {
+        "lines": ["one two"],
+        "widths": [29.75],
+        "baselines": [6.8],
+        "fontSize": 8.5,
+        "fits": true
+      }
+    },
+    {
+      "name": "stops shrinking at the smallest font size",
+      "text": "a long text that never fits",
+      "options": {
+        "width": 10,
+        "height": 5,
+        "fontSize": 10,
+        "lineHeight": 1,
+        "ascent": 0.8,
+        "descent": 0.2,
+        "fit": true,
+        "minFontSize": 6,
+        "fitStep": 0.5,
+        "alignY": "top"
+      },
+      "expected": {
+        "lines": ["a", "lon", "g", "tex", "t", "tha", "t", "nev", "er", "fit", "s"],
+        "widths": [3, 9, 3, 9, 3, 9, 3, 9, 6, 9, 3],
+        "baselines": [4.8, 10.8, 16.8, 22.8, 28.8, 34.8, 40.8, 46.8, 52.8, 58.8, 64.8],
+        "fontSize": 6,
+        "fits": false
+      }
+    }
+  ]
+}

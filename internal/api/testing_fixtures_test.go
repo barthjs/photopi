@@ -109,6 +109,24 @@ func newLayoutSaveRequest(f *gofakeit.Faker, opts ...func(*api.LayoutSaveRequest
 		}
 	}
 
+	text := newLayoutElementRequest(f, "text")
+	text.RotationDeg = f.Float64Range(-180, 180)
+	text.Text = &api.LayoutTextRequest{
+		Template:   "{{eventName}} " + f.LoremIpsumSentence(3),
+		Font:       harnessFont,
+		FontSizePt: f.Float64Range(6, 72),
+		FitToBox:   f.Bool(),
+		Color:      f.HexColor(),
+		AlignX:     f.RandomString([]string{"left", "center", "right"}),
+		AlignY:     f.RandomString([]string{"top", "middle", "bottom"}),
+		LineHeight: f.Float64Range(0.8, 2),
+		Background: api.LayoutBackgroundRequest{
+			Enabled: f.Bool(),
+			Color:   f.HexColor(),
+			Opacity: f.Float64Range(0, 1),
+		},
+	}
+
 	description := f.LoremIpsumSentence(6)
 	layout := api.LayoutSaveRequest{
 		Name:        layoutName(f),
@@ -120,6 +138,11 @@ func newLayoutSaveRequest(f *gofakeit.Faker, opts ...func(*api.LayoutSaveRequest
 		Pages: []api.LayoutPageRequest{
 			{
 				Elements: elements,
+			},
+		},
+		Master: api.LayoutMasterRequest{
+			Elements: []api.LayoutElementRequest{
+				text,
 			},
 		},
 	}

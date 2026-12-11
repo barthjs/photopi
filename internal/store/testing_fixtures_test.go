@@ -4,6 +4,8 @@ import (
 	"archive/zip"
 	"bytes"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -42,6 +44,15 @@ func putFile(t *testing.T, storage media.Storage, storagePath string, data []byt
 	require.NoError(t, storage.Put(t.Context(), storagePath, bytes.NewReader(data), int64(len(data))))
 }
 
+// readFile reads path from storage.
+func readFile(t *testing.T, storage media.Storage, storagePath string) []byte {
+	t.Helper()
+
+	data, err := media.ReadAll(t.Context(), storage, storagePath)
+	require.NoError(t, err)
+	return data
+}
+
 // listFiles lists every file below prefix in storage.
 func listFiles(t *testing.T, storage media.Storage, prefix string) []string {
 	t.Helper()
@@ -75,4 +86,11 @@ func zipContents(t *testing.T, data []byte) map[string]string {
 func invalidFileNames(extension string) []string {
 	tooLong := strings.Repeat("a", maxFileNameBytes-len(extension)+1)
 	return []string{"", " ", ".", "..", "../escape", "a/b", `a\b`, "/absolute", "a:b", "a?b", "a\x01b", "con", "NUL.backup", tooLong}
+}
+
+// writeFile writes data to a file of the local file system, creating its folders.
+func writeFile(t *testing.T, path string, data []byte) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+	require.NoError(t, os.WriteFile(path, data, 0o600))
 }

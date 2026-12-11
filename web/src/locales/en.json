@@ -31,6 +31,9 @@
     "pickColor": "Pick a color",
     "remove": "Remove",
     "removeSecret": "Remove the saved value",
+    "replace": "Replace",
+    "replaceDescription": "A file named \"{name}\" already exists. Uploading replaces it.",
+    "replaceTitle": "Replace file?",
     "repository": "Source code",
     "reset": "Reset",
     "save": "Save",
@@ -79,7 +82,14 @@
     "image": {
       "clear": "Remove",
       "opacity": "Opacity",
-      "replace": "Replace"
+      "replace": "Replace",
+      "asset": "Image",
+      "fit": "Fit",
+      "fits": {
+        "contain": "Fit whole image",
+        "cover": "Fill box"
+      },
+      "missingAsset": "Image missing"
     },
     "items": {
       "hide": "Hide",
@@ -170,7 +180,53 @@
     "zoomIn": "Zoom in",
     "zoomLevel": "Zoom level",
     "zoomOut": "Zoom out",
-    "zoomToSelection": "Zoom to selection"
+    "zoomToSelection": "Zoom to selection",
+    "mixed": "Mixed",
+    "copyProperties": "Copy properties",
+    "pasteProperties": "Paste properties",
+    "text": {
+      "template": "Text",
+      "placeholdersHint": "Placeholders show the current values.",
+      "font": "Font",
+      "fontSizePt": "Size (pt)",
+      "color": "Text color",
+      "fitToBox": "Fit",
+      "fitToBoxHint": "Shrinks the font until the text fits its box.",
+      "alignX": "Horizontal alignment",
+      "alignY": "Vertical alignment",
+      "align": {
+        "left": "Left",
+        "center": "Center",
+        "right": "Right",
+        "top": "Top",
+        "middle": "Middle",
+        "bottom": "Bottom"
+      },
+      "lineHeight": "Line height",
+      "background": "Background",
+      "backgroundEnabled": "Show background",
+      "backgroundColor": "Color",
+      "backgroundOpacity": "Opacity",
+      "style": "Style",
+      "missingFont": "Font missing"
+    },
+    "files": {
+      "uploadFont": "Upload font",
+      "deleteFont": "Delete font",
+      "uploadAsset": "Upload image",
+      "deleteAsset": "Delete image",
+      "fontUploaded": "Font {name} uploaded",
+      "assetUploaded": "Image {name} uploaded",
+      "deleteFontTitle": "Delete font",
+      "deleteFontText": "Do you really want to delete the font?",
+      "deleteAssetTitle": "Delete image",
+      "deleteAssetText": "Do you really want to delete the image?",
+      "fontInUse": "The font is still used by {names}.",
+      "assetInUse": "The image is still used by {names}.",
+      "noAssets": "No images yet",
+      "noFonts": "No fonts yet",
+      "findFonts": "Find fonts on Google Fonts"
+    }
   },
   "errors": {
     "authentication_required": "Please log in to continue.",
@@ -584,10 +640,6 @@
       "documentSetup": "Document setup",
       "download": "Export",
       "draft": "Draft",
-      "element": {
-        "name": "Name",
-        "namePlaceholder": "Name"
-      },
       "file": "File",
       "group": "Group",
       "guide": {
@@ -597,27 +649,31 @@
         "layoutsTitle": "Layouts",
         "shortcuts": {
           "alt": "Hold while moving to duplicate the objects, while resizing to scale from the center",
-          "bringForward": "Move the selected objects one layer up",
-          "bringToFront": "Move the selected objects to the top",
+          "bringForward": "Bring the selection forward",
+          "bringToFront": "Bring the selection to the front",
           "copy": "Copy the selected objects",
           "documentSetup": "Set up the name, the paper, and the safe margin of the layout",
           "duplicate": "Duplicate the selected objects, shifted",
           "group": "Group the selected objects",
-          "lock": "Lock or unlock the selected objects",
+          "lock": "Lock or unlock the selection",
           "nextElement": "Select the next object",
-          "nudge": "Move the selected objects by 1 millimeter",
-          "nudgeLarge": "Move the selected objects by 10 millimeters",
+          "nudge": "Move the selection by 1 millimeter",
+          "nudgeLarge": "Move the selection by 10 millimeters",
           "paste": "Paste the copied objects, shifted",
           "previousElement": "Select the previous object",
-          "remove": "Remove the selected objects",
-          "removeAlternative": "Remove the selected objects",
+          "remove": "Remove the selection",
+          "removeAlternative": "Remove the selection",
           "selectSlot": "Select the slot of the page with the photo number",
-          "sendBackward": "Move the selected objects one layer down",
-          "sendToBack": "Move the selected objects to the bottom",
+          "sendBackward": "Send the selection backward",
+          "sendToBack": "Send the selection to the back",
           "shiftResize": "Hold while resizing to keep the ratio",
           "shiftSelect": "Click with Shift, Ctrl, or Cmd held to add an object to the selection or remove it. Drag on the empty canvas to select every unlocked object it touches. A double click enters a group or edits a text.",
           "slotTool": "Choose the slot tool",
-          "ungroup": "Ungroup the selected groups"
+          "ungroup": "Ungroup the selected groups",
+          "textTool": "Choose the text tool",
+          "imageTool": "Upload an image for the image tool",
+          "copyProperties": "Copy the properties of the selected text or image",
+          "pasteProperties": "Paste the copied properties into the selection"
         },
         "steps": {
           "1": "Choose a layout, or create a new one with its name, its paper, and the number of slots, which fill the paper in an even grid.",
@@ -626,16 +682,17 @@
           "4": "Add pages if a run takes more photos than one page holds. Each slot shows the photo with its number, counted over all pages.",
           "5": "Save, then choose the layout in the print settings."
         },
-        "view": "These aids only exist in the editor and are not part of the layout.\n\nThe grid shows steps of 10 millimeters, the rulers show millimeters on the paper, and lines show the coordinates of the pointer while dragging. With magnets, dragged objects snap onto the edges and centers of the other objects and of the paper, and a line shows the alignment. Holding Ctrl or Cmd places freely. While resizing, a loupe magnifies the area around the corner, which the toolbar can switch off. A click on a ruler places a guide across it that follows a drag: the top ruler places vertical guides, the left one horizontal guides. Objects snap to guides. A guide disappears when it is dragged back onto the ruler or double-clicked, all of them through the eraser in the toolbar. While moving, lines with measures show the distances to the neighbors, and even distances snap.\n\nThe preview shows the page as printed and keeps the objects above it editable. The view mode shows the page as printed and without the aids.\n\nA sample photo appears in every slot the way the print crops it: from the center to the aspect ratio of the slot. It is kept in this browser for each saved layout, never uploaded, and never printed. Its opacity can be set in the toolbar.\n\nA locked object cannot be moved or resized and is skipped by the selection rectangle and the alignment. The align menu lines up the selected objects at an edge or a center line, or spaces them evenly. A single object is aligned with the paper.\n\nThe layers list the objects of the page, the topmost first. Dragging changes the order, a double click renames, the eye hides an object for editing, the lock locks it.\n\nThe tool column on the left selects, moves the canvas with the hand, zooms with a click and out with Alt, or draws a new slot: drag to set its box, or click to place it in its default size. The chosen tool is filled. A right click opens the actions of the selection, such as copying, the order, grouping, and aligning. The grid button sets the distance of the grid and its subdivision, and objects snap to its lines while it shows. The safe margin of the paper shows as a dashed frame.\n\nThe context bar below the toolbar shows the fields and actions of the selection, such as the name, the photo, and the shape of the slots, and selects all objects of the kind. Several slots are edited together. Beside the canvas, the transform panel shows the position and size of the selection, and the layers list all objects. A click on the name of a panel collapses it.",
+        "view": "These aids only exist in the editor and are not part of the layout.\n\nThe grid shows steps of 10 millimeters, the rulers show millimeters on the paper, and lines show the coordinates of the pointer while dragging. With magnets, dragged objects snap onto the edges and centers of the other objects and of the paper, and a line shows the alignment. Holding Ctrl or Cmd places freely. While resizing, a loupe magnifies the area around the corner, which the toolbar can switch off. A click on a ruler places a guide across it that follows a drag: the top ruler places vertical guides, the left one horizontal guides. Objects snap to guides. A guide disappears when it is dragged back onto the ruler or double-clicked, all of them through the eraser in the toolbar. While moving, lines with measures show the distances to the neighbors, and even distances snap.\n\nThe preview shows the page as printed and keeps the objects above it editable. The view mode shows the page as printed and without the aids.\n\nA sample photo appears in every slot the way the print crops it: from the center to the aspect ratio of the slot. It is kept in this browser for each saved layout, never uploaded, and never printed. Its opacity can be set in the toolbar.\n\nA locked object cannot be moved or resized and is skipped by the selection rectangle and the alignment. The align menu lines up the selected objects at an edge or a center line, or spaces them evenly. A single object is aligned with the paper.\n\nThe layers list the objects of the page, the topmost first, and those of all pages in a row of their own on top. Dragging changes the order, a double click renames, the eye hides an object for editing, the lock locks it.\n\nThe tool column on the left selects, moves the canvas with the hand, zooms with a click and out with Alt, or draws a new slot, text, or image: drag to set its box, or click to place it in its default size. The menu of the image tool chooses an uploaded image or uploads a new one. The chosen tool is filled. A right click opens the actions of the selection. The grid button sets the distance of the grid and its subdivision, and objects snap to its lines while it shows. The safe margin of the paper shows as a dashed frame.\n\nThe context bar below the toolbar shows the fields and actions of the selection and selects all objects of the kind. Several objects of a kind are edited together, and a field with different values stays empty. Copy properties takes the fields of a text or image over to others of its kind. All pages moves an object to the objects every page shows above its own, which hold no slot. Beside the canvas, the transform panel shows the position and size of the selection and the rotation of a text or image, which also turns with the handle above its frame, and the layers list all objects. A click on the name of a panel collapses it.",
         "viewTitle": "Display aids"
       },
       "import": "Import",
       "importError": "{name} is not a layout file.",
       "importReplace": "Import",
-      "importReplaceDescription": "A layout with the name \"{name}\" already exists. Saving the imported layout replaces it.",
+      "importReplaceDescription": "A layout named \"{name}\" already exists. Saving the imported layout replaces it.",
       "importReplaceTitle": "Replace layout?",
       "kind": {
-        "group": "Group"
+        "group": "Group",
+        "text": "Text"
       },
       "layers": "Layers",
       "layoutExists": "A layout with this name already exists.",
@@ -661,7 +718,6 @@
       },
       "slotLabel": "Slot {n}",
       "slotLimit": "A page holds at most {max} slots.",
-      "slotRatioCurrent": "Aspect ratio: {ratio}",
       "slotRatioCustom": "Custom ratio",
       "slotRatioCustomPlaceholder": "Custom, e.g. 5:4",
       "stack": {
@@ -673,7 +729,19 @@
       "title": "Editor",
       "toggleLock": "Lock or unlock",
       "ungroup": "Ungroup",
-      "unlockRatio": "Unlock aspect ratio"
+      "unlockRatio": "Unlock aspect ratio",
+      "addText": "Add text",
+      "addImage": "Add image",
+      "allPages": "All pages",
+      "elementLimit": "A page, all pages, and a group each hold at most {max} objects.",
+      "placeholders": {
+        "eventName": "Event",
+        "date": "Date",
+        "time": "Time",
+        "page": "Page",
+        "pages": "Pages"
+      },
+      "slotRatio": "Aspect ratio"
     },
     "gallery": {
       "currentEvent": "current",

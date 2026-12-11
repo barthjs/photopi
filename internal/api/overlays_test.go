@@ -138,6 +138,21 @@ func TestOverlayCreateHandler(t *testing.T) {
 		client.GET("/api/overlays").AssertOK().AssertJSON([]api.OverlayResponse{created})
 	})
 
+	t.Run("replaces an overlay of the same name with replace", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		client := h.asAdmin()
+		upload := newUpload(h.Faker, "png", newPNG(t, h.Faker))
+		client.POST("/api/overlays", upload).AssertCreated()
+		upload.Files[0].Content = newPNG(t, h.Faker)
+
+		client.POST("/api/overlays?replace=true", upload).AssertCreated()
+
+		stored, err := media.ReadAll(t.Context(), h.Storage, "overlays/"+upload.Files[0].Name)
+		require.NoError(t, err)
+		assert.Equal(t, upload.Files[0].Content, stored)
+	})
+
 	t.Run("rejects invalid input", func(t *testing.T) {
 		t.Parallel()
 
@@ -257,6 +272,36 @@ func TestOverlayCreateHandler(t *testing.T) {
 				response.AssertBadRequest().AssertJSONPath("code", "bad_request")
 			})
 		}
+	})
+
+	t.Run("rejects an invalid replace parameter", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		client := h.asAdmin()
+
+		response := client.POST("/api/overlays?replace="+h.Faker.LetterN(6), newUpload(h.Faker, "png", newPNG(t, h.Faker)))
+
+		response.AssertBadRequest()
+		client.GET("/api/overlays").AssertOK().AssertJSONCount("", 0)
+	})
+
+	t.Run("keeps an overlay of the same name without replace and names it", func(t *testing.T) {
+		t.Parallel()
+		h := newHarness(t)
+		client := h.asAdmin()
+		upload := newUpload(h.Faker, "png", newPNG(t, h.Faker))
+		original := upload.Files[0].Content
+		client.POST("/api/overlays", upload).AssertCreated()
+		upload.Files[0].Content = newPNG(t, h.Faker)
+
+		response := client.POST("/api/overlays", upload)
+
+		response.AssertStatus(http.StatusConflict).
+			AssertJSONPath("code", "exists").
+			AssertJSONPath("name", upload.Files[0].Name)
+		stored, err := media.ReadAll(t.Context(), h.Storage, "overlays/"+upload.Files[0].Name)
+		require.NoError(t, err)
+		assert.Equal(t, original, stored)
 	})
 }
 

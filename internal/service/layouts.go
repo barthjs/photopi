@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"embed"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"path"
@@ -15,8 +14,11 @@ import (
 	"github.com/barthjs/photopi/internal/store"
 )
 
-//go:embed layouts/defaults/*.json
+//go:embed layouts/defaults/*.yaml
 var defaultLayoutsFS embed.FS
+
+// defaultLayoutExtension is the extension of the built-in layouts, in the format the store writes layouts in.
+const defaultLayoutExtension = ".yaml"
 
 const (
 	// maxGroupDepth is how deep groups may nest in one another.
@@ -27,13 +29,17 @@ const (
 
 // LayoutService manages the print layouts.
 type LayoutService struct {
-	store *store.LayoutStore
+	store  *store.LayoutStore
+	fonts  *store.FontStore
+	assets *store.AssetStore
 }
 
 // NewLayoutService creates a LayoutService.
-func NewLayoutService(layouts *store.LayoutStore) *LayoutService {
+func NewLayoutService(layouts *store.LayoutStore, fonts *store.FontStore, assets *store.AssetStore) *LayoutService {
 	return &LayoutService{
-		store: layouts,
+		store:  layouts,
+		fonts:  fonts,
+		assets: assets,
 	}
 }
 
@@ -55,12 +61,18 @@ func (s *LayoutService) Get(ctx context.Context, name string) (*domain.Layout, e
 // Save creates or replaces the layout with the given name, which has to match the layout's own name,
 // so a stored layout always carries its file name. The Layout rules page of the documentation describes
 // the rules it checks, and a violation fails with a validation error of the field.
+// Every system font the texts use that the system has is kept as a copy among the uploaded fonts.
 func (s *LayoutService) Save(ctx context.Context, name string, layout domain.Layout) error {
 	if layout.Name != name {
 		return apperr.NewValidationError("name", "invalid")
 	}
-	if err := validateLayout(layout); err != nil {
+	if err := s.validate(ctx, layout); err != nil {
 		return err
+	}
+	for _, font := range layout.Fonts() {
+		if err := s.fonts.SaveCopy(ctx, font); err != nil {
+			return err
+		}
 	}
 
 	err := s.store.Save(ctx, name, layout)
@@ -89,7 +101,7 @@ func (s *LayoutService) EnsureDefaults(ctx context.Context, translator *i18n.Bun
 
 	layouts := make([]domain.Layout, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+		if entry.IsDir() || path.Ext(entry.Name()) != defaultLayoutExtension {
 			continue
 		}
 
@@ -99,12 +111,12 @@ func (s *LayoutService) EnsureDefaults(ctx context.Context, translator *i18n.Bun
 		}
 
 		var layout domain.Layout
-		if err := json.Unmarshal(data, &layout); err != nil {
+		if err := store.DecodeFile(defaultLayoutExtension, data, &layout); err != nil {
 			return fmt.Errorf("service: parsing embedded default layout %q: %w", entry.Name(), err)
 		}
 
 		// T returns the key itself when no translation exists, the embedded English name then stays
-		key := "layout." + strings.TrimSuffix(entry.Name(), ".json")
+		key := "layout." + strings.TrimSuffix(entry.Name(), defaultLayoutExtension)
 		if translated := translator.T(locale, key, nil); translated != key {
 			layout.Name = translated
 		}
@@ -118,24 +130,42 @@ func (s *LayoutService) EnsureDefaults(ctx context.Context, translator *i18n.Bun
 	return nil
 }
 
-// validateLayout checks the rules of a layout that span more than one field: the slots number the photos
-// from 1 without gaps, the IDs are unique, groups nest at most maxGroupDepth deep, and boxes stay on the page.
-func validateLayout(layout domain.Layout) error {
+// validate checks the rules of a layout that span more than one field: every page holds a slot,
+// the slots number the photos from 1 without gaps, the master holds no slot, the IDs are unique,
+// groups nest at most maxGroupDepth deep, boxes stay on the page, only texts and images turn,
+// and images name existing files. A text may name a missing font, which prints in the default font.
+func (s *LayoutService) validate(ctx context.Context, layout domain.Layout) error {
 	v := layoutValidator{
 		ids:    map[string]struct{}{},
 		photos: map[int]string{},
 		fields: apperr.FieldErrors{},
+		assets: map[string][]string{},
 	}
 
 	for p, page := range layout.Pages {
-		v.elements(fmt.Sprintf("pages[%d].elements", p), page.Elements)
+		field := fmt.Sprintf("pages[%d]", p)
+		if len(page.Slots()) == 0 {
+			v.fail(field+".elements", "slot_required")
+		}
+		v.elements(field+".elements", page.Elements, true)
 	}
+	v.elements("master.elements", layout.Master.Elements, false)
 
 	// Unique numbers from 1 run without a gap exactly when none exceeds their count
 	for index, field := range v.photos {
 		if index > len(v.photos) {
 			v.fail(field, "photo_index_gap")
 		}
+	}
+
+	if err := v.references(ctx, v.assets, func(ctx context.Context, name string) (bool, error) {
+		exists, err := s.assets.Exists(ctx, name)
+		if errors.Is(err, store.ErrInvalidName) {
+			return false, nil
+		}
+		return exists, err
+	}); err != nil {
+		return err
 	}
 
 	if len(v.fields) > 0 {
@@ -148,14 +178,16 @@ func validateLayout(layout domain.Layout) error {
 
 // layoutValidator collects the violations of the rules of a layout.
 type layoutValidator struct {
-	ids     map[string]struct{}
-	photos  map[int]string
-	fields  apperr.FieldErrors
+	ids    map[string]struct{}
+	photos map[int]string
+	fields apperr.FieldErrors
+	// assets maps every referenced image to the fields that name it.
+	assets  map[string][]string
 	inGroup int
 }
 
-// elements checks a list of elements and their groups.
-func (v *layoutValidator) elements(field string, elements []domain.LayoutElement) {
+// elements checks a list of elements and their groups. Slots are allowed on pages, not in the master.
+func (v *layoutValidator) elements(field string, elements []domain.LayoutElement, slotsAllowed bool) {
 	for i, element := range elements {
 		elementField := fmt.Sprintf("%s[%d]", field, i)
 
@@ -163,6 +195,11 @@ func (v *layoutValidator) elements(field string, elements []domain.LayoutElement
 			v.fail(elementField+".id", "unique")
 		}
 		v.ids[element.ID] = struct{}{}
+
+		// Slots are not turned, since the photo would have to turn with them, and a group turns its children instead
+		if (element.Kind == domain.LayoutElementSlot || element.Kind == domain.LayoutElementGroup) && element.RotationDeg != 0 {
+			v.fail(elementField+".rotationDeg", "not_rotatable")
+		}
 
 		if element.Kind != domain.LayoutElementGroup {
 			if element.X+element.W > 1+boxTolerance {
@@ -175,21 +212,46 @@ func (v *layoutValidator) elements(field string, elements []domain.LayoutElement
 
 		switch element.Kind {
 		case domain.LayoutElementSlot:
+			if !slotsAllowed {
+				v.fail(elementField+".kind", "slot_in_master")
+				continue
+			}
 			index := element.Slot.PhotoIndex
 			if _, taken := v.photos[index]; taken {
 				v.fail(elementField+".slot.photoIndex", "unique")
 			}
 			v.photos[index] = elementField + ".slot.photoIndex"
+		case domain.LayoutElementText:
+			// A text may name any font, a missing one prints in the default font
+		case domain.LayoutElementImage:
+			v.assets[element.Image.Asset] = append(v.assets[element.Image.Asset], elementField+".image.asset")
 		case domain.LayoutElementGroup:
 			if v.inGroup >= maxGroupDepth {
 				v.fail(elementField+".group", "max_depth")
 				continue
 			}
 			v.inGroup++
-			v.elements(elementField+".group.children", element.Group.Children)
+			v.elements(elementField+".group.children", element.Group.Children, slotsAllowed)
 			v.inGroup--
 		}
 	}
+}
+
+// references records a violation at every field that names a file exists does not find.
+func (v *layoutValidator) references(ctx context.Context, files map[string][]string, exists func(context.Context, string) (bool, error)) error {
+	for name, fields := range files {
+		found, err := exists(ctx, name)
+		if err != nil {
+			return fmt.Errorf("service: checking file %q of a layout: %w", name, err)
+		}
+		if found {
+			continue
+		}
+		for _, field := range fields {
+			v.fail(field, "exists")
+		}
+	}
+	return nil
 }
 
 // fail records a violation of a field.

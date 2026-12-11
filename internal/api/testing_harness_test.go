@@ -5,16 +5,20 @@ package api_test
 
 import (
 	"net/http"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/brianvoe/gofakeit/v7"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/gofont/goregular"
 
 	"github.com/barthjs/photopi/internal/api"
 	"github.com/barthjs/photopi/internal/apitest"
@@ -161,6 +165,9 @@ var clientAdmin = &clientKind{
 	client: (*harness).asAdmin,
 }
 
+// harnessFont is the regular font among the fonts of the operating system of the harness, its default font.
+const harnessFont = "system:GoRegular"
+
 // newHarness builds and starts the application. Everything it starts stops when the test ends.
 func newHarness(t *testing.T, opts ...option) *harness {
 	t.Helper()
@@ -184,8 +191,15 @@ func newHarness(t *testing.T, opts ...option) *harness {
 
 		latestRelease: harnessVersion,
 	}
+	fontDir := filepath.Join(dir, "fonts")
+	require.NoError(t, os.MkdirAll(fontDir, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(fontDir, "GoRegular.ttf"), goregular.TTF, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(fontDir, "GoBold.ttf"), gobold.TTF, 0o600))
+
 	h.Deps = app.Deps{
 		Version:        harnessVersion,
+		BundledFonts:   fstest.MapFS{},
+		SystemFontDirs: []string{fontDir},
 		ConfigFilePath: h.ConfigPath,
 		Stop:           func() { h.stopRequested.Store(true) },
 		Camera:         h.Camera,

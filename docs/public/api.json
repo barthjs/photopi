@@ -9,6 +9,210 @@
     },
     "basePath": "/api",
     "paths": {
+        "/assets": {
+            "get": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Lists the uploaded images the layouts can show, with their size (Admin only).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "assets"
+                ],
+                "summary": "List assets",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/AssetResponse"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Stores an uploaded PNG or JPEG as an image the layouts can show. An image of the same name is only replaced with replace, otherwise the request fails with 409 (Admin only).",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "assets"
+                ],
+                "summary": "Create asset",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Replace an image of the same name",
+                        "name": "replace",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/AssetResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/ExistsErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/ValidationErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/assets/{name}": {
+            "get": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Returns the file of an uploaded image by name (Admin only).",
+                "produces": [
+                    "image/png",
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "assets"
+                ],
+                "summary": "Get asset",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Asset filename",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Removes an uploaded image by name. An image that layouts use cannot be deleted (409) (Admin only).",
+                "tags": [
+                    "assets"
+                ],
+                "summary": "Delete asset",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Asset filename",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/InUseErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/login": {
             "post": {
                 "description": "Checks the admin password and starts an admin session.",
@@ -635,6 +839,210 @@
                         "description": "Unprocessable Entity",
                         "schema": {
                             "$ref": "#/definitions/ValidationErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/fonts": {
+            "get": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Lists the fonts that come with PhotoPi and those of the operating system the server runs on, followed by the uploaded ones (Admin only).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "fonts"
+                ],
+                "summary": "List fonts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/FontResponse"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Stores an uploaded TTF or OTF file as a font. A font of the same name is only replaced with replace, otherwise the request fails with 409 (Admin only).",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "fonts"
+                ],
+                "summary": "Create font",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Replace a font of the same name",
+                        "name": "replace",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/FontResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/ExistsErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/ValidationErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/fonts/{name}": {
+            "get": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Returns the file of a font by name (Admin only).",
+                "produces": [
+                    "font/ttf",
+                    "font/otf"
+                ],
+                "tags": [
+                    "fonts"
+                ],
+                "summary": "Get font",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Font name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "SessionAuth": []
+                    }
+                ],
+                "description": "Removes an uploaded font by name. A font that layouts use cannot be deleted (409) (Admin only).",
+                "tags": [
+                    "fonts"
+                ],
+                "summary": "Delete font",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Font name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/InUseErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorResponse"
                         }
                     }
                 }
@@ -1353,7 +1761,7 @@
                         "SessionAuth": []
                     }
                 ],
-                "description": "Stores an uploaded PNG as a new overlay (Admin only).",
+                "description": "Stores an uploaded PNG as an overlay. An overlay of the same name is only replaced with replace, otherwise the request fails with 409 (Admin only).",
                 "consumes": [
                     "multipart/form-data"
                 ],
@@ -1364,6 +1772,14 @@
                     "camera"
                 ],
                 "summary": "Create overlay",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "description": "Replace an overlay of the same name",
+                        "name": "replace",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "201": {
                         "description": "Created",
@@ -1381,6 +1797,12 @@
                         "description": "Unauthorized",
                         "schema": {
                             "$ref": "#/definitions/ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/ExistsErrorResponse"
                         }
                     },
                     "422": {
@@ -1923,7 +2345,7 @@
                         "SessionAuth": []
                     }
                 ],
-                "description": "Enables a printer queue again and releases its held jobs, for example after the printer stopped it because of an error (Admin only).",
+                "description": "Enables a printer queue again and releases its held jobs (Admin only).",
                 "consumes": [
                     "application/json"
                 ],
@@ -2786,7 +3208,7 @@
                         "SessionAuth": []
                     }
                 ],
-                "description": "Gracefully exits the running application process directly. Whether it comes back up depends on its supervisor, such as the restart policy of a service (Admin only).",
+                "description": "Gracefully exits the running application process directly. Whether it comes back up depends on its supervisor (Admin only).",
                 "tags": [
                     "system"
                 ],
@@ -2989,7 +3411,7 @@
         },
         "/ws": {
             "get": {
-                "description": "Upgrades the request to a WebSocket that receives JSON messages with a type and optional data. On connect, a client receives hello with the version and a hash of the settings, and health with the state of every dependency. Afterward it receives health whenever a dependency changes, such as the camera.",
+                "description": "Upgrades the request to a WebSocket that receives JSON messages with a type and optional data. On connect, a client receives hello with the version and a hash of the settings, and health with the state of every dependency. Afterward it receives health whenever a dependency changes.",
                 "tags": [
                     "realtime"
                 ],
@@ -3033,6 +3455,21 @@
                 },
                 "secret": {
                     "type": "string"
+                }
+            }
+        },
+        "AssetResponse": {
+            "type": "object",
+            "properties": {
+                "height": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "width": {
+                    "description": "Width and Height are the size of the image in pixels.",
+                    "type": "integer"
                 }
             }
         },
@@ -3494,6 +3931,25 @@
                 }
             }
         },
+        "ExistsErrorResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is the stored name of the file in the way, which the request may replace.",
+                    "type": "string"
+                },
+                "requestId": {
+                    "description": "RequestID matches the X-Request-ID header and the log lines of the request.",
+                    "type": "string"
+                }
+            }
+        },
         "FieldError": {
             "type": "object",
             "properties": {
@@ -3513,6 +3969,36 @@
                 "type": "array",
                 "items": {
                     "$ref": "#/definitions/FieldError"
+                }
+            }
+        },
+        "FontResponse": {
+            "type": "object",
+            "properties": {
+                "ascent": {
+                    "description": "Ascent and Descent are the extent above and below the baseline at a font size of 1.",
+                    "type": "number"
+                },
+                "default": {
+                    "description": "Default marks the font a new text starts with and the print uses in place of a missing font.",
+                    "type": "boolean"
+                },
+                "descent": {
+                    "type": "number"
+                },
+                "family": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is the file name of an uploaded font, or \"system:\" followed by the PostScript name\nof a font that comes with PhotoPi or with the operating system.",
+                    "type": "string"
+                },
+                "style": {
+                    "type": "string"
+                },
+                "system": {
+                    "description": "System marks a font that comes with PhotoPi or with the operating system, which cannot be deleted.",
+                    "type": "boolean"
                 }
             }
         },
@@ -3603,11 +4089,66 @@
                 }
             }
         },
+        "InUseErrorResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "requestId": {
+                    "description": "RequestID matches the X-Request-ID header and the log lines of the request.",
+                    "type": "string"
+                },
+                "usedBy": {
+                    "description": "UsedBy names what uses the file, sorted.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "LayoutBackgroundRequest": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "opacity": {
+                    "type": "number",
+                    "maximum": 1,
+                    "minimum": 0
+                }
+            }
+        },
+        "LayoutBackgroundResponse": {
+            "type": "object",
+            "properties": {
+                "color": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "opacity": {
+                    "type": "number"
+                }
+            }
+        },
         "LayoutDetailResponse": {
             "type": "object",
             "properties": {
                 "description": {
                     "type": "string"
+                },
+                "master": {
+                    "$ref": "#/definitions/LayoutMasterResponse"
                 },
                 "name": {
                     "type": "string"
@@ -3641,10 +4182,15 @@
                 "id": {
                     "type": "string"
                 },
+                "image": {
+                    "$ref": "#/definitions/LayoutImageRequest"
+                },
                 "kind": {
                     "type": "string",
                     "enum": [
                         "slot",
+                        "text",
+                        "image",
                         "group"
                     ]
                 },
@@ -3656,8 +4202,17 @@
                     "type": "string",
                     "maxLength": 60
                 },
+                "rotationDeg": {
+                    "description": "RotationDeg turns the box clockwise around its center, only texts and images turn.",
+                    "type": "number",
+                    "maximum": 180,
+                    "minimum": -180
+                },
                 "slot": {
                     "$ref": "#/definitions/LayoutSlotRequest"
+                },
+                "text": {
+                    "$ref": "#/definitions/LayoutTextRequest"
                 },
                 "w": {
                     "type": "number",
@@ -3689,10 +4244,15 @@
                 "id": {
                     "type": "string"
                 },
+                "image": {
+                    "$ref": "#/definitions/LayoutImageResponse"
+                },
                 "kind": {
                     "type": "string",
                     "enum": [
                         "slot",
+                        "text",
+                        "image",
                         "group"
                     ]
                 },
@@ -3703,8 +4263,15 @@
                 "name": {
                     "type": "string"
                 },
+                "rotationDeg": {
+                    "description": "RotationDeg turns the box clockwise around its center.",
+                    "type": "number"
+                },
                 "slot": {
                     "$ref": "#/definitions/LayoutSlotResponse"
+                },
+                "text": {
+                    "$ref": "#/definitions/LayoutTextResponse"
                 },
                 "w": {
                     "type": "number"
@@ -3739,6 +4306,74 @@
             "type": "object",
             "properties": {
                 "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/LayoutElementResponse"
+                    }
+                }
+            }
+        },
+        "LayoutImageRequest": {
+            "type": "object",
+            "required": [
+                "asset"
+            ],
+            "properties": {
+                "asset": {
+                    "description": "Asset names an image of the asset list.",
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "fit": {
+                    "type": "string",
+                    "enum": [
+                        "contain",
+                        "cover"
+                    ]
+                },
+                "opacity": {
+                    "type": "number",
+                    "maximum": 1,
+                    "minimum": 0
+                }
+            }
+        },
+        "LayoutImageResponse": {
+            "type": "object",
+            "properties": {
+                "asset": {
+                    "type": "string"
+                },
+                "fit": {
+                    "type": "string",
+                    "enum": [
+                        "contain",
+                        "cover"
+                    ]
+                },
+                "opacity": {
+                    "type": "number"
+                }
+            }
+        },
+        "LayoutMasterRequest": {
+            "type": "object",
+            "properties": {
+                "elements": {
+                    "description": "Elements are drawn on every page, above the elements of the page, and hold no slot.",
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "$ref": "#/definitions/LayoutElementRequest"
+                    }
+                }
+            }
+        },
+        "LayoutMasterResponse": {
+            "type": "object",
+            "properties": {
+                "elements": {
+                    "description": "Elements are drawn on every page, above the elements of the page.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/LayoutElementResponse"
@@ -3851,6 +4486,9 @@
                     "maxLength": 1000,
                     "minLength": 1
                 },
+                "master": {
+                    "$ref": "#/definitions/LayoutMasterRequest"
+                },
                 "name": {
                     "description": "Name matches the name in the path and names the file, so 60 characters of up to 4 bytes\nstay within the 255 bytes a file name may have.",
                     "type": "string",
@@ -3887,6 +4525,101 @@
                 "photoIndex": {
                     "description": "PhotoIndex numbers the photos of a run from 1 over all pages.",
                     "type": "integer"
+                }
+            }
+        },
+        "LayoutTextRequest": {
+            "type": "object",
+            "properties": {
+                "alignX": {
+                    "type": "string",
+                    "enum": [
+                        "left",
+                        "center",
+                        "right"
+                    ]
+                },
+                "alignY": {
+                    "type": "string",
+                    "enum": [
+                        "top",
+                        "middle",
+                        "bottom"
+                    ]
+                },
+                "background": {
+                    "$ref": "#/definitions/LayoutBackgroundRequest"
+                },
+                "color": {
+                    "type": "string"
+                },
+                "fitToBox": {
+                    "description": "FitToBox shrinks the font down to 6 pt until the text fits its box.",
+                    "type": "boolean"
+                },
+                "font": {
+                    "description": "Font names a font of the font list. A missing font, also an empty name, prints in the default font of the list.",
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "fontSizePt": {
+                    "type": "number",
+                    "maximum": 200,
+                    "minimum": 6
+                },
+                "lineHeight": {
+                    "description": "LineHeight is the distance of two baselines as a multiple of the font size.",
+                    "type": "number",
+                    "maximum": 3,
+                    "minimum": 0.5
+                },
+                "template": {
+                    "description": "Template may hold the placeholders {{eventName}}, {{date}}, {{time}}, {{page}}, and {{pages}}.",
+                    "type": "string",
+                    "maxLength": 1024
+                }
+            }
+        },
+        "LayoutTextResponse": {
+            "type": "object",
+            "properties": {
+                "alignX": {
+                    "type": "string",
+                    "enum": [
+                        "left",
+                        "center",
+                        "right"
+                    ]
+                },
+                "alignY": {
+                    "type": "string",
+                    "enum": [
+                        "top",
+                        "middle",
+                        "bottom"
+                    ]
+                },
+                "background": {
+                    "$ref": "#/definitions/LayoutBackgroundResponse"
+                },
+                "color": {
+                    "type": "string"
+                },
+                "fitToBox": {
+                    "type": "boolean"
+                },
+                "font": {
+                    "type": "string"
+                },
+                "fontSizePt": {
+                    "type": "number"
+                },
+                "lineHeight": {
+                    "description": "LineHeight is the distance of two baselines as a multiple of the font size.",
+                    "type": "number"
+                },
+                "template": {
+                    "type": "string"
                 }
             }
         },

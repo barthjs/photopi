@@ -6,6 +6,7 @@
     "vitest.config.*",
     "eslint.config.*",
     "pwa/plugin.ts",
+    "bundle/plugin.ts",
     "src/lib/pwa/offline.ts"
   ],
   "compilerOptions": {

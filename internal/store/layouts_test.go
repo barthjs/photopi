@@ -12,6 +12,27 @@ import (
 func TestLayoutStore_List(t *testing.T) {
 	t.Parallel()
 
+	t.Run("reads layouts written as YAML, JSON, and TOML", func(t *testing.T) {
+		t.Parallel()
+
+		storage := newTestStorage(t)
+		putFile(t, storage, "layouts/a.yaml", []byte("name: a\npaper:\n  widthMM: 100\n"))
+		putFile(t, storage, "layouts/b.yml", []byte("name: b\n"))
+		putFile(t, storage, "layouts/c.json", []byte(`{"name": "c"}`))
+		putFile(t, storage, "layouts/d.toml", []byte("name = \"d\"\n[paper]\nheightMM = 150\n"))
+
+		layouts, err := NewLayoutStore(storage).List(t.Context())
+
+		require.NoError(t, err)
+		names := make([]string, 0, len(layouts))
+		for _, layout := range layouts {
+			names = append(names, layout.Name)
+		}
+		assert.Equal(t, []string{"a", "b", "c", "d"}, names)
+		assert.InDelta(t, 100, layouts[0].Paper.WidthMM, 0)
+		assert.InDelta(t, 150, layouts[3].Paper.HeightMM, 0)
+	})
+
 	t.Run("skips other files", func(t *testing.T) {
 		t.Parallel()
 
@@ -41,6 +62,19 @@ func TestLayoutStore_List(t *testing.T) {
 
 		assert.ErrorContains(t, err, "decoding layout")
 	})
+
+	t.Run("rejects a layout in several formats", func(t *testing.T) {
+		t.Parallel()
+
+		storage := newTestStorage(t)
+		putFile(t, storage, "layouts/twice.yaml", []byte("name: twice\n"))
+		putFile(t, storage, "layouts/twice.json", []byte(`{"name": "twice"}`))
+
+		layouts, err := NewLayoutStore(storage).List(t.Context())
+
+		assert.ErrorIs(t, err, ErrAmbiguousFile)
+		assert.Empty(t, layouts)
+	})
 }
 
 func TestLayoutStore_Get(t *testing.T) {
@@ -55,6 +89,45 @@ func TestLayoutStore_Get(t *testing.T) {
 		_, err := NewLayoutStore(storage).Get(t.Context(), "broken")
 
 		assert.ErrorContains(t, err, `decoding layout "broken"`)
+	})
+}
+
+func TestLayoutStore_Save(t *testing.T) {
+	t.Parallel()
+
+	t.Run("writes YAML and replaces the layout in another format", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := t.Context()
+		storage := newTestStorage(t)
+		st := NewLayoutStore(storage)
+		putFile(t, storage, "layouts/grid.json", []byte(`{"name": "grid"}`))
+
+		err := st.Save(ctx, "grid", testLayout("grid"))
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{"layouts/grid.yaml"}, listFiles(t, storage, "layouts/"))
+		assert.Contains(t, string(readFile(t, storage, "layouts/grid.yaml")), "widthMM: 100")
+		saved, err := st.Get(ctx, "grid")
+		require.NoError(t, err)
+		assert.Equal(t, testLayout("grid"), *saved)
+	})
+}
+
+func TestLayoutStore_Delete(t *testing.T) {
+	t.Parallel()
+
+	t.Run("removes the layout in every format", func(t *testing.T) {
+		t.Parallel()
+
+		storage := newTestStorage(t)
+		putFile(t, storage, "layouts/twice.yaml", []byte("name: twice\n"))
+		putFile(t, storage, "layouts/twice.toml", []byte("name = \"twice\"\n"))
+
+		err := NewLayoutStore(storage).Delete(t.Context(), "twice")
+
+		require.NoError(t, err)
+		assert.Empty(t, listFiles(t, storage, "layouts/"))
 	})
 }
 
@@ -99,6 +172,9 @@ func testLayout(name string) domain.Layout {
 					},
 				},
 			},
+		},
+		Master: domain.LayoutMaster{
+			Elements: []domain.LayoutElement{},
 		},
 	}
 }

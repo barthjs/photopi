@@ -131,6 +131,18 @@ func (a *API) readUpload(w http.ResponseWriter, r *http.Request, maxSizeMB int, 
 	return data, header.Filename, true
 }
 
+// readReplace reads the optional query parameter replace, which lets an upload replace a file of the same name,
+// or writes a 400 for an invalid value and returns false.
+func (a *API) readReplace(w http.ResponseWriter, r *http.Request) (replace bool, ok bool) {
+	p := newQueryParser(r)
+	value := p.optionalBool("replace")
+	if p.err != nil {
+		a.badRequestResponse(w, r, p.err)
+		return false, false
+	}
+	return value != nil && *value, true
+}
+
 // parseMultipartForm parses the multipart form of a request within maxBytes, or writes the failure and returns false.
 func (a *API) parseMultipartForm(w http.ResponseWriter, r *http.Request, maxBytes int64, field string) bool {
 	err := r.ParseMultipartForm(maxBytes)

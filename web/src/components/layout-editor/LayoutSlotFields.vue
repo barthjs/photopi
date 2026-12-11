@@ -104,48 +104,55 @@ function applyCustomRatio(): void {
 </script>
 
 <template>
-  <label v-if="single?.slot" class="flex items-center gap-1.5 text-sm">
-    <span class="text-muted">{{ t('pages.editor.slot.photoIndex') }}</span>
+  <div v-if="single?.slot" class="flex items-center gap-1">
+    <UTooltip :text="t('pages.editor.slot.photoIndex')">
+      <UIcon name="i-lucide-hash" class="text-muted size-4 shrink-0" />
+    </UTooltip>
     <USelect
       :model-value="single.slot.photoIndex"
       :items="photoOptions"
       size="sm"
-      class="w-16"
+      :aria-label="t('pages.editor.slot.photoIndex')"
+      class="w-20"
       @update:model-value="(value) => layout.changePhotoIndex(single!.id, Number(value))"
     />
-  </label>
+  </div>
 
-  <template v-if="shapeable.length > 0">
+  <div v-if="shapeable.length > 0" class="flex items-center gap-1">
     <UDropdownMenu :items="ratioItems" :content="{ align: 'start' }">
       <!-- A fixed width with even digits keeps the fields beside it in place while a drag changes the ratio. -->
-      <UButton
-        :label="t('pages.editor.slotRatioCurrent', { ratio: ratioLabel })"
-        trailing-icon="i-lucide-chevron-down"
-        size="sm"
-        color="neutral"
-        variant="outline"
-        class="w-44 justify-between"
-        :ui="{ label: 'tabular-nums' }"
-      />
+      <UTooltip :text="t('pages.editor.slotRatio')">
+        <UButton
+          icon="i-lucide-ratio"
+          :label="ratioLabel"
+          trailing-icon="i-lucide-chevron-down"
+          size="sm"
+          color="neutral"
+          variant="outline"
+          :aria-label="`${t('pages.editor.slotRatio')} ${ratioLabel}`"
+          class="w-24 justify-between"
+          :ui="{ label: 'tabular-nums' }"
+        />
+      </UTooltip>
     </UDropdownMenu>
     <UInput
       v-model="customRatio"
       :placeholder="t('pages.editor.slotRatioCustomPlaceholder')"
       :aria-label="t('pages.editor.slotRatioCustom')"
       size="sm"
-      class="w-36"
+      class="w-32"
       @keydown.enter.prevent="applyCustomRatio"
       @blur="applyCustomRatio"
     />
-  </template>
+  </div>
 
   <UTooltip :text="t('pages.editor.reverseNumbersHint')">
     <UButton
       icon="i-lucide-arrow-down-up"
-      :label="t('editor.reverseNumbers')"
       size="sm"
       color="neutral"
       variant="ghost"
+      :aria-label="t('editor.reverseNumbers')"
       @click="layout.reverseNumbers"
     />
   </UTooltip>

@@ -4,7 +4,7 @@ import { faker } from '@faker-js/faker';
 import { parseLayout } from '@/lib/layout/layoutFile';
 
 describe('parseLayout', () => {
-  /** Returns a layout file with one empty page. */
+  /** Returns a layout file with one empty page and an empty master. */
   function layoutFile(): Record<string, unknown> {
     return {
       name: faker.lorem.word(),
@@ -28,6 +28,9 @@ describe('parseLayout', () => {
           elements: [],
         },
       ],
+      master: {
+        elements: [],
+      },
     };
   }
 
@@ -83,6 +86,7 @@ describe('parseLayout', () => {
         }),
     ],
     ['no page', () => file((value) => (value.pages = []))],
+    ['no master', () => file((value) => delete value.master)],
     [
       'a paper without size',
       () =>

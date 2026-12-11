@@ -24,6 +24,7 @@ const (
 	codeMethodNotAllowed       = "method_not_allowed"
 	codeValidationFailed       = "validation_failed"
 	codeConflict               = "conflict"
+	codeExists                 = "exists"
 	codeRateLimited            = "rate_limited"
 	codePayloadTooLarge        = "payload_too_large"
 	codeTimeout                = "timeout"
@@ -34,6 +35,24 @@ const (
 type ErrorResponse struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// RequestID matches the X-Request-ID header and the log lines of the request.
+	RequestID string `json:"requestId,omitempty"`
+}
+
+type InUseErrorResponse struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// UsedBy names what uses the file, sorted.
+	UsedBy []string `json:"usedBy"`
+	// RequestID matches the X-Request-ID header and the log lines of the request.
+	RequestID string `json:"requestId,omitempty"`
+}
+
+type ExistsErrorResponse struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// Name is the stored name of the file in the way, which the request may replace.
+	Name string `json:"name"`
 	// RequestID matches the X-Request-ID header and the log lines of the request.
 	RequestID string `json:"requestId,omitempty"`
 }
@@ -54,6 +73,15 @@ func (a *API) respondError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if invalidErr, ok := errors.AsType[*service.InvalidConfigError](err); ok {
 		a.badRequestResponse(w, r, invalidErr)
+		return
+	}
+	if inUseErr, ok := errors.AsType[*service.InUseError](err); ok {
+		a.inUseResponse(w, r, inUseErr.Layouts)
+		return
+	}
+
+	if existsErr, ok := errors.AsType[*service.ExistsError](err); ok {
+		a.existsResponse(w, r, existsErr.Name)
 		return
 	}
 
@@ -135,6 +163,30 @@ func (a *API) methodNotAllowedResponse(w http.ResponseWriter, r *http.Request) {
 // conflictResponse writes a 409 Conflict response.
 func (a *API) conflictResponse(w http.ResponseWriter, r *http.Request, message string) {
 	a.errorResponse(w, r, http.StatusConflict, codeConflict, message)
+}
+
+// inUseResponse writes a 409 Conflict response for a file in use, naming what uses it.
+func (a *API) inUseResponse(w http.ResponseWriter, r *http.Request, usedBy []string) {
+	if err := writeJSON(w, http.StatusConflict, InUseErrorResponse{
+		Code:      codeConflict,
+		Message:   "the file is in use",
+		UsedBy:    usedBy,
+		RequestID: server.RequestIDFromContext(r.Context()),
+	}, nil); err != nil {
+		a.serverErrorResponse(w, r, err)
+	}
+}
+
+// existsResponse writes a 409 Conflict response for a file of the same name, naming its stored name.
+func (a *API) existsResponse(w http.ResponseWriter, r *http.Request, name string) {
+	if err := writeJSON(w, http.StatusConflict, ExistsErrorResponse{
+		Code:      codeExists,
+		Message:   "a file of the same name exists",
+		Name:      name,
+		RequestID: server.RequestIDFromContext(r.Context()),
+	}, nil); err != nil {
+		a.serverErrorResponse(w, r, err)
+	}
 }
 
 // payloadTooLargeResponse writes a 413 Content Too Large response.

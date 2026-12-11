@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/barthjs/photopi/internal/textlayout"
 )
 
 // oneInch is a square page of one inch, 300 pixels wide at the resolution of the tests.
@@ -52,13 +54,13 @@ func TestRenderer_Render(t *testing.T) {
 
 		r := newTestRenderer(t, twoByOne)
 
-		img, err := r.Render(t.Context(), []Photo{
+		img, err := r.Render(t.Context(), []Element{
 			{
 				Rect: Rect{
 					W: 0.5,
 					H: 1,
 				},
-				Data: testJPEG(t, 40, 40, color.RGBA{
+				Photo: testJPEG(t, 40, 40, color.RGBA{
 					R: 255,
 					A: 255,
 				}),
@@ -86,10 +88,10 @@ func TestRenderer_Render(t *testing.T) {
 			A: 255,
 		})
 
-		img, err := r.Render(t.Context(), []Photo{
+		img, err := r.Render(t.Context(), []Element{
 			{
-				Rect: fullPage,
-				Data: testJPEGOf(t, photo),
+				Rect:  fullPage,
+				Photo: testJPEGOf(t, photo),
 			},
 		})
 
@@ -113,10 +115,10 @@ func TestRenderer_Render(t *testing.T) {
 			A: 255,
 		})
 
-		img, err := r.Render(t.Context(), []Photo{
+		img, err := r.Render(t.Context(), []Element{
 			{
-				Rect: fullPage,
-				Data: withOrientation(t, testJPEGOf(t, photo), 6),
+				Rect:  fullPage,
+				Photo: withOrientation(t, testJPEGOf(t, photo), 6),
 			},
 		})
 
@@ -125,19 +127,158 @@ func TestRenderer_Render(t *testing.T) {
 		assert.Greater(t, pixel(img, 150, 260).B, uint8(200), "the right edge of the stored photo is at the bottom")
 	})
 
+	t.Run("draws a text on its background in its box", func(t *testing.T) {
+		t.Parallel()
+
+		r := newTestRenderer(t, twoByOne)
+
+		img, err := r.Render(t.Context(), []Element{
+			{
+				Rect: Rect{
+					X: 0.25,
+					Y: 0.25,
+					W: 0.5,
+					H: 0.5,
+				},
+				Text: testText(t, "Summer Party 1/1"),
+			},
+		})
+
+		require.NoError(t, err)
+		assert.Less(t, darkest(img, image.Rect(150, 75, 450, 225)), uint8(100), "the text is drawn in its box")
+		background := pixel(img, 155, 80)
+		assert.Greater(t, background.B, uint8(200), "the background fills the box")
+		assert.Less(t, background.R, uint8(100), "the background fills the box")
+		assert.Greater(t, pixel(img, 590, 290).R, uint8(240), "the rest of the page stays white")
+	})
+
+	t.Run("clips a text that does not fit its box", func(t *testing.T) {
+		t.Parallel()
+
+		r := newTestRenderer(t, twoByOne)
+		text := testText(t, "WWWWWWWWWWWWWWWWWWWW")
+		text.Background = nil
+		text.SizePt = 40
+		text.AlignY = textlayout.AlignTop
+
+		img, err := r.Render(t.Context(), []Element{
+			{
+				Rect: Rect{
+					X: 0.4,
+					Y: 0.4,
+					W: 0.2,
+					H: 0.2,
+				},
+				Text: text,
+			},
+		})
+
+		require.NoError(t, err)
+		assert.Less(t, darkest(img, image.Rect(240, 120, 360, 180)), uint8(100), "the text fills its box")
+		assert.Greater(t, darkest(img, image.Rect(0, 200, 600, 300)), uint8(200), "nothing is drawn below the box")
+	})
+
+	t.Run("turns a text around the center of its box", func(t *testing.T) {
+		t.Parallel()
+
+		r := newTestRenderer(t, twoByOne)
+		text := testText(t, "")
+		text.Background.Color = "#000000"
+
+		img, err := r.Render(t.Context(), []Element{
+			{
+				Rect: Rect{
+					X: 0.25,
+					Y: 0.45,
+					W: 0.5,
+					H: 0.1,
+				},
+				RotationDeg: 90,
+				Text:        text,
+			},
+		})
+
+		require.NoError(t, err)
+		assert.Less(t, darkest(img, image.Rect(295, 20, 305, 40)), uint8(100), "the turned box reaches up")
+		assert.Greater(t, darkest(img, image.Rect(160, 140, 200, 160)), uint8(200), "the turned box leaves its former ends")
+	})
+
+	t.Run("draws an image with its opacity", func(t *testing.T) {
+		t.Parallel()
+
+		r := newTestRenderer(t, twoByOne)
+
+		img, err := r.Render(t.Context(), []Element{
+			{
+				Rect: Rect{
+					X: 0.5,
+					W: 0.5,
+					H: 1,
+				},
+				Image: &Image{
+					Source:  solidImage(10, 10, color.Black),
+					Fit:     ImageCover,
+					Opacity: 0.5,
+				},
+			},
+		})
+
+		require.NoError(t, err)
+		assert.InDelta(t, 128, int(pixel(img, 450, 150).R), 20, "half opaque black over white is gray")
+		assert.Greater(t, pixel(img, 150, 150).R, uint8(240), "the left half stays white")
+	})
+
+	t.Run("shows a whole image in its box", func(t *testing.T) {
+		t.Parallel()
+
+		r := newTestRenderer(t, twoByOne)
+
+		img, err := r.Render(t.Context(), []Element{
+			{
+				Rect: fullPage,
+				Image: &Image{
+					Source:  solidImage(10, 10, color.Black),
+					Fit:     ImageContain,
+					Opacity: 1,
+				},
+			},
+		})
+
+		require.NoError(t, err)
+		assert.Less(t, pixel(img, 300, 150).R, uint8(30), "the square image fills the middle")
+		assert.Greater(t, pixel(img, 50, 150).R, uint8(240), "the sides of the wide page stay white")
+	})
+
+	t.Run("rejects a text of an invalid color", func(t *testing.T) {
+		t.Parallel()
+
+		r := newTestRenderer(t, oneInch)
+		text := testText(t, "Summer Party")
+		text.Color = "not a color"
+
+		_, err := r.Render(t.Context(), []Element{
+			{
+				Rect: fullPage,
+				Text: text,
+			},
+		})
+
+		assert.ErrorContains(t, err, "invalid color")
+	})
+
 	t.Run("rejects a photo that is not a JPEG", func(t *testing.T) {
 		t.Parallel()
 
 		r := newTestRenderer(t, oneInch)
 
-		_, err := r.Render(t.Context(), []Photo{
+		_, err := r.Render(t.Context(), []Element{
 			{
-				Rect: fullPage,
-				Data: []byte("not a jpeg"),
+				Rect:  fullPage,
+				Photo: []byte("not a jpeg"),
 			},
 		})
 
-		assert.ErrorContains(t, err, "photo 0")
+		assert.ErrorContains(t, err, "element 0")
 	})
 
 	t.Run("stops once ctx ended", func(t *testing.T) {
@@ -147,10 +288,10 @@ func TestRenderer_Render(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		_, err := r.Render(ctx, []Photo{
+		_, err := r.Render(ctx, []Element{
 			{
-				Rect: fullPage,
-				Data: testJPEG(t, 4, 4, color.White),
+				Rect:  fullPage,
+				Photo: testJPEG(t, 4, 4, color.White),
 			},
 		})
 

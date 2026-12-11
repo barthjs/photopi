@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { ContextMenuItem } from '@nuxt/ui';
 
@@ -11,14 +11,19 @@ import type { EditorGrid, EditorViewOptions } from '@/composables/editor/useEdit
 import { useAlignMenuItems } from '@/composables/editor/useAlignMenuItems';
 import { useBoxDrag } from '@/composables/editor/useBoxDrag';
 import { useRectangleDraw } from '@/composables/editor/useRectangleDraw';
-import { useLayoutForm, type ElementPlacement } from '@/composables/layout/useLayoutForm';
+import {
+  LAYOUT_LIMITS,
+  useLayoutForm,
+  type ElementPlacement,
+} from '@/composables/layout/useLayoutForm';
 import type { Bounds } from '@/lib/editor/geometry';
 import { gridTargets, mergeTargets } from '@/lib/editor/snap';
-import { boxElements, elementBounds } from '@/lib/editor/boxes';
-import { layoutChildren } from '@/lib/layout/layoutElements';
+import { boxElements, elementBounds, elementFrame, type EditorFrame } from '@/lib/editor/boxes';
+import { MM_PER_PT } from '@/lib/editor/texts';
+import { isLayoutKind, layoutChildren } from '@/lib/layout/layoutElements';
 
-// The paper of the active page as the editing canvas, with zoom and pan, the tools that create elements,
-// and the context menu of the selected elements.
+// The paper of the active page as the editing canvas with the elements of the master above those of the page,
+// with zoom and pan, the tools that create elements, editing a text in place, and the context menu of the selection.
 const props = defineProps<{
   view: EditorViewOptions;
   grid: EditorGrid;
@@ -45,7 +50,7 @@ const PIXELS_PER_MM = 96 / 25.4;
 
 const { t } = useI18n();
 const form = useLayoutForm();
-const { state, editor, pageElements } = form;
+const { state, editor, pageElements, masterElements } = form;
 const { selection, sampleImage } = editor;
 
 // The paper is fitted into the viewport in millimeters. The size of the viewport comes from the flex layout of the page,
@@ -99,17 +104,27 @@ const elementDrag = useBoxDrag(
   form.boxModel,
 );
 
-// The frames of the selected elements and the handles around the selection that can move
+// The elements the canvas draws, the master above the page
+const shownElements = computed(() => [...pageElements.value, ...masterElements.value]);
+
+// The frames of the selected elements, a turned box as it lies, and the handles around the selection that can move
 const selectionFrames = computed(() =>
   form.selectedElements.value.map((element) =>
-    elementBounds(element, layoutChildren, form.content.value),
+    elementFrame(element, layoutChildren, form.content.value),
   ),
 );
+const handlesFrame = computed<EditorFrame | null>(() => {
+  const bounds = form.movableBounds.value;
+  if (!bounds) return null;
+  return {
+    bounds,
+    rotationDeg: form.movableRotation.value ?? 0,
+  };
+});
 
-// A tool other than the base tools draws a new element on the canvas, a click places one in its default size
+// A tool that creates an element of a kind draws it on the canvas, a click places one in its default size
 const creating = computed(
-  () =>
-    !['select', 'hand', 'zoom'].includes(props.tool) && !props.viewMode && form.canAddSlot.value,
+  () => isLayoutKind(props.tool) && !props.viewMode && form.canAdd(props.tool),
 );
 const draw = useRectangleDraw({
   toContent: viewport.clientToContent,
@@ -175,6 +190,7 @@ const { alignMenuItems } = useAlignMenuItems();
 const contextItems = computed<ContextMenuItem[][]>(() => {
   const selected = form.selectedElements.value;
   const none = selected.length === 0;
+  const single = selected.length === 1 ? selected[0] : undefined;
   return [
     [
       {
@@ -218,6 +234,14 @@ const contextItems = computed<ContextMenuItem[][]>(() => {
         })),
       },
       {
+        label: t('pages.editor.allPages'),
+        icon: 'i-lucide-files',
+        type: 'checkbox',
+        checked: single !== undefined && form.locate(single.id)?.scope === 'master',
+        disabled: single === undefined || !form.canMoveToMaster(single.id),
+        onSelect: () => single && form.toggleMaster(single.id),
+      },
+      {
         label: t('pages.editor.group'),
         icon: 'i-lucide-group',
         disabled: selected.length < 2,
@@ -259,6 +283,57 @@ function onElementContext(id: string): void {
   const path = [...found.location.ancestors, found.location.element];
   if (path.some((element) => selection.has(element.id))) return;
   form.pressElement(id, false);
+}
+
+// The text whose template is edited in a field on the canvas, opened by a double click
+const editingId = ref<string | null>(null);
+const editingText = computed(() => {
+  if (editingId.value === null) return undefined;
+  const element = form.locate(editingId.value)?.location.element;
+  return element?.text ? element : undefined;
+});
+const textField = useTemplateRef<HTMLTextAreaElement>('textField');
+
+// The field of the edited text draws in the font, size, color, and alignment of the text,
+// so typing shows about where and how the text appears.
+const editingStyle = computed(() => {
+  const element = editingText.value;
+  if (!element?.text) return {};
+  const pxPerMm = canvasDisplay.value.width / Math.max(state.paper.widthMM, 1);
+  return {
+    left: `${element.x * 100}%`,
+    top: `${element.y * 100}%`,
+    width: `${element.w * 100}%`,
+    height: `${element.h * 100}%`,
+    transform: element.rotationDeg ? `rotate(${element.rotationDeg}deg)` : undefined,
+    fontFamily: `'${form.files.familyOf(element.text.font)}', sans-serif`,
+    fontSize: `${element.text.fontSizePt * MM_PER_PT * pxPerMm}px`,
+    lineHeight: element.text.lineHeight,
+    color: element.text.color,
+    textAlign: element.text.alignX,
+  };
+});
+
+/**
+ * Enters the group a double click hit, or edits the text it reached in place,
+ * so a text in a group takes a second double click once the group is entered.
+ */
+async function onElementDoubleClick(id: string): Promise<void> {
+  const entered = form.enteredGroup.value;
+  form.enterGroupAt(id);
+  if (form.enteredGroup.value !== entered) return;
+  const target = form.locate(selection.active.value ?? '')?.location.element;
+  if (!target?.text || target.id !== id || form.isLocked(id)) return;
+  editingId.value = id;
+  await nextTick();
+  textField.value?.focus();
+}
+
+/** Ends editing a text in place and records the change. */
+function finishTextEdit(): void {
+  if (editingId.value === null) return;
+  editingId.value = null;
+  editor.history.commit();
 }
 
 /** Fills the canvas with the selected elements. */
@@ -309,7 +384,7 @@ defineExpose({
       >
         <template v-if="previewShown">
           <LayoutElementView
-            v-for="element in pageElements"
+            v-for="element in shownElements"
             :key="`preview-${element.id}`"
             :element="element"
             :paper-width="canvasDisplay.width"
@@ -321,7 +396,7 @@ defineExpose({
 
         <template v-if="!viewMode">
           <LayoutElementView
-            v-for="element in pageElements"
+            v-for="element in shownElements"
             :key="element.id"
             :element="element"
             :paper-width="canvasDisplay.width"
@@ -329,7 +404,7 @@ defineExpose({
             :preview="false"
             :outline-only="view.preview.value"
             @down="elementDrag.startMove"
-            @dblclick="form.enterGroupAt"
+            @dblclick="onElementDoubleClick"
             @context="onElementContext"
           />
 
@@ -341,9 +416,11 @@ defineExpose({
 
           <EditorSelectionFrame
             :frames="selectionFrames"
-            :handles="form.movableBounds.value"
+            :handles="handlesFrame"
+            :rotatable="form.movableRotation.value !== null"
             :content="form.content.value"
             @corner-down="elementDrag.startResize"
+            @rotate-down="elementDrag.startRotate"
           />
 
           <div
@@ -351,6 +428,19 @@ defineExpose({
             class="border-primary bg-primary/10 pointer-events-none absolute z-30 border"
             :style="drawingStyle"
           ></div>
+
+          <textarea
+            v-if="editingText?.text"
+            ref="textField"
+            v-model="editingText.text.template"
+            :maxlength="LAYOUT_LIMITS.template"
+            :aria-label="t('editor.text.template')"
+            class="bg-canvas-paper outline-primary absolute z-20 resize-none overflow-hidden p-0 outline-2"
+            :style="editingStyle"
+            @keydown.escape.stop="finishTextEdit"
+            @blur="finishTextEdit"
+            @pointerdown.stop
+          ></textarea>
         </template>
       </div>
 

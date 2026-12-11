@@ -5,7 +5,9 @@ import {
   boxElements,
   boxesBounds,
   elementBounds,
+  elementFrame,
   fitElement,
+  isTurned,
   moveElement,
   roundBox,
   type BoxElement,
@@ -71,6 +73,57 @@ describe('elementBounds', () => {
       minY: 20,
       maxY: 160,
     });
+  });
+
+  it('spans the corners of a turned box', () => {
+    const turned = {
+      ...item('a', 0.1, 0.1, 0.2, 0.05),
+      rotationDeg: 90,
+    };
+
+    expect(elementBounds(turned, childrenOf, content)).toMatchObject({
+      minX: expect.closeTo(15),
+      maxX: expect.closeTo(25),
+      minY: expect.closeTo(15),
+      maxY: expect.closeTo(35),
+    });
+  });
+});
+
+describe('elementFrame', () => {
+  it('marks a turned box as it lies and a group by the bounds of its children', () => {
+    const turned = {
+      ...item('a', 0.1, 0.1, 0.2, 0.05),
+      rotationDeg: 30,
+    };
+    const grouped = group('g', [turned]);
+
+    expect(elementFrame(turned, childrenOf, content)).toEqual({
+      bounds: boxBounds(turned, content),
+      rotationDeg: 30,
+    });
+    expect(elementFrame(grouped, childrenOf, content)).toEqual({
+      bounds: elementBounds(turned, childrenOf, content),
+      rotationDeg: 0,
+    });
+  });
+});
+
+describe('isTurned', () => {
+  it('reports a rotation that is no full turn', () => {
+    expect(
+      isTurned({
+        ...item('a', 0, 0, 0.1, 0.1),
+        rotationDeg: 45,
+      }),
+    ).toBe(true);
+    expect(
+      isTurned({
+        ...item('a', 0, 0, 0.1, 0.1),
+        rotationDeg: 360,
+      }),
+    ).toBe(false);
+    expect(isTurned(item('a', 0, 0, 0.1, 0.1))).toBe(false);
   });
 });
 

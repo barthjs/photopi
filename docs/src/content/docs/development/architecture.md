@@ -54,7 +54,8 @@ Infrastructure packages hold no business logic and import neither `config` nor t
 | `internal/crypto`      | Wraps cryptographic primitives behind small functions.                              |
 | `internal/mailer`      | Renders and sends localized emails.                                                 |
 | `internal/printer`     | Prints PDF documents through CUPS or the log and follows the queues and their jobs. |
-| `internal/collage`     | Composes photos onto pages of a physical paper size.                                |
+| `internal/collage`     | Composes photos, texts, and images onto pages of a physical paper size.             |
+| `internal/textlayout`  | Breaks a text into lines that fit a box and shrinks it to fit.                      |
 
 ## Conventions
 
@@ -105,13 +106,13 @@ except what the server announces itself through the websocket under `/api/ws`:
 
 ### Editor
 
-The editor is built from blocks in `components/editor`, `composables/editor`, and `lib/editor`, which know
-no layouts. The layout editor describes each kind of object in `LAYOUT_KINDS` of `lib/layout/layoutElements.ts`
+The editor is built from blocks in `components/editor`, `composables/editor`, and `lib/editor`.
+The layout editor describes each kind of object in `LAYOUT_KINDS` of `lib/layout/layoutElements.ts`
 by the type `ElementKind` of `lib/editor/kinds.ts`, and the blocks ask the kind instead of the object:
 
 | Field        | Meaning                                                                              |
 | ------------ | ------------------------------------------------------------------------------------ |
-| `shape`      | `box` with position and size, or `quad` with four free corners                       |
+| `shape`      | `box` with position, size, and rotation, or `quad` with four free corners            |
 | `transforms` | What the editor offers beside moving: `resize`, `rotate`, and `distort` for a `quad` |
 | `groupable`  | Whether an object of the kind may stand in a group                                   |
 | `count`      | An optional minimum and maximum per page or per document                             |
@@ -123,8 +124,20 @@ apart from their stacking order, and `gridCells` of `lib/editor/placement.ts` pl
 Objects with a box share `lib/editor/boxes.ts`, which keeps boxes as fractions of the content and measures them
 in its units, so the layout editor passes the paper in millimeters. `useBoxDrag` moves and resizes the boxes
 through a model of the editor, which `useLayoutForm` provides as `boxModel`, and `EditorSelectionFrame` draws
-the frames and handles of the selection. The context bar shows the fields of the kind all selected objects share,
-which `KIND_FIELDS` in `LayoutContextBar.vue` maps to one component per kind.
+the frames and handles of the selection, which turn a box that turns. The context bar shows the fields of the kind
+all selected objects share, which `KIND_FIELDS` in `LayoutContextBar.vue` maps to one component per kind.
+`sharedData` of `lib/editor/shared.ts` lets these fields edit the data of several objects together.
+
+The fields of texts and images, `EditorTextFields` and `EditorImageFields`, know no layouts. The layout editor passes
+its placeholders, each with a label and the value the canvas shows, and the fonts and images of `useEditorFiles`,
+which also loads the fonts into the page. `EditorTextView` breaks a text with `lib/editor/textLayout.ts`
+by the rules of `internal/textlayout`, so the canvas breaks a text like the print.
+
+The editor loads every font as a TTF or OTF file from the backend, which draws the print with the same files.
+The build copies the fonts that come with PhotoPi from their npm packages into `web/dist/fonts`,
+as `web/vite.config.ts` lists them, and the backend offers them like the fonts of the operating system.
+`internal/fontinfo` parses every font without its kerning tables, since `sfnt` fails on some of them
+and the print measures single characters without kerning anyway.
 
 ## Translations
 

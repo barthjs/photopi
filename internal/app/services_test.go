@@ -20,10 +20,12 @@ func TestNewStores(t *testing.T) {
 		storage, err := app.NewStorage(zerolog.Nop(), cfg)
 		require.NoError(t, err)
 
-		stores := app.NewStores(storage)
+		stores := app.NewStores(storage, nil, nil)
 
+		require.NotNil(t, stores.Asset)
 		require.NotNil(t, stores.Capture)
 		require.NotNil(t, stores.Collage)
+		require.NotNil(t, stores.Font)
 		require.NotNil(t, stores.Overlay)
 		require.NotNil(t, stores.Run)
 		require.NotNil(t, stores.Layout)

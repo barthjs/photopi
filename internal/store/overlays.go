@@ -78,15 +78,28 @@ func (s *OverlayStore) Get(ctx context.Context, p string) ([]byte, error) {
 	return data, nil
 }
 
-// Create writes data as the overlay with the given name, replacing an existing one.
+// Create writes data as the overlay with the given name.
+// An existing overlay is only replaced with replace, otherwise it fails with an ExistsError.
 // A name that cannot address an overlay file fails with ErrInvalidName.
-func (s *OverlayStore) Create(ctx context.Context, name string, data []byte) (domain.Overlay, error) {
+func (s *OverlayStore) Create(ctx context.Context, name string, data []byte, replace bool) (domain.Overlay, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	p, err := s.Path(name)
 	if err != nil {
 		return domain.Overlay{}, err
+	}
+
+	if !replace {
+		exists, err := s.storage.Exists(ctx, p)
+		if err != nil {
+			return domain.Overlay{}, fmt.Errorf("store: checking overlay %q: %w", name, err)
+		}
+		if exists {
+			return domain.Overlay{}, &ExistsError{
+				Name: name,
+			}
+		}
 	}
 
 	if err := s.storage.Put(ctx, p, bytes.NewReader(data), int64(len(data))); err != nil {

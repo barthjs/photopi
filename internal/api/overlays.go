@@ -83,15 +83,17 @@ type OverlayResponse struct {
 // overlayCreateHandler stores an uploaded PNG as a new overlay.
 //
 //	@Summary		Create overlay
-//	@Description	Stores an uploaded PNG as a new overlay (Admin only).
+//	@Description	Stores an uploaded PNG as an overlay. An overlay of the same name is only replaced with replace, otherwise the request fails with 409 (Admin only).
 //	@Tags			camera
 //	@Accept			multipart/form-data
 //	@Produce		json
-//	@Success		201	{object}	OverlayResponse
-//	@Failure		400	{object}	ErrorResponse
-//	@Failure		401	{object}	ErrorResponse
-//	@Failure		422	{object}	ValidationErrorResponse
-//	@Failure		500	{object}	ErrorResponse
+//	@Param			replace	query		bool	false	"Replace an overlay of the same name"
+//	@Success		201		{object}	OverlayResponse
+//	@Failure		400		{object}	ErrorResponse
+//	@Failure		401		{object}	ErrorResponse
+//	@Failure		409		{object}	ExistsErrorResponse
+//	@Failure		422		{object}	ValidationErrorResponse
+//	@Failure		500		{object}	ErrorResponse
 //	@Security		SessionAuth
 //	@Router			/overlays	[post]
 func (a *API) overlayCreateHandler(w http.ResponseWriter, r *http.Request) {
@@ -99,8 +101,12 @@ func (a *API) overlayCreateHandler(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	replace, ok := a.readReplace(w, r)
+	if !ok {
+		return
+	}
 
-	overlay, err := a.overlayService.Create(r.Context(), filename, data)
+	overlay, err := a.overlayService.Create(r.Context(), filename, data, replace)
 	if err != nil {
 		a.respondError(w, r, err)
 		return

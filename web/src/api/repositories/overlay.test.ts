@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { faker } from '@faker-js/faker';
 
 import { overlayRepository } from '@/api/repositories/overlay';
 import { jsonResponse, useFetchMock } from '@/test/fetchMock';
@@ -53,6 +54,15 @@ describe('overlayRepository', () => {
       const body = lastRequest().init?.body;
       expect(body).toBeInstanceOf(FormData);
       expect((body as FormData).get('file')).toBeInstanceOf(File);
+    });
+
+    it('replaces an overlay of the same name with replace', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(201, {}));
+      const file = new File([faker.lorem.word()], faker.system.fileName());
+
+      await overlayRepository.create(file, true);
+
+      expect(lastRequest().url).toBe('/api/overlays?replace=true');
     });
   });
 

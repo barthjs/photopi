@@ -828,7 +828,7 @@ func newShareFixture(t *testing.T, options shareOptions) shareFixture {
 		Layout:     options.layout,
 		EventName:  "Summer Party",
 		FilePrefix: "x",
-	}, newFakePrinter(""), mail, runs, captures, store.NewCollageStore(storage), layouts, store.NewPrintMediaStore(storage))
+	}, newFakePrinter(""), mail, runs, captures, store.NewCollageStore(storage), layouts, store.NewFontStore(storage, nil, nil), store.NewAssetStore(storage), store.NewPrintMediaStore(storage))
 	svc := NewShareService(zerolog.Nop(), ShareOptions{
 		AppName:        faker.AppName(),
 		Language:       "en",

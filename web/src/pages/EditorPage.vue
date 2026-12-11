@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { DropdownMenuItem } from '@nuxt/ui';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 
+import type { AssetResponse } from '@/api/types/asset';
 import EditorStudio from '@/components/editor/EditorStudio.vue';
 import EditorToolColumn, { type EditorToolItem } from '@/components/editor/EditorToolColumn.vue';
 import EditorToolbar from '@/components/editor/EditorToolbar.vue';
@@ -22,12 +23,13 @@ import { useEditorWorkspace } from '@/composables/editor/useEditorWorkspace';
 import type { FormErrorTarget } from '@/composables/form/useFormValidation';
 import { provideLayoutForm, type ElementPlacement } from '@/composables/layout/useLayoutForm';
 import { useSaveShortcut, type SubmitTarget } from '@/composables/form/useSaveShortcut';
+import { usePasteUpload } from '@/composables/ui/usePasteUpload';
 import { useShortcutLabels } from '@/composables/ui/useShortcutLabels';
 import { useUnloadGuard } from '@/composables/ui/useUnloadGuard';
 import { EDITOR_SHORTCUTS, shortcutKeys } from '@/lib/editor/shortcuts';
 import { FORM_VALIDATE_ON } from '@/lib/form/validation';
 import { LAYOUT_EDITOR_SHORTCUTS } from '@/lib/layout/layoutEditorShortcuts';
-import { layoutSlots } from '@/lib/layout/layoutElements';
+import { isLayoutKind, layoutSlots } from '@/lib/layout/layoutElements';
 import { layoutMenuItems } from '@/lib/layout/layoutItems';
 import { replaceRouteQuery } from '@/lib/ui/routeQuery';
 import { shortcutDefinition } from '@/lib/ui/shortcuts';
@@ -98,6 +100,8 @@ function onSelectLayout(name: unknown): void {
 }
 
 onMounted(async () => {
+  void layout.files.load();
+  void layout.loadEventName();
   await layout.loadLayouts();
   const queryName = route.query.name;
   if (typeof queryName === 'string' && layout.layouts.value.some((l) => l.name === queryName)) {
@@ -158,8 +162,20 @@ useEditorShortcuts({
       layout.duplicateElements(),
     ),
     [shortcutDefinition(LAYOUT_EDITOR_SHORTCUTS.slotTool)]: whenEditing(() => {
-      if (layout.canAddSlot.value) tool.value = 'slot';
+      if (layout.canAdd('slot')) tool.value = 'slot';
     }),
+    [shortcutDefinition(LAYOUT_EDITOR_SHORTCUTS.textTool)]: whenEditing(() => {
+      if (layout.canAdd('text')) tool.value = 'text';
+    }),
+    [shortcutDefinition(LAYOUT_EDITOR_SHORTCUTS.imageTool)]: whenEditing(() => {
+      if (layout.canAdd('image')) assetInput.value?.click();
+    }),
+    [shortcutDefinition(LAYOUT_EDITOR_SHORTCUTS.copyProperties)]: whenEditing(() =>
+      layout.copyProperties(),
+    ),
+    [shortcutDefinition(LAYOUT_EDITOR_SHORTCUTS.pasteProperties)]: whenEditing(() =>
+      layout.pasteProperties(),
+    ),
     [shortcutDefinition(LAYOUT_EDITOR_SHORTCUTS.documentSetup)]: () => {
       layout.documentSetupOpen.value = true;
     },
@@ -190,7 +206,18 @@ useEditorShortcuts({
   },
 });
 
-// The tools of the canvas, selecting, moving the canvas, zooming, and drawing a new slot
+// The image the image tool places, uploaded when the tool is chosen
+const pendingAsset = ref<AssetResponse | null>(null);
+// The hidden file input that uploads an image for the image tool
+const assetInput = useTemplateRef<HTMLInputElement>('assetInput');
+
+/** Chooses the image tool with an image to place. */
+function chooseImageTool(asset: AssetResponse): void {
+  pendingAsset.value = asset;
+  tool.value = 'image';
+}
+
+// The tools of the canvas, selecting, moving the canvas, zooming, and drawing a new slot, text, or image
 const tools = computed<EditorToolItem[]>(() => [
   {
     value: 'select',
@@ -216,20 +243,67 @@ const tools = computed<EditorToolItem[]>(() => [
     icon: 'i-lucide-square-plus',
     label: t('pages.editor.addSlot'),
     kbds: keyLabels(shortcutKeys(LAYOUT_EDITOR_SHORTCUTS.slotTool)),
-    disabled: !layout.canAddSlot.value,
+    disabled: !layout.canAdd('slot'),
+  },
+  {
+    value: 'text',
+    icon: 'i-lucide-type',
+    label: t('pages.editor.addText'),
+    kbds: keyLabels(shortcutKeys(LAYOUT_EDITOR_SHORTCUTS.textTool)),
+    disabled: !layout.canAdd('text'),
+  },
+  {
+    value: 'image',
+    icon: 'i-lucide-image-plus',
+    label: t('pages.editor.addImage'),
+    kbds: keyLabels(shortcutKeys(LAYOUT_EDITOR_SHORTCUTS.imageTool)),
+    disabled: !layout.canAdd('image'),
+    action: () => assetInput.value?.click(),
   },
 ]);
 
-// A page with the most slots it may hold takes no further one, so the slot tool gives way to selecting
-watch(layout.canAddSlot, (canAdd) => {
-  if (!canAdd && tool.value === 'slot') tool.value = 'select';
-});
+// A page that takes no further element of the kind of the chosen tool gives way to selecting
+watch(
+  () => isLayoutKind(tool.value) && !layout.canAdd(tool.value),
+  (full) => {
+    if (full) tool.value = 'select';
+  },
+);
 
-/** Creates a slot where the slot tool drew or clicked, then goes back to selecting. */
+/** Creates the element of the chosen tool where it was drawn or clicked, then goes back to selecting. */
 function onDraw(placement: ElementPlacement): void {
   if (tool.value === 'slot') layout.addSlot(placement);
+  if (tool.value === 'text') layout.addText(placement);
+  if (tool.value === 'image' && pendingAsset.value) layout.addImage(pendingAsset.value, placement);
   tool.value = 'select';
 }
+
+/** Uploads the chosen image and chooses the image tool with it. */
+async function onAssetChange(event: Event): Promise<void> {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  const file = input.files?.[0] ?? null;
+  // Resetting the input lets choosing the same file again trigger another change
+  input.value = '';
+  if (file) await placeAsset(file);
+}
+
+/** Uploads an image and chooses the image tool with it. */
+async function placeAsset(file: File): Promise<void> {
+  const asset = await layout.files.uploadAsset(file);
+  if (asset) chooseImageTool(asset);
+}
+
+// The form around the hidden file inputs is the page
+const page = computed(() => assetInput.value?.parentElement);
+
+// A pasted image uploads like one chosen for the image tool
+usePasteUpload(
+  page,
+  (file) => void placeAsset(file),
+  'image/png,image/jpeg',
+  () => !viewMode.value && layout.canAdd('image') && !layout.files.uploadingAsset.value,
+);
 
 // The actions on the whole layout in the file menu of the toolbar
 const importInput = useTemplateRef<HTMLInputElement>('importInput');
@@ -317,6 +391,13 @@ onBeforeRouteLeave(async () => layout.confirmDiscard());
     @error="onError"
   >
     <input ref="imageInput" type="file" accept="image/*" class="hidden" @change="onImageChange" />
+    <input
+      ref="assetInput"
+      type="file"
+      accept="image/png,image/jpeg"
+      class="hidden"
+      @change="onAssetChange"
+    />
     <input
       ref="importInput"
       type="file"

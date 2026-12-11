@@ -9,7 +9,7 @@ import type {
   LayoutResponse,
 } from '@/api/types/layout';
 import { LAYOUT_LIMITS, type LayoutForm } from '@/composables/layout/useLayoutForm';
-import { LAYOUT_KINDS, layoutSlots } from '@/lib/layout/layoutElements';
+import { LAYOUT_KINDS, layoutSlots, newTextData } from '@/lib/layout/layoutElements';
 import { boxBounds } from '@/lib/editor/boxes';
 import { paperSize } from '@/lib/layout/layoutGeometry';
 import { layoutFormMocks, mountLayoutForm, resetLayoutFormMocks } from '@/test/layoutForm';
@@ -37,6 +37,9 @@ vi.mock('@/composables/ui/useConfirm', async () => {
 vi.mock('@/api/repositories/layout', async () => ({
   layoutRepository: (await import('@/test/layoutFormMocks')).layoutFormMocks.layouts,
 }));
+vi.mock('@/api/repositories/config', async () => ({
+  configRepository: (await import('@/test/layoutFormMocks')).layoutFormMocks.config,
+}));
 vi.mock('@/lib/browser/download', async () => ({
   downloadJSON: (await import('@/test/layoutFormMocks')).layoutFormMocks.download,
 }));
@@ -44,7 +47,7 @@ vi.mock('@/lib/layout/sampleImages', async () => ({
   sampleImageStore: (await import('@/test/layoutFormMocks')).layoutFormMocks.images,
 }));
 
-const { images, layouts, toast, confirm, download } = layoutFormMocks;
+const { images, layouts, toast, confirm, download, config } = layoutFormMocks;
 
 // Three words, so no name of a single word the tests choose matches it
 const layoutName = faker.lorem.words(3);
@@ -77,7 +80,8 @@ function box(
 }
 
 /**
- * Returns a valid layout with two pages: slots a and b on the first, slot c on the second.
+ * Returns a valid layout with two pages, slots a and b on the first and slot c on the second,
+ * and text m on all pages.
  */
 function storedLayout(): LayoutDetailResponse {
   return {
@@ -116,6 +120,14 @@ function storedLayout(): LayoutDetailResponse {
         ],
       },
     ],
+    master: {
+      elements: [
+        {
+          ...box('m', 'text', 0, 0.9, 1, 0.1),
+          text: newTextData(faker.lorem.word()),
+        },
+      ],
+    },
   };
 }
 
@@ -186,7 +198,7 @@ describe('provideLayoutForm', () => {
 
       const snapped = form.boxModel.snapElements();
 
-      expect(ids(snapped)).toEqual(['a']);
+      expect(ids(snapped)).toEqual(['a', 'm']);
       expect(form.boxModel.lockedRatio()).toBe(2);
       expect(form.boxModel.content()).toEqual({
         width: 100,
@@ -234,6 +246,32 @@ describe('provideLayoutForm', () => {
 
       expect(form.isDraft.value).toBe(true);
       expect(form.state.name).toBe(layoutName);
+    });
+  });
+
+  describe('loadEventName', () => {
+    it('shows the event name of the configuration in its placeholder', async () => {
+      const form = mountForm();
+      const eventName = faker.lorem.words(2);
+      config.get.mockResolvedValue({
+        capture: {
+          eventName,
+        },
+      });
+
+      await form.loadEventName();
+
+      expect(form.placeholders.value[0]?.sample).toBe(eventName);
+    });
+
+    it('reports a failure', async () => {
+      const form = mountForm();
+      config.get.mockRejectedValue(new Error(faker.lorem.sentence()));
+
+      await form.loadEventName();
+
+      expect(toast.add).toHaveBeenCalledOnce();
+      expect(form.placeholders.value[0]?.sample).toBe('pages.editor.placeholders.eventName');
     });
   });
 
@@ -739,7 +777,7 @@ describe('provideLayoutForm', () => {
 
       form.addSlot();
 
-      expect(form.canAddSlot.value).toBe(false);
+      expect(form.canAdd('slot')).toBe(false);
       expect(form.pageElements.value).toHaveLength(LAYOUT_KINDS.slot.count!.max!);
     });
 
@@ -781,14 +819,76 @@ describe('provideLayoutForm', () => {
     });
   });
 
+  describe('addText', () => {
+    it('adds a text with the event name in the default font on top of the page and selects it', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      const [other, standard] = [faker.lorem.word(), faker.lorem.words(2)];
+      form.files.fonts.value = [false, true].map((isDefault, index) => ({
+        name: [other, standard][index]!,
+        family: faker.lorem.word(),
+        style: faker.lorem.word(),
+        system: true,
+        default: isDefault,
+        ascent: 0.9,
+        descent: 0.2,
+      }));
+
+      form.addText();
+
+      const added = form.pageElements.value.at(-1)!;
+      expect(added.text?.template).toBe('{{eventName}}');
+      expect(added.text?.font).toBe(standard);
+      expect(form.editor.selection.active.value).toBe(added.id);
+    });
+
+    it('adds no text to a page that holds the most elements it takes', () => {
+      const form = mountForm();
+      const layout = storedLayout();
+      layout.pages[0]!.elements.push(
+        ...Array.from({ length: LAYOUT_LIMITS.elements - 2 }, (_, index) => ({
+          ...box(`t${index}`, 'text', 0, 0, 0.1, 0.1),
+          text: newTextData(faker.lorem.word()),
+        })),
+      );
+      form.applyLayout(layout);
+
+      form.addText();
+
+      expect(form.canAdd('text')).toBe(false);
+      expect(form.pageElements.value).toHaveLength(LAYOUT_LIMITS.elements);
+    });
+  });
+
+  describe('addImage', () => {
+    it('adds an image of an asset in its shape on top of the page and selects it', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      const asset = {
+        name: faker.system.fileName(),
+        width: 300,
+        height: 100,
+      };
+
+      form.addImage(asset);
+
+      const added = form.pageElements.value.at(-1)!;
+      expect(added.image?.asset).toBe(asset.name);
+      const bounds = boxBounds(added, paperSize(form.state.paper));
+      expect((bounds.maxX - bounds.minX) / (bounds.maxY - bounds.minY)).toBeCloseTo(3, 0);
+      expect(form.editor.selection.active.value).toBe(added.id);
+    });
+  });
+
   describe('removeElementsById', () => {
     it('removes the elements and numbers the remaining slots without gaps', () => {
       const form = mountForm();
       form.applyLayout(storedLayout());
 
-      form.removeElementsById(['a']);
+      form.removeElementsById(['a', 'm']);
 
       expect(ids(form.pageElements.value)).toEqual(['b']);
+      expect(form.masterElements.value).toEqual([]);
       expect(photoIndices(form)).toEqual([1, 2]);
       expect(form.editor.selection.selected.value.size).toBe(0);
     });
@@ -897,6 +997,82 @@ describe('provideLayoutForm', () => {
     });
   });
 
+  describe('copyProperties', () => {
+    it('keeps the data of the selected text for pasting', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.addText();
+      form.selectLayer('m', false);
+      form.copyProperties();
+      form.selectLayer(form.pageElements.value.at(-1)!.id, false);
+
+      form.pasteProperties();
+
+      expect(form.canPasteProperties.value).toBe(true);
+      expect(form.pageElements.value.at(-1)!.text).toEqual(form.masterElements.value[0]!.text);
+    });
+
+    it('copies nothing from a slot', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.selectLayer('a', false);
+
+      form.copyProperties();
+
+      expect(form.canCopyProperties.value).toBe(false);
+      expect(form.canPasteProperties.value).toBe(false);
+    });
+  });
+
+  describe('pasteProperties', () => {
+    it('gives the selected elements of the copied kind its data and keeps their boxes', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      const source = form.masterElements.value[0]!;
+      source.text!.color = faker.color.rgb();
+      form.selectLayer('m', false);
+      form.copyProperties();
+      form.addText();
+      const target = form.pageElements.value.at(-1)!;
+      const place = {
+        x: target.x,
+        y: target.y,
+      };
+      form.editor.selection.set([target.id, 'a']);
+
+      form.pasteProperties();
+
+      expect(target.text?.color).toBe(source.text!.color);
+      expect(target.text).not.toBe(source.text);
+      expect(target).toMatchObject(place);
+      expect(form.pageElements.value[0]!.text).toBeUndefined();
+    });
+  });
+
+  describe('rotateSelection', () => {
+    it('turns the single selected text within half a turn each way', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.selectLayer('m', false);
+
+      form.rotateSelection(200);
+
+      expect(form.masterElements.value[0]!.rotationDeg).toBe(180);
+      expect(form.movableRotation.value).toBe(180);
+    });
+
+    it('turns no slot', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.selectLayer('a', false);
+
+      form.rotateSelection(45);
+
+      expect(form.pageElements.value[0]!.rotationDeg).toBe(0);
+      expect(form.movableRotation.value).toBeNull();
+    });
+  });
+
   describe('restack', () => {
     it('moves the selected elements within their list', () => {
       const form = mountForm();
@@ -947,6 +1123,33 @@ describe('provideLayoutForm', () => {
       const group = form.pageElements.value[0]!;
       expect(ids(group.group!.children)).toEqual(['a', 'b']);
       expect(form.editor.selection.active.value).toBe(group.id);
+    });
+  });
+
+  describe('canMoveToMaster', () => {
+    it('lets elements of the top level without a slot move between the page and all pages', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.addText();
+
+      expect(form.canMoveToMaster(form.pageElements.value.at(-1)!.id)).toBe(true);
+      expect(form.canMoveToMaster('m')).toBe(true);
+      expect(form.canMoveToMaster('a')).toBe(false);
+    });
+  });
+
+  describe('toggleMaster', () => {
+    it('moves an element between the page and all pages on top of the other list', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.addText();
+      const added = form.pageElements.value.at(-1)!.id;
+
+      form.toggleMaster(added);
+      form.toggleMaster('m');
+
+      expect(ids(form.masterElements.value)).toEqual([added]);
+      expect(ids(form.pageElements.value)).toEqual(['a', 'b', 'm']);
     });
   });
 
@@ -1048,6 +1251,33 @@ describe('provideLayoutForm', () => {
         maxY: 38,
       });
       expect(boxBounds(b!, paperSize(form.state.paper)).maxX).toBeCloseTo(50);
+    });
+
+    it('sets the box of a single turned text before its rotation', () => {
+      const form = mountForm();
+      form.applyLayout(storedLayout());
+      form.selectLayer('m', false);
+      form.rotateSelection(90);
+
+      form.transformSelection({
+        minX: 10,
+        maxX: 60,
+        minY: 20,
+        maxY: 40,
+      });
+
+      expect(boxBounds(form.masterElements.value[0]!, paperSize(form.state.paper))).toEqual({
+        minX: 10,
+        maxX: 60,
+        minY: 20,
+        maxY: 40,
+      });
+      expect(form.movableBounds.value).toEqual({
+        minX: 10,
+        maxX: 60,
+        minY: 20,
+        maxY: 40,
+      });
     });
   });
 

@@ -12,16 +12,19 @@ export function parseLayout(json: string): LayoutDetailResponse | null {
     return null;
   }
 
-  if (!isRecord(value) || !isRecord(value.paper)) return null;
+  if (!isRecord(value) || !isRecord(value.paper) || !isRecord(value.master)) return null;
   if (!isPositive(value.paper.widthMM) || !isPositive(value.paper.heightMM)) return null;
   if (!Array.isArray(value.pages) || value.pages.length === 0) return null;
   if (!value.pages.every((page: unknown) => isRecord(page) && Array.isArray(page.elements))) {
     return null;
   }
+  if (!Array.isArray(value.master.elements)) return null;
 
   // The shape is checked as far as the editor reads it, the server rejects whatever else is wrong on save.
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the elements stay as the file holds them.
   const pages = value.pages as LayoutDetailResponse['pages'];
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the elements stay as the file holds them
+  const masterElements = value.master.elements as LayoutDetailResponse['master']['elements'];
   return {
     name: typeof value.name === 'string' ? value.name : '',
     description: typeof value.description === 'string' ? value.description : null,
@@ -31,6 +34,9 @@ export function parseLayout(json: string): LayoutDetailResponse | null {
       safeMarginMM: typeof value.paper.safeMarginMM === 'number' ? value.paper.safeMarginMM : 0,
     },
     pages,
+    master: {
+      elements: masterElements,
+    },
   };
 }
 

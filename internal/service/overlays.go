@@ -50,9 +50,10 @@ func (s *OverlayService) Get(ctx context.Context, objectPath string) ([]byte, er
 	return s.store.Get(ctx, objectPath)
 }
 
-// Create stores data as an overlay under the sanitized filename of the upload with the .png extension,
-// replacing an overlay of the same name. A name that cannot be stored fails with a validation error of the file.
-func (s *OverlayService) Create(ctx context.Context, filename string, data []byte) (domain.Overlay, error) {
+// Create stores data as an overlay under the sanitized filename of the upload with the .png extension.
+// An overlay of the same name is only replaced with replace, otherwise it fails with an ExistsError.
+// A name that cannot be stored fails with a validation error of the file.
+func (s *OverlayService) Create(ctx context.Context, filename string, data []byte, replace bool) (domain.Overlay, error) {
 	name := sanitizeFilename(filename)
 	if strings.EqualFold(path.Ext(name), overlayExtension) {
 		name = name[:len(name)-len(overlayExtension)]
@@ -61,7 +62,7 @@ func (s *OverlayService) Create(ctx context.Context, filename string, data []byt
 		name = fmt.Sprintf("overlay-%d", time.Now().UnixNano())
 	}
 
-	overlay, err := s.store.Create(ctx, name+overlayExtension, data)
+	overlay, err := s.store.Create(ctx, name+overlayExtension, data, replace)
 	if errors.Is(err, store.ErrInvalidName) {
 		// A name that is still too long after sanitizing cannot be stored
 		return domain.Overlay{}, apperr.NewValidationError("file", "invalid")

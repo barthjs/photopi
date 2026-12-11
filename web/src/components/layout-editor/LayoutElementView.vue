@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch, watchEffect } from 'vue';
 
+import { assetRepository } from '@/api/repositories/asset';
 import type { LayoutElementRequest } from '@/api/types/layout';
+import EditorTextView from '@/components/editor/EditorTextView.vue';
 import { useLayoutForm } from '@/composables/layout/useLayoutForm';
+import { fillPlaceholders } from '@/lib/editor/texts';
 
-// One element on the paper, positioned in fractions of the paper, and the children of a group in their stacking order. Presses go to the canvas with the ID of the element that was hit,
-// which decides what they select.
+// One element on the paper, positioned in fractions of the paper and turned around its center,
+// and the children of a group in their stacking order. Presses go to the canvas with the ID of the element
+// that was hit, which decides what they select.
 const props = defineProps<{
   element: LayoutElementRequest;
   // The size of the paper on screen before zooming, in pixels
@@ -13,7 +17,7 @@ const props = defineProps<{
   paperHeight: number;
   // Shows the element as printed, without the outline and number of a slot, and ignores the pointer
   preview: boolean;
-  // Draws only the outline of a slot, so the preview underneath stays visible
+  // Draws only the outline of a slot and leaves out texts and images, so the preview underneath stays visible
   outlineOnly: boolean;
 }>();
 
@@ -23,7 +27,7 @@ const emit = defineEmits<{
   context: [id: string];
 }>();
 
-const { editor, isHidden, isLocked } = useLayoutForm();
+const { state, editor, files, placeholders, isHidden, isLocked } = useLayoutForm();
 const { selection, sampleImage } = editor;
 
 const boxStyle = computed(() => ({
@@ -31,9 +35,28 @@ const boxStyle = computed(() => ({
   top: `${props.element.y * 100}%`,
   width: `${props.element.w * 100}%`,
   height: `${props.element.h * 100}%`,
+  transform: props.element.rotationDeg ? `rotate(${props.element.rotationDeg}deg)` : undefined,
 }));
 
+const pxPerMm = computed(() => props.paperWidth / Math.max(state.paper.widthMM, 1));
+const font = computed(() =>
+  props.element.text ? files.fontOf(props.element.text.font) : undefined,
+);
+
+watchEffect(() => {
+  if (props.element.text) void files.ensureFont(props.element.text.font);
+});
+
 const locked = computed(() => isLocked(props.element.id));
+
+// Whether the file of an image could not load, which then shows a placeholder
+const imageFailed = ref(false);
+watch(
+  () => props.element.image?.asset,
+  () => {
+    imageFailed.value = false;
+  },
+);
 </script>
 
 <template>
@@ -103,6 +126,44 @@ const locked = computed(() => isLocked(props.element.id));
             <span class="text-xs font-medium">{{ element.slot.photoIndex }}</span>
           </div>
         </div>
+      </template>
+
+      <!-- Texts and images may be empty or transparent, so a faint outline shows where their box lies. -->
+      <div
+        v-if="!element.slot && !preview && !outlineOnly"
+        class="pointer-events-none absolute inset-0 border border-dashed"
+        :class="selection.has(element.id) ? 'border-primary' : 'border-default'"
+      ></div>
+
+      <EditorTextView
+        v-if="element.text && !outlineOnly"
+        :text="element.text"
+        :content="fillPlaceholders(element.text.template, placeholders)"
+        :width="element.w * paperWidth"
+        :height="element.h * paperHeight"
+        :px-per-mm="pxPerMm"
+        :family="files.familyOf(element.text.font)"
+        :measure="files.measureOf(element.text.font)"
+        :ascent="font?.ascent"
+        :descent="font?.descent"
+      />
+
+      <template v-if="element.image && !outlineOnly">
+        <div
+          v-if="imageFailed"
+          class="bg-canvas-photo text-canvas-photo-icon flex size-full items-center justify-center"
+        >
+          <UIcon name="i-lucide-image-off" class="size-6" />
+        </div>
+        <img
+          v-else
+          :src="assetRepository.fileUrl(element.image.asset)"
+          alt=""
+          class="pointer-events-none size-full"
+          :class="element.image.fit === 'cover' ? 'object-cover' : 'object-contain'"
+          :style="{ opacity: element.image.opacity }"
+          @error="imageFailed = true"
+        />
       </template>
     </div>
   </template>

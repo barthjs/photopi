@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"sync"
 	"time"
@@ -29,10 +30,15 @@ import (
 	"github.com/barthjs/photopi/internal/service"
 	"github.com/barthjs/photopi/internal/session"
 	"github.com/barthjs/photopi/internal/share"
+	"github.com/barthjs/photopi/internal/store"
 	"github.com/barthjs/photopi/internal/ws"
+	"github.com/barthjs/photopi/web"
 )
 
 const (
+	// defaultFontFamily is the family of the fonts that come with the application that new texts start with,
+	// see the bundled fonts in web/vite.config.ts.
+	defaultFontFamily = "Montserrat"
 	// rateLimitCleanupInterval is how often expired rate limit entries are removed.
 	rateLimitCleanupInterval = 15 * time.Minute
 	// sessionCleanupInterval is how often expired sessions are removed.
@@ -65,6 +71,10 @@ type Deps struct {
 	MailTransport mailer.Transport
 	// Storage replaces the storage selected by the configuration.
 	Storage media.Storage
+	// BundledFonts replaces the fonts that come with the application, see web.Fonts.
+	BundledFonts fs.FS
+	// SystemFontDirs replaces the folders the fonts of the operating system are read from, see store.SystemFontDirs.
+	SystemFontDirs []string
 	// Updater installs newer releases. Nil builds one for Version, see NewUpdater.
 	Updater service.Updater
 }
@@ -102,7 +112,15 @@ func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Dep
 	a.session = in.Session
 	var server *api.API
 	a.hub = ws.New(logger, func() ([][]byte, error) { return realtimeSnapshot(deps.Version, server, in.Health) })
-	stores := NewStores(in.Storage)
+	bundledFonts := deps.BundledFonts
+	if bundledFonts == nil {
+		bundledFonts = web.Fonts()
+	}
+	systemFontDirs := deps.SystemFontDirs
+	if systemFontDirs == nil {
+		systemFontDirs = store.SystemFontDirs()
+	}
+	stores := NewStores(in.Storage, bundledFonts, systemFontDirs)
 
 	shareSigningKey, err := selfShareSigningKey(cfg.App.Secret)
 	if err != nil {
@@ -112,7 +130,7 @@ func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Dep
 	captureService := service.NewCaptureService(logger, captureOptions(cfg.Capture, cfg.Camera), stores.Run, stores.Capture, stores.Overlay)
 	a.captureService = captureService
 
-	layoutService := service.NewLayoutService(stores.Layout)
+	layoutService := service.NewLayoutService(stores.Layout, stores.Font, stores.Asset)
 	if err := layoutService.EnsureDefaults(ctx, in.Bundle, string(cfg.App.Language)); err != nil {
 		return nil, fmt.Errorf("seeding default print layouts: %w", err)
 	}
@@ -126,6 +144,8 @@ func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Dep
 		stores.Capture,
 		stores.Collage,
 		stores.Layout,
+		stores.Font,
+		stores.Asset,
 		stores.PrintMedia,
 	)
 	a.printService = printService
@@ -155,12 +175,16 @@ func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Dep
 		Mailer:       in.Mailer,
 		MediaHandler: media.SignedHandler(logger, in.Storage),
 
+		AssetService:   service.NewAssetService(stores.Asset, stores.Layout),
 		AuthService:    service.NewAuthService(authOptions(cfg.App), in.Session),
 		CaptureService: captureService,
 		ConfigService: service.NewConfigService(cfg, service.ConfigOptions{
 			FilePath: deps.ConfigFilePath,
 			Sources:  deps.ConfigSources,
 		}),
+		FontService: service.NewFontService(service.FontOptions{
+			DefaultFamily: defaultFontFamily,
+		}, stores.Font, stores.Layout),
 		GalleryService:    service.NewGalleryService(stores.Run, stores.Capture, captureService),
 		LayoutService:     layoutService,
 		OverlayService:    service.NewOverlayService(overlayOptions(cfg.Camera), stores.Overlay),
