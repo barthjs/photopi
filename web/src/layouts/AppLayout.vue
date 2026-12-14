@@ -6,11 +6,11 @@ import type { NavigationMenuItem } from '@nuxt/ui';
 
 import { useMutation } from '@/composables/form/useMutation';
 import AppFrame from '@/components/layout/AppFrame.vue';
+import AppLogo from '@/components/layout/AppLogo.vue';
 import AppVersion from '@/components/system/AppVersion.vue';
 import FooterLinks, { type FooterLink } from '@/components/system/FooterLinks.vue';
 import { docsUrl } from '@/lib/app/docs';
 import { useAuthStore } from '@/stores/auth';
-import { useMetaStore } from '@/stores/meta';
 
 const REPOSITORY_URL = 'https://github.com/barthjs/photopi';
 
@@ -35,7 +35,6 @@ const route = useRoute();
 const router = useRouter();
 
 const authStore = useAuthStore();
-const metaStore = useMetaStore();
 
 // Every page fills the panel, so its last section can grow to the bottom.
 // From lg up, a page that fills the viewport keeps its height inside the panel, so its table scrolls on its own.
@@ -43,8 +42,6 @@ const fillViewport = computed(() => {
   const fill = route.meta.fillViewport;
   return typeof fill === 'function' ? fill(route) : !!fill;
 });
-
-const appName = computed(() => metaStore.meta?.name || 'PhotoPi');
 
 const navItems = computed<NavigationMenuItem[]>(() => [
   {
@@ -108,10 +105,7 @@ const { mutate: logout, pending: loggingOut } = useMutation(async () => authStor
     :desktop-navbar="false"
   >
     <template #logo>
-      <span class="text-highlighted flex items-center gap-2 font-semibold">
-        <img src="/icons/icon.svg" alt="" class="size-6" />
-        {{ appName }}
-      </span>
+      <AppLogo />
     </template>
 
     <template #footer="{ collapsed }">

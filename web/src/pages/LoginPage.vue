@@ -8,6 +8,7 @@ import { authRepository } from '@/api/repositories/auth';
 import type { AuthLoginRequest } from '@/api/types/auth';
 import PasswordField from '@/components/form/PasswordField.vue';
 import VirtualKeyboard from '@/components/form/VirtualKeyboard.vue';
+import AppLogo from '@/components/layout/AppLogo.vue';
 import type { FormErrorTarget } from '@/composables/form/useFormValidation';
 import { useMutation } from '@/composables/form/useMutation';
 import { useOnScreenKeyboard } from '@/composables/kiosk/useOnScreenKeyboard';
@@ -96,7 +97,7 @@ const {
       <!-- The title gives way to the keyboard, which needs the height of the small touchscreen -->
       <template v-if="!keyboardOpen" #header>
         <div class="flex flex-col items-center gap-3">
-          <img src="/icons/icon.svg" alt="" class="size-12" />
+          <AppLogo size="lg" />
           <h1 class="text-highlighted heading-page text-center">
             {{ t('pages.login.title') }}
           </h1>

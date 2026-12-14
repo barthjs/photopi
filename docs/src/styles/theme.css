@@ -25,6 +25,16 @@ starlight-theme-select select {
   width: auto;
 }
 
+/* The name next to the logo matches the header of the web interface */
+.site-title {
+  gap: 0.5rem;
+  color: var(--sl-color-white);
+}
+
+.site-title img {
+  height: 1.75rem;
+}
+
 /* The content stands centered between the two sidebars instead of next to the table of contents */
 .main-pane {
   --sl-content-margin-inline: auto;

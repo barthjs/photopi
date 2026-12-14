@@ -60,6 +60,10 @@ export default defineConfig({
     },
     starlight({
       title: 'PhotoPi',
+      logo: {
+        light: './src/assets/logo-light.svg',
+        dark: './src/assets/logo-dark.svg',
+      },
       titleDelimiter: '-',
       // src/pages/404.astro replaces the 404 page of Starlight
       disable404Route: true,

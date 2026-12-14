@@ -72,7 +72,7 @@ const bottomNavigationItems = computed(() => withClose(props.bottomItems));
       <!-- The toggle keeps its place in both states, so it does not jump when the sidebar collapses -->
       <template #header="{ collapsed }">
         <div class="flex w-full items-center gap-1" :class="collapsed ? 'justify-center' : ''">
-          <ULink v-if="!collapsed" :to="homeTo" class="min-w-0 flex-1">
+          <ULink v-if="!collapsed" :to="homeTo" class="flex min-w-0 flex-1 overflow-hidden">
             <slot name="logo" />
           </ULink>
           <UDashboardSidebarCollapse />
