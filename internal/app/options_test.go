@@ -16,6 +16,7 @@ import (
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
 	"github.com/barthjs/photopi/internal/printer"
+	"github.com/barthjs/photopi/internal/server"
 	"github.com/barthjs/photopi/internal/service"
 	"github.com/barthjs/photopi/internal/share"
 )
@@ -425,6 +426,34 @@ func TestShareOptions(t *testing.T) {
 		got := shareOptions(cfg, []byte(f.LetterN(32)))
 
 		assert.Empty(t, got.SelfBaseURL)
+	})
+}
+
+func TestServerOptions(t *testing.T) {
+	t.Parallel()
+
+	t.Run("maps the server settings", func(t *testing.T) {
+		t.Parallel()
+
+		f := apitest.Faker(t)
+		cfg := config.ServerConfig{
+			Host:        f.IPv4Address(),
+			Port:        f.IntRange(1024, 65535),
+			SSLEnabled:  true,
+			SSLCertFile: f.LetterN(8) + ".pem",
+			SSLKeyFile:  f.LetterN(8) + ".pem",
+		}
+
+		got := serverOptions(cfg)
+
+		assert.Equal(t, server.Options{
+			Host:        cfg.Host,
+			Port:        cfg.Port,
+			SSLEnabled:  true,
+			SSLCertFile: cfg.SSLCertFile,
+			SSLKeyFile:  cfg.SSLKeyFile,
+			AppName:     config.AppName,
+		}, got)
 	})
 }
 

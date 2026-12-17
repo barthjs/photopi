@@ -47,6 +47,8 @@ Infrastructure packages hold no business logic and import neither `config` nor t
 | `internal/media`       | Stores files locally or in S3.                                                      |
 | `internal/session`     | Keeps the sessions of the login in memory.                                          |
 | `internal/ratelimiter` | Limits requests in fixed windows.                                                   |
+| `internal/scheduler`   | Runs tasks on a schedule in the memory of the process.                              |
+| `internal/sdnotify`    | Reports the start, the stop, and the liveness of the process to systemd.            |
 | `internal/health`      | Answers the liveness and readiness probes.                                          |
 | `internal/logging`     | Writes the log to the standard output, a rotating file, or both.                    |
 | `internal/update`      | Replaces the binary with the latest release.                                        |

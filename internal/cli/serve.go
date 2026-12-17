@@ -18,7 +18,6 @@ import (
 	"github.com/barthjs/photopi/internal/config"
 	"github.com/barthjs/photopi/internal/config/structconf"
 	"github.com/barthjs/photopi/internal/i18n"
-	"github.com/barthjs/photopi/internal/server"
 	"github.com/barthjs/photopi/web"
 )
 
@@ -62,30 +61,27 @@ func runServe(cmd *cobra.Command, s *state) error {
 		return fmt.Errorf("initializing the application: %w", err)
 	}
 
-	srv := server.New(s.logger, serverOptions(s.cfg.Server), application.Handler())
-	application.Start(ctx)
-
 	if desktopSession(runtime.GOOS, os.Getenv) {
 		language := string(s.cfg.App.Language)
 		tray := trayOptions{
 			Title:     s.cfg.App.Name,
-			URL:       srv.URL(),
+			URL:       application.URL(),
 			OpenLabel: texts.T(language, "tray.open", nil),
 			QuitLabel: texts.T(language, "tray.quit", nil),
 		}
 		go runTray(s.logger, tray, stop)
 	}
 
-	runErr := srv.Run(ctx)
+	runErr := application.Run(ctx)
 
-	// The background work ends with the context, Close waits for it before releasing the application
+	// Run returns once the background work ended, so Close releases the application only afterward
 	stop()
 	if err := application.Close(); err != nil {
 		s.logger.Error().Err(err).Msg("failed to close the application")
 	}
 
 	if runErr != nil {
-		return fmt.Errorf("serving the application: %w", runErr)
+		return fmt.Errorf("running the application: %w", runErr)
 	}
 	if restartAfterUpdate(cmd.Context(), ctx) {
 		return updater.Restart(os.Getenv(supervisedEnv) != "")
@@ -113,18 +109,6 @@ func desktopSession(goos string, getenv func(string) string) bool {
 		return true
 	}
 	return getenv("DISPLAY") != "" || getenv("WAYLAND_DISPLAY") != ""
-}
-
-// serverOptions maps the server settings of the configuration to the server options.
-func serverOptions(cfg config.ServerConfig) server.Options {
-	return server.Options{
-		Host:        cfg.Host,
-		Port:        cfg.Port,
-		SSLEnabled:  cfg.SSLEnabled,
-		SSLCertFile: cfg.SSLCertFile,
-		SSLKeyFile:  cfg.SSLKeyFile,
-		AppName:     config.AppName,
-	}
 }
 
 // trayDoubleClickInterval is the longest pause between the two clicks of a double click, the default of Windows.

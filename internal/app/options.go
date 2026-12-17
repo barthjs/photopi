@@ -10,6 +10,7 @@ import (
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
 	"github.com/barthjs/photopi/internal/printer"
+	"github.com/barthjs/photopi/internal/server"
 	"github.com/barthjs/photopi/internal/service"
 	"github.com/barthjs/photopi/internal/share"
 )
@@ -184,6 +185,18 @@ func shareOptions(cfg config.Config, selfSigningKey []byte) service.ShareOptions
 
 		SelfBaseURL:    selfBaseURL,
 		SelfSigningKey: selfSigningKey,
+	}
+}
+
+// serverOptions maps the server settings of the configuration to the server options.
+func serverOptions(cfg config.ServerConfig) server.Options {
+	return server.Options{
+		Host:        cfg.Host,
+		Port:        cfg.Port,
+		SSLEnabled:  cfg.SSLEnabled,
+		SSLCertFile: cfg.SSLCertFile,
+		SSLKeyFile:  cfg.SSLKeyFile,
+		AppName:     config.AppName,
 	}
 }
 

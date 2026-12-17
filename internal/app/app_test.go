@@ -3,10 +3,12 @@ package app_test
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/barthjs/photopi/internal/app"
 	"github.com/barthjs/photopi/internal/config"
 	"github.com/barthjs/photopi/internal/media"
+	"github.com/barthjs/photopi/internal/sdnotify"
 )
 
 // stillCamera never touches a device.
@@ -134,33 +137,114 @@ func unusableStorage() config.StorageConfig {
 	}
 }
 
-func TestApp_Close(t *testing.T) {
+func TestApp_URL(t *testing.T) {
 	t.Parallel()
 
-	t.Run("waits for the background work", func(t *testing.T) {
+	t.Run("returns nothing without a server", func(t *testing.T) {
 		t.Parallel()
 
 		application, err := app.New(t.Context(), zerolog.Nop(), testConfig(t), testDeps(t))
 		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, application.Close()) })
+
+		assert.Empty(t, application.URL())
+	})
+}
+
+func TestApp_Run(t *testing.T) {
+	t.Parallel()
+
+	t.Run("runs until the context ends", func(t *testing.T) {
+		t.Parallel()
+
+		application, err := app.New(t.Context(), zerolog.Nop(), testConfig(t), testDeps(t))
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, application.Close()) })
 		ctx, cancel := context.WithCancel(t.Context())
 		t.Cleanup(cancel)
-		application.Start(ctx)
+		stopped := make(chan error, 1)
 
-		closed := make(chan error, 1)
-		go func() { closed <- application.Close() }()
+		go func() { stopped <- application.Run(ctx) }()
 
 		select {
-		case err := <-closed:
-			require.FailNow(t, "Close returned while the background work was still running", err)
+		case err := <-stopped:
+			require.FailNow(t, "Run returned while the context was still running", err)
 		case <-time.After(200 * time.Millisecond):
 		}
 		cancel()
 		select {
-		case err := <-closed:
+		case err := <-stopped:
 			assert.NoError(t, err)
 		case <-time.After(5 * time.Second):
-			require.FailNow(t, "Close did not return after the background work was canceled")
+			require.FailNow(t, "Run did not return after the context ended")
 		}
+	})
+
+	t.Run("tells systemd that it is ready once the server accepts connections", func(t *testing.T) {
+		t.Parallel()
+
+		var listenConfig net.ListenConfig
+		taken, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		addr, ok := taken.Addr().(*net.TCPAddr)
+		require.True(t, ok)
+		require.NoError(t, taken.Close())
+		socketPath := filepath.Join(t.TempDir(), "notify")
+		socket, err := net.ListenUnixgram("unixgram", &net.UnixAddr{
+			Name: socketPath,
+			Net:  "unixgram",
+		})
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = socket.Close() })
+		cfg := testConfig(t)
+		cfg.Server.Host = "127.0.0.1"
+		cfg.Server.Port = addr.Port
+		deps := testDeps(t)
+		deps.NoServer = false
+		deps.Notifier = sdnotify.New(zerolog.Nop(), sdnotify.Options{
+			Socket: socketPath,
+		})
+		application, err := app.New(t.Context(), zerolog.Nop(), cfg, deps)
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, application.Close()) })
+		ctx, cancel := context.WithCancel(t.Context())
+		stopped := make(chan error, 1)
+
+		go func() { stopped <- application.Run(ctx) }()
+
+		require.NoError(t, socket.SetReadDeadline(time.Now().Add(10*time.Second)))
+		message := make([]byte, 64)
+		n, err := socket.Read(message)
+		require.NoError(t, err)
+		assert.Equal(t, "READY=1", string(message[:n]))
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(addr.Port)))
+		require.NoError(t, err, "the server accepts connections once systemd learns that it is ready")
+		_ = conn.Close()
+		cancel()
+		require.NoError(t, <-stopped)
+	})
+
+	t.Run("ends every part once one of them fails", func(t *testing.T) {
+		t.Parallel()
+
+		var listenConfig net.ListenConfig
+		taken, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = taken.Close() })
+		addr, ok := taken.Addr().(*net.TCPAddr)
+		require.True(t, ok)
+		cfg := testConfig(t)
+		cfg.Server.Host = "127.0.0.1"
+		cfg.Server.Port = addr.Port
+		deps := testDeps(t)
+		deps.NoServer = false
+		application, err := app.New(t.Context(), zerolog.Nop(), cfg, deps)
+		require.NoError(t, err)
+		t.Cleanup(func() { require.NoError(t, application.Close()) })
+
+		err = application.Run(t.Context())
+
+		assert.Error(t, err, "the server cannot listen on a port in use")
 	})
 }
 
@@ -169,6 +253,7 @@ func testDeps(t *testing.T) app.Deps {
 	t.Helper()
 
 	return app.Deps{
+		NoServer:       true,
 		Stop:           func() {},
 		Version:        "test",
 		ConfigFilePath: filepath.Join(t.TempDir(), "config.yaml"),

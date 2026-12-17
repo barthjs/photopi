@@ -1,12 +1,12 @@
 // Package ws sends messages of the application to the connected WebSocket clients,
 // to every client or to the clients of a topic, with an optional snapshot message that brings a newly connected client up to date.
 //
-// The caller assigns the topics of a client when it connects, for example from the credentials of the request,
-// so a client never chooses what it receives.
+// The caller assigns the topics of a client when it connects, so a client never chooses what it receives.
 package ws
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"maps"
 	"net/http"
@@ -31,6 +31,9 @@ const (
 	// outboundBufferSize is the number of messages Broadcast, Publish, and Disconnect queue before they block the caller.
 	outboundBufferSize = 256
 )
+
+// ErrRunning is returned by a Run of a Hub that already runs or ran.
+var ErrRunning = errors.New("ws: the hub already runs")
 
 // Option configures a Hub.
 type Option func(*Hub)
@@ -120,11 +123,11 @@ func New(logger zerolog.Logger, snapshot SnapshotFunc, opts ...Option) *Hub {
 	return h
 }
 
-// Run delivers the messages until ctx is canceled and then disconnects every client, once per Hub.
-func (h *Hub) Run(ctx context.Context) {
+// Run delivers the messages until ctx is canceled, then disconnects every client and returns nil.
+// A Hub runs once, a second Run fails with ErrRunning.
+func (h *Hub) Run(ctx context.Context) error {
 	if !h.started.CompareAndSwap(false, true) {
-		h.logger.Error().Msg("websocket hub is already running")
-		return
+		return ErrRunning
 	}
 	// A shutdown of the HTTP server does not close hijacked WebSocket connections
 	defer func() {
@@ -135,7 +138,7 @@ func (h *Hub) Run(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return nil
 		case c := <-h.register:
 			h.addClient(c)
 		case c := <-h.unregister:

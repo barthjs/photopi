@@ -58,7 +58,7 @@ func TestHub_Run(t *testing.T) {
 
 		hub := ws.New(zerolog.Nop(), nil)
 		ctx, cancel := context.WithCancel(t.Context())
-		go hub.Run(ctx)
+		go func() { assert.NoError(t, hub.Run(ctx)) }()
 		server := httptest.NewServer(hub)
 		t.Cleanup(server.Close)
 		conn := dial(t, server)
@@ -80,7 +80,7 @@ func TestHub_Run(t *testing.T) {
 		// A second Run returns right away instead of competing for the channels
 		returned := make(chan struct{})
 		go func() {
-			hub.Run(t.Context())
+			assert.ErrorIs(t, hub.Run(t.Context()), ws.ErrRunning)
 			close(returned)
 		}()
 
@@ -477,7 +477,7 @@ func stoppedHub(t *testing.T) *ws.Hub {
 	ctx, cancel := context.WithCancel(t.Context())
 	stopped := make(chan struct{})
 	go func() {
-		hub.Run(ctx)
+		assert.NoError(t, hub.Run(ctx))
 		close(stopped)
 	}()
 	cancel()
@@ -491,7 +491,7 @@ func startHub(t *testing.T, snapshot ws.SnapshotFunc, opts ...ws.Option) (*ws.Hu
 
 	hub := ws.New(zerolog.Nop(), snapshot, opts...)
 	ctx, cancel := context.WithCancel(t.Context())
-	go hub.Run(ctx)
+	go func() { assert.NoError(t, hub.Run(ctx)) }()
 
 	server := httptest.NewServer(hub)
 	t.Cleanup(func() {
@@ -508,7 +508,7 @@ func startTopicHub(t *testing.T) (*ws.Hub, *httptest.Server) {
 
 	hub := ws.New(zerolog.Nop(), nil)
 	ctx, cancel := context.WithCancel(t.Context())
-	go hub.Run(ctx)
+	go func() { assert.NoError(t, hub.Run(ctx)) }()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hub.Serve(w, r, r.URL.Query()["topic"])

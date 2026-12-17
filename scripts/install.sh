@@ -352,7 +352,8 @@ install_app_service() {
 Description=$APP_TITLE
 
 [Service]
-Type=simple
+Type=notify
+WatchdogSec=30s
 Environment=PHOTOPI_SUPERVISED=1
 ExecStart=$BINARY_PATH
 Restart=always
@@ -371,7 +372,8 @@ Description=$APP_TITLE
 After=network.target
 
 [Service]
-Type=simple
+Type=notify
+WatchdogSec=30s
 User=$USER
 SupplementaryGroups=video plugdev
 # There are no user services to control, so the system actions of the admin panel stay disabled.

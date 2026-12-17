@@ -24,6 +24,7 @@ bash install.sh --user
 
 Without an option, the script asks for the mode. It also asks whether to install a service and adds a launcher
 to the application menu. A user service starts with every login of the user, a system service with the computer.
+The service tells systemd once it is ready, and systemd restarts it when it stops answering for 30 seconds.
 
 The user-wide mode can also install the kiosk browser, see [Kiosk](../guides/kiosk.md).
 

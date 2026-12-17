@@ -4,6 +4,7 @@
 package api_test
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -224,10 +225,17 @@ func newHarness(t *testing.T, opts ...option) *harness {
 	require.NoError(t, err)
 	h.Deps.Storage = h.Storage
 
+	h.Deps.NoServer = true
 	application, err := app.New(t.Context(), zerolog.Nop(), h.Config, h.Deps)
 	require.NoError(t, err)
-	application.Start(t.Context())
-	t.Cleanup(func() { require.NoError(t, application.Close()) })
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan error, 1)
+	go func() { stopped <- application.Run(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		require.NoError(t, <-stopped)
+		require.NoError(t, application.Close())
+	})
 
 	h.handler = application.Handler()
 	h.Client = apitest.NewClient(t, h.handler)

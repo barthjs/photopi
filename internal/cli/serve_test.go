@@ -8,8 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/barthjs/photopi/internal/apitest"
-	"github.com/barthjs/photopi/internal/config"
-	"github.com/barthjs/photopi/internal/server"
 )
 
 // TestSupervisedEnv keeps the variable in step with the one the Windows installation script sets.
@@ -147,34 +145,6 @@ func TestDesktopSession(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
-}
-
-func TestServerOptions(t *testing.T) {
-	t.Parallel()
-
-	t.Run("maps the server settings", func(t *testing.T) {
-		t.Parallel()
-
-		f := apitest.Faker(t)
-		cfg := config.ServerConfig{
-			Host:        f.IPv4Address(),
-			Port:        f.IntRange(1024, 65535),
-			SSLEnabled:  true,
-			SSLCertFile: f.LetterN(8) + ".pem",
-			SSLKeyFile:  f.LetterN(8) + ".pem",
-		}
-
-		got := serverOptions(cfg)
-
-		assert.Equal(t, server.Options{
-			Host:        cfg.Host,
-			Port:        cfg.Port,
-			SSLEnabled:  true,
-			SSLCertFile: cfg.SSLCertFile,
-			SSLKeyFile:  cfg.SSLKeyFile,
-			AppName:     config.AppName,
-		}, got)
-	})
 }
 
 func TestBrowserCommand(t *testing.T) {

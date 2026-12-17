@@ -3,7 +3,9 @@ Description=PhotoPi
 After=network.target
 
 [Service]
-Type=simple
+# The process tells systemd once it is ready and keeps feeding the watchdog, so a process that hangs restarts as well
+Type=notify
+WatchdogSec=30s
 User=photopi
 Group=photopi
 SupplementaryGroups=video plugdev

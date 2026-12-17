@@ -11,11 +11,12 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
-	"github.com/alexedwards/scs/v2"
 	"github.com/rs/zerolog"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/barthjs/photopi/internal/api"
 	"github.com/barthjs/photopi/internal/camera"
@@ -26,9 +27,10 @@ import (
 	"github.com/barthjs/photopi/internal/mailer"
 	"github.com/barthjs/photopi/internal/media"
 	"github.com/barthjs/photopi/internal/printer"
-	"github.com/barthjs/photopi/internal/ratelimiter"
+	"github.com/barthjs/photopi/internal/scheduler"
+	"github.com/barthjs/photopi/internal/sdnotify"
+	"github.com/barthjs/photopi/internal/server"
 	"github.com/barthjs/photopi/internal/service"
-	"github.com/barthjs/photopi/internal/session"
 	"github.com/barthjs/photopi/internal/share"
 	"github.com/barthjs/photopi/internal/store"
 	"github.com/barthjs/photopi/internal/ws"
@@ -52,6 +54,10 @@ type Deps struct {
 	ConfigFilePath string
 	// ConfigSources reports by JSON path where each setting was loaded from, see structconf.PathSources.
 	ConfigSources map[string]structconf.Source
+	// NoServer runs the application without its HTTP server, for a caller that serves the handler itself.
+	NoServer bool
+	// Notifier replaces the notifier of systemd that New builds from the environment.
+	Notifier *sdnotify.Notifier
 	// OnUpdated runs once a newer release is installed, to restart into it.
 	OnUpdated func()
 	// Stop ends the application.
@@ -81,37 +87,42 @@ type Deps struct {
 
 // App is the assembled application.
 type App struct {
-	logger  zerolog.Logger
 	handler http.Handler
+	// server serves the application, nil for a caller that serves the handler itself.
+	server *server.Server
+	// local runs the cleanups of the stores in the memory of the process.
+	local *scheduler.Runner
+	// notifier reports the start, the stop, and the liveness of the process to systemd.
+	notifier *sdnotify.Notifier
 
 	hub            *ws.Hub
 	captureService *service.CaptureService
 	printService   *service.PrintService
 	shareService   *service.ShareService
-	rateLimiter    ratelimiter.Limiter
-	session        *scs.SessionManager
 
-	// background tracks the work Start runs and the work requests start, so Close can wait for it to finish.
-	background sync.WaitGroup
+	// requests tracks the work the requests start in the background, so Run waits for it before it returns.
+	requests sync.WaitGroup
 }
 
-// New assembles the application without starting background work, see Start.
+// New assembles the application without starting background work, see Run.
 func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Deps) (*App, error) {
 	if deps.Stop == nil {
 		return nil, errors.New("Deps.Stop is required")
 	}
-	a := &App{
-		logger: logger,
-	}
+	a := &App{}
 
 	in, err := a.newInfra(logger, cfg, deps)
 	if err != nil {
 		return nil, err
 	}
-	a.rateLimiter = in.RateLimiter
-	a.session = in.Session
-	var server *api.API
-	a.hub = ws.New(logger, func() ([][]byte, error) { return realtimeSnapshot(deps.Version, server, in.Health) })
+	a.local = scheduler.New(logger)
+	a.local.Add(memoryTasks(in)...)
+	a.notifier = deps.Notifier
+	if a.notifier == nil {
+		a.notifier = sdnotify.New(logger, sdnotify.OptionsFromEnv(os.Getenv, os.Getpid()))
+	}
+	var routes *api.API
+	a.hub = ws.New(logger, func() ([][]byte, error) { return realtimeSnapshot(deps.Version, routes, in.Health) })
 	bundledFonts := deps.BundledFonts
 	if bundledFonts == nil {
 		bundledFonts = web.Fonts()
@@ -160,10 +171,10 @@ func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Dep
 	)
 	a.shareService = shareService
 
-	server = api.New(ctx, api.Deps{
+	routes = api.New(ctx, api.Deps{
 		Options: apiOptions(cfg),
 		Logger:  logger,
-		WG:      &a.background,
+		WG:      &a.requests,
 
 		Health:      in.Health,
 		Hub:         a.hub,
@@ -194,10 +205,13 @@ func New(ctx context.Context, logger zerolog.Logger, cfg config.Config, deps Dep
 		SystemService:     service.NewSystemService(systemOptions(cfg.System), in.Health, in.Commands, deps.Stop),
 		UpdateService:     service.NewUpdateService(logger, in.Updater, deps.OnUpdated),
 	})
-	a.handler = server.Routes()
+	a.handler = routes.Routes()
 	// The snapshot of a new client sends the states the checker found last, so it finds them once now
 	in.Health.Refresh()
 
+	if !deps.NoServer {
+		a.server = server.New(logger, serverOptions(cfg.Server), a.handler)
+	}
 	return a, nil
 }
 
@@ -206,24 +220,59 @@ func (a *App) Handler() http.Handler {
 	return a.handler
 }
 
-// Start runs the background work until ctx is canceled.
-func (a *App) Start(ctx context.Context) {
-	a.background.Go(func() { a.hub.Run(ctx) })
-	a.background.Go(func() { a.shareService.RunCloudCheck(ctx) })
-	a.background.Go(func() { a.printService.RunMonitor(ctx) })
-	a.background.Go(func() { a.captureService.PrepareOverlay(ctx) })
-	if limiter, ok := a.rateLimiter.(ratelimiter.Prunable); ok {
-		a.background.Go(func() { runCleanup(ctx, a.logger, "ratelimit", rateLimitCleanupInterval, limiter) })
+// URL returns the address the server serves the application at, empty without a server.
+func (a *App) URL() string {
+	if a.server == nil {
+		return ""
 	}
-	if prunable, ok := a.session.Store.(session.Prunable); ok {
-		a.background.Go(func() { runCleanup(ctx, a.logger, "session", sessionCleanupInterval, prunable) })
-	}
+	return a.server.URL()
 }
 
-// Close waits for the background work to end, the work of Start and the work requests started.
-// Cancel the context passed to Start first, otherwise Close blocks.
+// Run serves the HTTP server and runs the background work until ctx is canceled or one of them fails.
+// It tells systemd that the process is ready once every part runs and the server accepts connections, see sdnotify.
+// It returns once all of them and the work the requests started ended, with the first error.
+// Close releases what New opened afterward.
+func (a *App) Run(ctx context.Context) error {
+	g, ctx := errgroup.WithContext(ctx)
+	start := func(run func(ctx context.Context) error) {
+		g.Go(func() error { return run(ctx) })
+	}
+	if a.server != nil {
+		start(a.server.Run)
+	}
+	start(a.hub.Run)
+	start(func(ctx context.Context) error {
+		a.shareService.RunCloudCheck(ctx)
+		return nil
+	})
+	start(func(ctx context.Context) error {
+		a.printService.RunMonitor(ctx)
+		return nil
+	})
+	start(func(ctx context.Context) error {
+		a.captureService.PrepareOverlay(ctx)
+		return nil
+	})
+	start(a.local.Run)
+	start(a.notifier.Run)
+	// systemd may start the units that depend on this one once every part runs and the server accepts connections
+	if a.server != nil {
+		select {
+		case <-a.server.Listening():
+		case <-ctx.Done():
+		}
+	}
+	if ctx.Err() == nil {
+		a.notifier.Ready()
+	}
+
+	err := g.Wait()
+	a.requests.Wait()
+	return err
+}
+
+// Close releases what New opened, once Run returned.
 func (a *App) Close() error {
-	a.background.Wait()
 	// The capture service runs the captures of requests on goroutines of its own
 	if a.captureService != nil {
 		a.captureService.Wait()
@@ -248,10 +297,10 @@ func selfShareSigningKey(secret string) ([]byte, error) {
 
 // realtimeSnapshot returns the messages a newly connected client receives:
 // the greeting with the version and the settings of the application, and the state of its dependencies.
-func realtimeSnapshot(version string, server *api.API, checker *health.Checker) ([][]byte, error) {
+func realtimeSnapshot(version string, routes *api.API, checker *health.Checker) ([][]byte, error) {
 	hello, err := json.Marshal(domain.NewMessage(domain.MessageHello, domain.Hello{
 		Version: version,
-		Meta:    server.MetaRevision(),
+		Meta:    routes.MetaRevision(),
 	}))
 	if err != nil {
 		return nil, err

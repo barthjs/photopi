@@ -43,18 +43,25 @@ type Options struct {
 
 // Server serves an HTTP handler and shuts it down gracefully.
 type Server struct {
-	options Options
-	logger  zerolog.Logger
-	handler http.Handler
+	options   Options
+	logger    zerolog.Logger
+	handler   http.Handler
+	listening chan struct{}
 }
 
 // New creates a Server.
 func New(logger zerolog.Logger, options Options, handler http.Handler) *Server {
 	return &Server{
-		options: options,
-		logger:  logger,
-		handler: handler,
+		options:   options,
+		logger:    logger,
+		handler:   handler,
+		listening: make(chan struct{}),
 	}
+}
+
+// Listening returns a channel that is closed once Run bound the port and the server accepts connections.
+func (s *Server) Listening() <-chan struct{} {
+	return s.listening
 }
 
 // Run starts the server and blocks until ctx ends and the server has shut down.
@@ -102,18 +109,30 @@ func (s *Server) Run(ctx context.Context) error {
 
 	s.logStartup()
 
-	var err error
+	var certFile, keyFile string
 	if s.options.SSLEnabled {
-		var certFile, keyFile string
-		certFile, keyFile, err = s.certFiles()
-		if err != nil {
+		var err error
+		if certFile, keyFile, err = s.certFiles(); err != nil {
 			close(failed)
 			<-shutdownDone
 			return fmt.Errorf("resolving TLS certificate: %w", err)
 		}
-		err = srv.ListenAndServeTLS(certFile, keyFile)
+	}
+
+	// The port is bound before serving, so Listening tells the caller once connections are accepted
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(ctx, "tcp", srv.Addr)
+	if err != nil {
+		close(failed)
+		<-shutdownDone
+		return err
+	}
+	close(s.listening)
+
+	if s.options.SSLEnabled {
+		err = srv.ServeTLS(listener, certFile, keyFile)
 	} else {
-		err = srv.ListenAndServe()
+		err = srv.Serve(listener)
 	}
 	if !errors.Is(err, http.ErrServerClosed) {
 		close(failed)

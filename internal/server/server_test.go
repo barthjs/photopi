@@ -15,6 +15,59 @@ import (
 	"github.com/barthjs/photopi/internal/server"
 )
 
+func TestServer_Listening(t *testing.T) {
+	t.Parallel()
+
+	t.Run("closes once the server accepts connections", func(t *testing.T) {
+		t.Parallel()
+
+		srv := server.New(zerolog.Nop(), server.Options{
+			Host: "127.0.0.1",
+			Port: freePort(t),
+		}, helloHandler())
+		ctx, cancel := context.WithCancel(t.Context())
+		result := make(chan error, 1)
+		go func() { result <- srv.Run(ctx) }()
+
+		select {
+		case <-srv.Listening():
+		case <-time.After(5 * time.Second):
+			require.FailNow(t, "the server did not start listening")
+		}
+
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL(), nil)
+		require.NoError(t, err)
+		response, err := http.DefaultClient.Do(request)
+		require.NoError(t, err, "the server answers without waiting")
+		_ = response.Body.Close()
+		cancel()
+		require.NoError(t, <-result)
+	})
+
+	t.Run("stays open when the port is busy", func(t *testing.T) {
+		t.Parallel()
+
+		var config net.ListenConfig
+		listener, err := config.Listen(t.Context(), "tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		defer func() { _ = listener.Close() }()
+		address, ok := listener.Addr().(*net.TCPAddr)
+		require.True(t, ok)
+		srv := server.New(zerolog.Nop(), server.Options{
+			Host: "127.0.0.1",
+			Port: address.Port,
+		}, helloHandler())
+
+		require.Error(t, srv.Run(t.Context()))
+
+		select {
+		case <-srv.Listening():
+			assert.Fail(t, "a server without its port reports that it listens")
+		default:
+		}
+	})
+}
+
 func TestServer_Run(t *testing.T) {
 	t.Parallel()
 
