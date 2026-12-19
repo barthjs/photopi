@@ -13,7 +13,6 @@ createApiReference('#api-reference', {
   hideTestRequestButton: !(await isInstance()),
   // Without a value, requests from the page would go through the proxy of Scalar
   proxyUrl: '',
-  withDefaultFonts: false,
   telemetry: false,
   agent: {
     disabled: true,
